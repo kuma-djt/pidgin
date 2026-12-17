@@ -13,6 +13,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod adsb;
 pub mod ais;
 pub mod bits;
 pub mod build;
@@ -96,7 +97,7 @@ pub trait Adapter: Sync {
 
 /// Every adapter this crate ships, sorted by id.
 pub fn all() -> &'static [&'static dyn Adapter] {
-    &[&ais::Ais, &cat062::Cat062]
+    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062]
 }
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {

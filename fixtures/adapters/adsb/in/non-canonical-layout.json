@@ -1,0 +1,20 @@
+{
+  "messages": 48213,
+  "now": 1797379200.50,
+  "aircraft": [
+    {
+      "type": "adsb_icao",
+      "hex": "a1b2c3",
+      "flight": "\u0052UR123  ",
+      "alt_geom": 35650.0,
+      "alt_baro": 35000,
+      "gs": 451.30,
+      "track": 87.4,
+      "lat": 47.123456,
+      "lon": 19.654321,
+      "seen_pos": 4e-1,
+      "rc": 1.86E2,
+      "messages": 1520
+    }
+  ]
+}

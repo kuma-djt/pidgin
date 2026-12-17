@@ -1,0 +1,91 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "595471e836d13f79b18fb4c9d38297ce288d31c489632781a477acd89485cf8c",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "c04dcca322ac118fa408fae276e7944eed38d7e94b42e31571d781a035771ea0",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7ddc-99f1-93eaf4cc1321",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:409a63b08545a1084393b2a601089299b5187f116940c268cffb026c7a0951f9"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:fedcba",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "fedcba"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 400000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 47.1,
+            "lon_deg": 19.1
+          }
+        },
+        "provenance": {
+          "originator": "adsb:fedcba",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:2a03cf06a3e45f9607ad6f234962ac402d78e1d442c07056bbde0fb2c1b006c4"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJmZWRjYmEiLCJ0eXBlIjoiYWRzYl9pY2FvIiwibGF0Ijo0Ny4xLCJsb24iOjE5LjEsInNlZW5fcG9zIjowLjEsIm1lc3NhZ2VzIjoxMiwic2VlbiI6MC4xLCJncHNPa0xhdCI6NDcuMDksInJ1cl9ub3RlIjoiZmljdGlvbmFsIGZpZWxkIn0=",
+          "extensions": {
+            "/aircraft/0/gpsOkLat": 47.09,
+            "/aircraft/0/messages": 12,
+            "/aircraft/0/rur_note": "fictional field",
+            "/aircraft/0/seen": 0.1,
+            "/aircraft/0/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5,
+            "/rur_extra": {
+              "a": "x",
+              "b": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 12,
+    "fields_recovered": 12,
+    "differences": []
+  }
+}

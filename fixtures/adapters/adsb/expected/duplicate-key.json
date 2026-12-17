@@ -1,0 +1,18 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "cb0eb02a46d80872d0028fc29f708727f5973166351e756eb25734e97c02cbf3",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "cb0eb02a46d80872d0028fc29f708727f5973166351e756eb25734e97c02cbf3",
+      "raw_b64": "eyJub3ciOjE3OTczNzkyMDAuNSwibWVzc2FnZXMiOjQ4MjEzLCJhaXJjcmFmdCI6Wwp7ImhleCI6ImExYjJjMyIsImdzIjo0NTEuMywiZ3MiOjQ1Mi4xfQpdfQo=",
+      "reasons": [
+        {
+          "path": "/aircraft/0/gs",
+          "code": "duplicate",
+          "detail": "key listed twice in one object"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{"now":1797379200.5,"messages":48213,"aircraft":[
+{"hex":"abc001","type":"adsb_icao","flight":"RUR45   ","messages":5,"seen":1},
+{"hex":"abc002","type":"adsb_icao","flight":"        ","messages":6,"seen":2},
+{"hex":"abc003","type":"adsb_icao","flight":"","messages":7,"seen":3}
+]}

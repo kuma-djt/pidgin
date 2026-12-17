@@ -1,0 +1,18 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "391ab4fd69b711308983ec230e033204e90f9a9fae003fb73e5d55afe6e1d789",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "391ab4fd69b711308983ec230e033204e90f9a9fae003fb73e5d55afe6e1d789",
+      "raw_b64": "eyJub3ciOjE3OTczNzkyMDAuNSwibWVzc2FnZXMiOjQ4MjEzLCJhaXJjcmFmdCI6Wwp7ImhleCI6ImExYjJjMyIsInR5cGUiOiJhZHNiX2ljYW8iLCJsYXQiOjQ3LjEy",
+      "reasons": [
+        {
+          "path": "",
+          "code": "not_json",
+          "detail": "EOF while parsing an object at line 2 column 46"
+        }
+      ]
+    }
+  ]
+}
