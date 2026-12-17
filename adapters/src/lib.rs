@@ -13,6 +13,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod adsb;
 pub mod ais;
 pub mod bits;
 pub mod build;
