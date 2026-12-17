@@ -10,7 +10,7 @@ Phase 1, round 1: early and not yet fit for operational use.
 
 | Piece | State |
 |---|---|
-| Spec v0.1.0: envelope, marking registry, mapping declaration, quarantine codes | Draft, in [spec/](spec/) |
+| Spec: envelope 0.2.0; marking registry, mapping declaration, quarantine codes 0.1.0 | Draft, in [spec/](spec/) |
 | Core (Rust): envelope type, tri-state values, boundary validation, quarantine with reasons | Working, in [core/](core/) |
 | Fuzz test and double-run hash check | In CI |
 | Adapters for public formats | Not started ([adapters/](adapters/)) |

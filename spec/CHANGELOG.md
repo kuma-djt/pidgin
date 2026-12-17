@@ -1,5 +1,12 @@
 # Spec changelog
 
+## 0.2.0 (2026-12-16)
+
+Breaking: envelopes written for 0.1.0 are rejected (`unsupported_version`).
+
+- Instants are `{"s": <seconds>, "ns": <nanoseconds>}` instead of one integer of nanoseconds. The time keys are renamed to match: `observed_at_ns` is now `observed_at`, `received_at_ns` is `received_at`, `valid_until_ns` is `valid_until`. Why: a nanosecond count for any date after 1970-04-15 is above 2^53, and readers that hold JSON numbers as doubles (JavaScript and many others) rounded it without warning.
+- Every integer in the envelope is at most 2^53 - 1. A larger one is quarantined as `out_of_range`.
+
 ## 0.1.0 (2026-12-16)
 
 First draft.

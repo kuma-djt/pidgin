@@ -18,7 +18,7 @@ A model may propose a declaration at design time. That proposal is untrusted inp
     "public_spec": {"title": "...", "url": "https://..."},
     "schema_hash": "sha256:<64 hex>"
   },
-  "target": {"spec_version": "0.1.0"},
+  "target": {"spec_version": "0.2.0"},
   "default_marking": { marking block },
   "fields": [ Field, ... ],
   "passthrough": ["/source/pointer", ...]

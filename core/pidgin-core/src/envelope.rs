@@ -14,7 +14,7 @@ use crate::reason::{Reason, ReasonCode, Reasons};
 use crate::registry::Registry;
 use crate::tri::{Tri, UNKNOWN_KEY};
 
-pub const SPEC_VERSION: &str = "0.1.0";
+pub const SPEC_VERSION: &str = "0.2.0";
 
 const ENTITY_KINDS: &[&str] = &["track", "platform", "sensor", "observation", "message"];
 const SOURCE_CLOCKS: &[&str] = &["gps", "ntp", "free_running"];
@@ -68,15 +68,49 @@ pub struct SourceId {
     pub native_id: String,
 }
 
-/// Instants are nanoseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Time {
-    pub observed_at_ns: Tri<u64>,
-    pub received_at_ns: Tri<u64>,
+    pub observed_at: Tri<Instant>,
+    pub received_at: Tri<Instant>,
     #[serde(skip_serializing_if = "Tri::is_absent")]
     pub source_clock: Tri<String>,
     #[serde(skip_serializing_if = "Tri::is_absent")]
-    pub valid_until_ns: Tri<u64>,
+    pub valid_until: Tri<Instant>,
+}
+
+/// The largest integer every JSON consumer reads exactly: 2^53 - 1 (JavaScript's
+/// `Number.MAX_SAFE_INTEGER`). Every integer in the envelope stays at or below it.
+pub const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+
+/// An instant: whole seconds since 1970-01-01T00:00:00Z (UTC) plus nanoseconds.
+///
+/// Encoded as `{"s": <int>, "ns": <int>}`. A single nanosecond count would pass 2^53 and be
+/// rounded by any consumer that reads JSON numbers as doubles; both parts here stay exact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct Instant {
+    pub s: u64,
+    pub ns: u32,
+}
+
+impl Instant {
+    pub const NS_PER_S: u32 = 1_000_000_000;
+
+    /// `None` when `s` is above [`MAX_SAFE_INTEGER`] or `ns` is not below one second.
+    pub fn new(s: u64, ns: u32) -> Option<Instant> {
+        (s <= MAX_SAFE_INTEGER && ns < Self::NS_PER_S).then_some(Instant { s, ns })
+    }
+
+    /// Nanoseconds since the epoch.
+    pub fn total_ns(self) -> u128 {
+        u128::from(self.s) * u128::from(Self::NS_PER_S) + u128::from(self.ns)
+    }
+
+    /// The instant `total` nanoseconds after the epoch, if it is in range.
+    pub fn from_total_ns(total: u128) -> Option<Instant> {
+        let per = u128::from(Self::NS_PER_S);
+        let s = u64::try_from(total / per).ok()?;
+        Instant::new(s, (total % per) as u32)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -324,17 +358,32 @@ fn identity(r: &mut Reasons, v: &Value, p: &str) -> Option<Identity> {
 }
 
 fn time(r: &mut Reasons, v: &Value, p: &str) -> Option<Time> {
-    let o = Obj::new(r, v, p, &["observed_at_ns", "received_at_ns", "source_clock", "valid_until_ns"])?;
-    let observed_at_ns = o.tri(r, "observed_at_ns", true, read::u64_at_least(0));
-    let received_at_ns = o.tri(r, "received_at_ns", true, read::u64_at_least(0));
+    let o = Obj::new(r, v, p, &["observed_at", "received_at", "source_clock", "valid_until"])?;
+    let observed_at = o.tri(r, "observed_at", true, instant);
+    let received_at = o.tri(r, "received_at", true, instant);
     let source_clock = o.tri(r, "source_clock", false, read::one_of(SOURCE_CLOCKS));
-    let valid_until_ns = o.tri(r, "valid_until_ns", false, read::u64_at_least(0));
+    let valid_until = o.tri(r, "valid_until", false, instant);
     Some(Time {
-        observed_at_ns: observed_at_ns?,
-        received_at_ns: received_at_ns?,
+        observed_at: observed_at?,
+        received_at: received_at?,
         source_clock: source_clock?,
-        valid_until_ns: valid_until_ns?,
+        valid_until: valid_until?,
     })
+}
+
+fn instant(r: &mut Reasons, v: &Value, p: &str) -> Option<Instant> {
+    let o = Obj::new(r, v, p, &["s", "ns"])?;
+    let s = o.present_with(r, "s", read::u64_at_least(0));
+    let ns = o.present_with(r, "ns", |r, v, p| {
+        let n = read::u64_at_least(0)(r, v, p)?;
+        if n < u64::from(Instant::NS_PER_S) {
+            Some(n as u32)
+        } else {
+            r.push(ReasonCode::OutOfRange, p, format!("{n} is not below one second (1000000000 ns)"));
+            None
+        }
+    });
+    Instant::new(s?, ns?)
 }
 
 fn space(r: &mut Reasons, v: &Value, p: &str) -> Option<Space> {

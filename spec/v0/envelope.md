@@ -1,4 +1,4 @@
-# Envelope, spec 0.1.0
+# Envelope, spec 0.2.0
 
 Every record is one JSON object: the envelope. It holds a header, seven primitive groups and the raw source payload. The envelope is **closed**: a key not listed here is an error. The open place is `payload.extensions`.
 
@@ -20,12 +20,14 @@ Every primitive marked *tri* below is in one of three states:
 
 | Key | Type | Rule |
 |---|---|---|
-| `spec_version` | string | Present required. Must be `"0.1.0"`. |
+| `spec_version` | string | Present required. Must be `"0.2.0"`. |
 | `record_id` | string | Present required. A UUIDv7 in lowercase canonical form. Assigned upstream; the runtime never generates it. |
 | `source.system` | string | Present required, non-empty. The system the record came from (`ais`, `cot`, ...). |
 | `source.schema_hash` | string | Present required. `sha256:` plus 64 lowercase hex digits: the hash of the source schema the mapping was built against. A mismatch at runtime is drift. |
 | `mapping.id` | string | Present required, non-empty. |
 | `mapping.version` | integer | Present required, 1 or more. |
+
+**Integers.** Every integer in the envelope is at most 2^53 - 1 (9007199254740991), the largest integer a reader that holds JSON numbers as IEEE doubles (JavaScript and many others) keeps exact. A larger integer is quarantined (`out_of_range`).
 
 ## Identity (required)
 
@@ -37,14 +39,14 @@ Every primitive marked *tri* below is in one of three states:
 
 ## Time (required)
 
-All instants are integers: nanoseconds since 1970-01-01T00:00:00Z (UTC), non-negative.
+An **instant** is an object `{"s": integer, "ns": integer}`: whole seconds since 1970-01-01T00:00:00Z (UTC), and nanoseconds into that second. `s` is 0 to 2^53 - 1; `ns` is 0 to 999999999. Both keys are required. Two parts, not one nanosecond count, because a nanosecond count passes 2^53 and a double-based reader would round it silently.
 
 | Key | Type | Rule |
 |---|---|---|
-| `observed_at_ns` | tri integer | Required. |
-| `received_at_ns` | tri integer | Required. Data age is `received_at_ns - observed_at_ns`. |
+| `observed_at` | tri instant | Required. |
+| `received_at` | tri instant | Required. Data age is `received_at - observed_at`. |
 | `source_clock` | tri string | Optional. One of `gps`, `ntp`, `free_running`. |
-| `valid_until_ns` | tri integer | Optional. |
+| `valid_until` | tri instant | Optional. |
 
 ## Space (tri group, optional)
 
