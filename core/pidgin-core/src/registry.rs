@@ -53,22 +53,6 @@ pub struct Pair {
     pub to: String,
 }
 
-impl Equivalence {
-    /// The target level for `level`, if this table has an entry for it.
-    pub fn level(&self, level: &str) -> Option<&str> {
-        lookup(&self.levels, level)
-    }
-
-    /// The target control for `control`, if this table has an entry for it.
-    pub fn control(&self, control: &str) -> Option<&str> {
-        lookup(&self.dissem, control)
-    }
-}
-
-fn lookup<'a>(pairs: &'a [Pair], from: &str) -> Option<&'a str> {
-    pairs.iter().find(|p| p.from == from).map(|p| p.to.as_str())
-}
-
 impl Scheme {
     /// Position of `level` in this scheme's order, lowest first.
     pub fn rank(&self, level: &str) -> Option<usize> {
@@ -111,7 +95,8 @@ fn check_pairs(
     r: &mut Reasons,
     p: &str,
     pairs: &[Pair],
-    (from, to): (Option<&Vec<String>>, Option<&Vec<String>>),
+    from: Option<&Vec<String>>,
+    to: Option<&Vec<String>>,
     code: ReasonCode,
     e: &Equivalence,
 ) {
@@ -199,17 +184,11 @@ impl Registry {
                 );
             }
         }
-        let (from_levels, to_levels) = (from.map(|s| &s.levels), to.map(|s| &s.levels));
-        check_pairs(r, &format!("{p}/levels"), &e.levels, (from_levels, to_levels), ReasonCode::MarkingLevelUnknown, e);
-        let (from_dissem, to_dissem) = (from.map(|s| &s.dissem_controls), to.map(|s| &s.dissem_controls));
-        check_pairs(
-            r,
-            &format!("{p}/dissem"),
-            &e.dissem,
-            (from_dissem, to_dissem),
-            ReasonCode::MarkingControlUnknown,
-            e,
-        );
+        let (code, levels) = (ReasonCode::MarkingLevelUnknown, &e.levels);
+        check_pairs(r, &format!("{p}/levels"), levels, from.map(|s| &s.levels), to.map(|s| &s.levels), code, e);
+        let (code, controls) = (ReasonCode::MarkingControlUnknown, &e.dissem);
+        let (f, t) = (from.map(|s| &s.dissem_controls), to.map(|s| &s.dissem_controls));
+        check_pairs(r, &format!("{p}/dissem"), controls, f, t, code, e);
     }
 
     /// Reasons for every scheme not marked fictional. Registry files committed to the public

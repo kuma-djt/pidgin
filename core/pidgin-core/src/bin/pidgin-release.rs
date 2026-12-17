@@ -10,12 +10,11 @@
 #[path = "common/inputs.rs"]
 mod inputs;
 
-use std::fs;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
+use pidgin_core::Egress;
 use pidgin_core::report::report;
-use pidgin_core::{Egress, Registry};
 
 const USAGE: &str = "usage: pidgin-release --registry <registry.json> --partner <code> --scheme <id> <file-or-dir>...";
 
@@ -32,17 +31,9 @@ fn main() -> ExitCode {
     if (f1.as_str(), f2.as_str(), f3.as_str()) != ("--registry", "--partner", "--scheme") || paths.is_empty() {
         return fail(USAGE);
     }
-    let reg = match fs::read(reg_path) {
-        Ok(bytes) => match Registry::from_json(&bytes) {
-            Ok(reg) => reg,
-            Err(reasons) => {
-                for r in reasons {
-                    eprintln!("registry: {} {} {}", r.code.as_str(), r.path, r.detail);
-                }
-                return ExitCode::from(2);
-            }
-        },
-        Err(e) => return fail(format!("cannot read registry {reg_path}: {e}")),
+    let reg = match inputs::registry(reg_path) {
+        Ok(reg) => reg,
+        Err(e) => return fail(e),
     };
     let egress = match Egress::new(partner, scheme, &reg) {
         Ok(e) => e,

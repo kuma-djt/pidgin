@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::envelope::{Envelope, Marking};
 use crate::reason::{Reason, ReasonCode, Reasons};
-use crate::registry::{Equivalence, Registry, Scheme};
+use crate::registry::{Equivalence, Pair, Registry, Scheme};
 
 /// Where records are going: one partner (a REL TO code) that reads one marking scheme.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -208,7 +208,7 @@ fn decide(
     let level = match translation {
         Translation::Same => Some(m.level.clone()),
         Translation::Signed(eq) => {
-            let to = eq.level(&m.level).map(str::to_owned);
+            let to = entry(&eq.levels, &m.level);
             if to.is_none() {
                 not_representable(&mut r, format!("level {}: no entry in {}", m.level, signed(eq)));
             }
@@ -219,8 +219,8 @@ fn decide(
     for control in m.dissem.iter().flatten() {
         match translation {
             Translation::Same => dissem.push(control.clone()),
-            Translation::Signed(eq) => match eq.control(control) {
-                Some(to) => dissem.push(to.to_owned()),
+            Translation::Signed(eq) => match entry(&eq.dissem, control) {
+                Some(to) => dissem.push(to),
                 None => not_representable(&mut r, format!("control {control}: no entry in {}", signed(eq))),
             },
         }
@@ -238,6 +238,11 @@ fn decide(
         }),
         Some(_) | None => Err(r.into_sorted()),
     }
+}
+
+/// The equivalence entry for `from`, if the table has one.
+fn entry(pairs: &[Pair], from: &str) -> Option<String> {
+    pairs.iter().find(|p| p.from == from).map(|p| p.to.clone())
 }
 
 fn signed(eq: &Equivalence) -> String {

@@ -28,7 +28,7 @@ pub struct Evidence {
     pub held: Vec<Held>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Counts {
     pub inputs: usize,
     /// Failed admission; never reached the rule engine.
@@ -89,14 +89,7 @@ pub enum RecordResult {
 /// Admit each named input, then release it toward `egress`. Inputs are reported in the order
 /// given; the CLI sorts them by name. Deterministic.
 pub fn report(inputs: &[(String, Vec<u8>)], reg: &Registry, egress: &Egress) -> Report {
-    let mut counts = Counts {
-        inputs: inputs.len(),
-        quarantined: 0,
-        released: 0,
-        released_partial: 0,
-        held_records: 0,
-        held_fields: 0,
-    };
+    let mut counts = Counts { inputs: inputs.len(), ..Counts::default() };
     let mut held = Vec::new();
     let mut schemes = BTreeSet::new();
     let mut records = Vec::with_capacity(inputs.len());

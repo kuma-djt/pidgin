@@ -1,8 +1,21 @@
-//! Input files for the CLIs, read in an order that never depends on the file system.
+//! Inputs for the CLIs: the registry, and files read in an order that never depends on the
+//! file system.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+
+use pidgin_core::Registry;
+
+/// Read and check a registry. The error is every line to print.
+pub fn registry(path: &str) -> Result<Registry, String> {
+    let bytes = fs::read(path).map_err(|e| format!("cannot read registry {path}: {e}"))?;
+    Registry::from_json(&bytes).map_err(|reasons| {
+        let lines: Vec<String> =
+            reasons.iter().map(|r| format!("registry: {} {} {}", r.code.as_str(), r.path, r.detail)).collect();
+        lines.join("\n")
+    })
+}
 
 /// Every file under each argument, recursively, as `(name, bytes)` sorted by name. Names use
 /// forward slashes on every platform. The error names the path that failed.

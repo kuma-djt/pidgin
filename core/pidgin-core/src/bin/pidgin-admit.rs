@@ -10,11 +10,10 @@
 #[path = "common/inputs.rs"]
 mod inputs;
 
-use std::fs;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use pidgin_core::{Outcome, Registry, admit, canonical_json};
+use pidgin_core::{Outcome, admit, canonical_json};
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("{msg}");
@@ -29,9 +28,9 @@ fn main() -> ExitCode {
     if flag != "--registry" || paths.is_empty() {
         return fail("usage: pidgin-admit --registry <registry.json> <file-or-dir>...");
     }
-    let reg = match load_registry(reg_path) {
+    let reg = match inputs::registry(reg_path) {
         Ok(reg) => reg,
-        Err(code) => return code,
+        Err(e) => return fail(e),
     };
     let files = match inputs::read_all(paths) {
         Ok(f) => f,
@@ -65,14 +64,4 @@ fn main() -> ExitCode {
     }
     eprintln!("{} inputs: {accepted} accepted, {quarantined} quarantined", files.len());
     ExitCode::SUCCESS
-}
-
-fn load_registry(path: &str) -> Result<Registry, ExitCode> {
-    let bytes = fs::read(path).map_err(|e| fail(format!("cannot read registry {path}: {e}")))?;
-    Registry::from_json(&bytes).map_err(|reasons| {
-        for r in reasons {
-            eprintln!("registry: {} {} {}", r.code.as_str(), r.path, r.detail);
-        }
-        ExitCode::from(2)
-    })
 }

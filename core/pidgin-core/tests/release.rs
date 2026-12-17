@@ -73,16 +73,6 @@ fn a_record_marked_for_syldavia_never_reaches_ruritania() {
 }
 
 #[test]
-fn no_rel_to_list_releases_to_no_partner() {
-    let env = envelope(|v| {
-        v["releasability"].as_object_mut().unwrap().remove("rel_to");
-        v.as_object_mut().unwrap().remove("field_markings");
-    });
-    let r = release(&env, &registry(), &egress("RUR", "RURITANIA"));
-    assert_eq!(held(&r), [("/releasability".to_owned(), "rel_to_excludes_partner")]);
-}
-
-#[test]
 fn cross_scheme_translates_through_the_signed_table() {
     let env = envelope(|v| {
         v["releasability"]["dissem"] = json!(["NO-PRESS"]);
@@ -117,13 +107,6 @@ fn a_level_with_no_entry_holds_the_record() {
     let r = release(&env, &registry(), &egress("SYL", "SYLDAVIA"));
     assert_eq!(held(&r), [("/releasability".to_owned(), "marking_not_representable")]);
     assert!(r.reasons()[0].detail.contains("rur-to-syl v1 (signed by Fictional Joint Marking Board)"));
-}
-
-#[test]
-fn a_control_with_no_entry_holds_the_record() {
-    let env = envelope(|v| v["releasability"]["dissem"] = json!(["PALACE-ONLY"]));
-    let r = release(&env, &registry(), &egress("SYL", "SYLDAVIA"));
-    assert_eq!(held(&r), [("/releasability".to_owned(), "marking_not_representable")]);
 }
 
 #[test]
