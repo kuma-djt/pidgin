@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use pidgin_core::envelope::{Identity, SourceId, Space, Time, Uncertainty};
-use pidgin_core::{Envelope, Instant, SPEC_VERSION, Tri, sha256_hex};
+use pidgin_core::{Envelope, Instant, Reason, ReasonCode, SPEC_VERSION, Tri, sha256_hex};
 use serde_json::{Value, json};
 
 use crate::{Adapter, Context, fields};
@@ -106,4 +106,9 @@ pub fn tri<T: serde::Serialize>(t: &Tri<T>) -> Option<Value> {
 /// The extension at `pointer`, if the envelope carries one.
 pub fn ext<'a>(env: &'a Envelope, pointer: &str) -> Option<&'a Value> {
     env.payload.extensions.get(pointer)
+}
+
+/// A quarantine reason at a source path.
+pub fn reason(code: ReasonCode, path: &str, detail: impl Into<String>) -> Reason {
+    Reason { path: path.to_owned(), code, detail: detail.into() }
 }

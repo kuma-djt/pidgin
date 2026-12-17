@@ -17,7 +17,7 @@ use pidgin_core::envelope::{Altitude, Course, Position, Space};
 use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
-use crate::build::{self, Record};
+use crate::build::{self, Record, reason};
 use crate::fields::{self, FieldRule, Means, Target, special};
 use crate::time::{format_rfc3339_utc, parse_rfc3339_utc, rfc3339_fraction_digits};
 use crate::{Adapter, Context, PublicSpec};
@@ -369,10 +369,6 @@ const FIELDS: &[FieldRule] = &[
         specials: &[],
     },
 ];
-
-fn reason(code: ReasonCode, path: &str, detail: impl Into<String>) -> Reason {
-    Reason { path: path.to_owned(), code, detail: detail.into() }
-}
 
 fn bad(path: &str, detail: impl Into<String>) -> Reason {
     reason(ReasonCode::BadFormat, path, detail)

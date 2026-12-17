@@ -18,7 +18,7 @@ use pidgin_core::{Envelope, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
 use crate::bits::{BitReader, BitWriter};
-use crate::build::{self, Record};
+use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
 use crate::{Adapter, Context, PublicSpec};
 
@@ -544,10 +544,6 @@ impl Rec {
 struct Block {
     len: usize,
     records: Vec<Rec>,
-}
-
-fn reason(code: ReasonCode, path: &str, detail: impl Into<String>) -> Reason {
-    Reason { path: path.to_owned(), code, detail: detail.into() }
 }
 
 fn hex(b: &[u8]) -> String {

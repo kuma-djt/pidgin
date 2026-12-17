@@ -12,7 +12,7 @@ use pidgin_core::{Envelope, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
 use crate::bits::{BitReader, BitWriter};
-use crate::build::{self, Record};
+use crate::build::{self, Record, reason};
 use crate::fields::{self, FieldRule, Means, Target, special};
 use crate::{Adapter, Context, PublicSpec};
 
@@ -504,10 +504,6 @@ impl Parsed {
     fn int(&self, name: &str) -> i64 {
         self.msg.iter().find(|(n, _)| *n == name).map_or(0, |(_, v)| if let Raw::Int(i) = v { *i } else { 0 })
     }
-}
-
-fn reason(code: ReasonCode, path: &str, detail: impl Into<String>) -> Reason {
-    Reason { path: path.to_owned(), code, detail: detail.into() }
 }
 
 const SIXBIT_TEXT: &[u8; 64] = b"@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_ !\"#$%&'()*+,-./0123456789:;<=>?";

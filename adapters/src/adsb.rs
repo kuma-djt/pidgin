@@ -25,7 +25,7 @@ use pidgin_core::envelope::{Altitude, Course, Position, Space};
 use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri};
 use serde_json::{Map, Value};
 
-use crate::build::{self, Record};
+use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Special, Target, special};
 use crate::{Adapter, Context, PublicSpec};
 
@@ -371,10 +371,6 @@ const FIELDS: &[FieldRule] = &[
     ),
     pass("/*", "Any other top-level key: carried as-is in every envelope of the document"),
 ];
-
-fn reason(code: ReasonCode, path: &str, detail: impl Into<String>) -> Reason {
-    Reason { path: path.to_owned(), code, detail: detail.into() }
-}
 
 /// A JSON value as read from the source, key order kept.
 #[derive(Debug, Clone, PartialEq)]
