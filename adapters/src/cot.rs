@@ -1080,6 +1080,9 @@ impl Adapter for Cot {
     fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Value>, Vec<Reason>> {
         let doc = parse(src).map_err(|r| vec![r])?;
         let mut d = Decoder { reasons: Vec::new(), ext: BTreeMap::new() };
+        if let Some(decl) = &doc.decl {
+            d.ext.insert("/xml_decl".into(), Value::from(decl.clone()));
+        }
         let ev = |n: &str| doc.event_attr(n);
         let pt = |n: &str| doc.point_attr(n);
         let (version, uid, ty, how, opex, qos, access) =

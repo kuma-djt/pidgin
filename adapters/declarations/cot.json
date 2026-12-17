@@ -8,7 +8,7 @@
       "title": "MITRE, Cursor-on-Target Message Router User's Guide",
       "url": "https://www.mitre.org/sites/default/files/pdf/09_4937.pdf"
     },
-    "schema_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    "schema_hash": "sha256:63faf4e874608ed40c08bc543de7272eeca85a5ff39252273b60fe9a3aa373c6"
   },
   "target": {"spec_version": "0.2.0"},
   "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},

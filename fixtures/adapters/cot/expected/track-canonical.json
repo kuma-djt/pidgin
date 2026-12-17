@@ -1,0 +1,107 @@
+{
+  "adapter": "cot",
+  "input_sha256": "7ed087f7e5879631bb56ff45ab4c4d996cbf4863cbd825b4a10e215923a44303",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "66d435e42417bc86c97ce384f54c5bf00ee6d3209bc9ae816117b26fa79cf6e2",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-724f-a252-9a044e58670f",
+        "source": {
+          "system": "cot",
+          "schema_hash": "sha256:63faf4e874608ed40c08bc543de7272eeca85a5ff39252273b60fe9a3aa373c6"
+        },
+        "mapping": {
+          "id": "cot-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cot:RUR-PATROL-1",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "cot",
+              "native_id": "RUR-PATROL-1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 123000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "valid_until": {
+            "s": 1797379500,
+            "ns": 123000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 45.1234567,
+            "lon_deg": 19.7654321
+          },
+          "altitude": {
+            "value_m": 212.5,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 271.5,
+            "reference": "true"
+          },
+          "speed_mps": 4.25
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "decode:cot",
+              "mapping_hash": "sha256:e821195d82dde690c8609e03050ff8af7c2ce74d074d72445b7f22d55e7751ad"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/xml",
+          "raw_b64": "PD94bWwgdmVyc2lvbj0nMS4wJyBlbmNvZGluZz0nVVRGLTgnIHN0YW5kYWxvbmU9J3llcyc/PjxldmVudCB2ZXJzaW9uPScyLjAnIHVpZD0nUlVSLVBBVFJPTC0xJyB0eXBlPSdhLWYtRy1VLUMnIHRpbWU9JzIwMjYtMTItMTZUMDA6MDA6MDAuMTIzWicgc3RhcnQ9JzIwMjYtMTItMTZUMDA6MDA6MDAuMTIzWicgc3RhbGU9JzIwMjYtMTItMTZUMDA6MDU6MDAuMTIzWicgaG93PSdtLWcnPjxwb2ludCBsYXQ9JzQ1LjEyMzQ1NjcnIGxvbj0nMTkuNzY1NDMyMScgaGFlPScyMTIuNScgY2U9JzkuNScgbGU9JzEyLjAnIC8+PGRldGFpbD48dHJhY2sgY291cnNlPScyNzEuNScgc3BlZWQ9JzQuMjUnLz48Y29udGFjdCBjYWxsc2lnbj0nUlVSIFBBVFJPTCAxJy8+PHJlbWFya3M+RmljdGlvbmFsIHBhdHJvbCBmb3IgdGVzdHM8L3JlbWFya3M+PC9kZXRhaWw+PC9ldmVudD4=",
+          "extensions": {
+            "/event/@how": "m-g",
+            "/event/@stale/digits": 3,
+            "/event/@start": "2026-12-16T00:00:00.123Z",
+            "/event/@time/digits": 3,
+            "/event/@type": "a-f-G-U-C",
+            "/event/@version": "2.0",
+            "/event/detail": "<detail><track course='' speed=''/><contact callsign='RUR PATROL 1'/><remarks>Fictional patrol for tests</remarks></detail>",
+            "/event/detail/track/@course/digits": 1,
+            "/event/detail/track/@speed/digits": 2,
+            "/event/point/@ce": "9.5",
+            "/event/point/@hae/digits": 1,
+            "/event/point/@lat/digits": 7,
+            "/event/point/@le": "12.0",
+            "/event/point/@lon/digits": 7,
+            "/xml_decl": "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 23,
+    "fields_recovered": 23,
+    "differences": []
+  }
+}

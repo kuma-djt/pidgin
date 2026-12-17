@@ -1,0 +1,99 @@
+{
+  "adapter": "cot",
+  "input_sha256": "f42a1390788744e32de43104467181f71446f8fb6459861048ac1cd69bca4808",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "86c055a3fde40d5fa4abb623faea39a08e20e8036e318ff868d134de96e37f0a",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-731e-86cf-27419ae663f2",
+        "source": {
+          "system": "cot",
+          "schema_hash": "sha256:63faf4e874608ed40c08bc543de7272eeca85a5ff39252273b60fe9a3aa373c6"
+        },
+        "mapping": {
+          "id": "cot-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cot:RUR-TASK-12",
+          "kind": "message",
+          "crosswalk": [
+            {
+              "system": "cot",
+              "native_id": "RUR-TASK-12"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379440,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "valid_until": {
+            "s": 1797383040,
+            "ns": 0
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 45.5,
+            "lon_deg": 19.5
+          },
+          "altitude": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "decode:cot",
+              "mapping_hash": "sha256:e821195d82dde690c8609e03050ff8af7c2ce74d074d72445b7f22d55e7751ad"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/xml",
+          "raw_b64": "PD94bWwgdmVyc2lvbj0nMS4wJyBlbmNvZGluZz0nVVRGLTgnIHN0YW5kYWxvbmU9J3llcyc/PjxldmVudCB2ZXJzaW9uPScyLjAnIHVpZD0nUlVSLVRBU0stMTInIHR5cGU9J3QtcycgdGltZT0nMjAyNi0xMi0xNlQwMDowNDowMC4wMDBaJyBzdGFydD0nMjAyNi0xMi0xNlQwMDowNDowMC4wMDBaJyBzdGFsZT0nMjAyNi0xMi0xNlQwMTowNDowMC4wMDBaJyBob3c9J2gtZSc+PHBvaW50IGxhdD0nNDUuNScgbG9uPScxOS41JyBoYWU9Jzk5OTk5OTkuMCcgY2U9JzUwMC4wJyBsZT0nOTk5OTk5OS4wJyAvPjxkZXRhaWw+PCEtLSBmaWN0aW9uYWwgdGFza2luZyAtLT48cmVtYXJrcz48IVtDREFUQVtsb29rIDxoZXJlPiAmIHRoZXJlXV0+PC9yZW1hcmtzPjwvZGV0YWlsPjwvZXZlbnQ+",
+          "extensions": {
+            "/event/@how": "h-e",
+            "/event/@stale/digits": 3,
+            "/event/@start": "2026-12-16T00:04:00.000Z",
+            "/event/@time/digits": 3,
+            "/event/@type": "t-s",
+            "/event/@version": "2.0",
+            "/event/detail": "<detail><!-- fictional tasking --><remarks><![CDATA[look <here> & there]]></remarks></detail>",
+            "/event/point/@ce": "500.0",
+            "/event/point/@hae/digits": 1,
+            "/event/point/@lat/digits": 1,
+            "/event/point/@le": "9999999.0",
+            "/event/point/@lon/digits": 1,
+            "/xml_decl": "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 19,
+    "fields_recovered": 19,
+    "differences": []
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "adapter": "cot",
+  "input_sha256": "df75f7ae3b0cac49751b0e7d8ad8c4ebc80a58273b0c487c331c25980b444035",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "df75f7ae3b0cac49751b0e7d8ad8c4ebc80a58273b0c487c331c25980b444035",
+      "raw_b64": "PD94bWwgdmVyc2lvbj0nMS4wJyBlbmNvZGluZz0nVVRGLTgnIHN0YW5kYWxvbmU9J3llcyc/PjxldmVudCB2ZXJzaW9uPScyLjAnIHVpZD0nUlVSLVBBVFJPTC0xJyB0eXBlPSdhLWYtRycgdGltZT0nMjAyNi0xMi0xNlQwMDowMDowMFonIHN0YXJ0PScyMDI2LTEyLTE2VDAwOjAwOjAwWicgc3RhbGU9JzIwMjYtMTItMTZUMDA6MDE6MDBaJyBob3c9J20tZyc+PHBvaW50IGxhdD0nNDUuMCcgbG9uPScxOS4wJyBoYWU9JzEwMC4wJyBjZT0nMTAuMCcgbGU9JzEwLjAnIC8+PGRldGFpbD48cmVtYXJrcz4meHhlOzwvcmVtYXJrcz48L2RldGFpbD48L2V2ZW50Pg==",
+      "reasons": [
+        {
+          "path": "/event/detail",
+          "code": "not_allowed_value",
+          "detail": "&xxe; is not one of the five predefined entities or a character reference; other entities need a DTD, and DTDs are refused"
+        }
+      ]
+    }
+  ]
+}

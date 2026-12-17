@@ -1,0 +1,18 @@
+{
+  "adapter": "cot",
+  "input_sha256": "32883732e822be0e3aee9d93443a1ff6b5ad71ba3ea2d6924c0454b03b65d8a1",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "32883732e822be0e3aee9d93443a1ff6b5ad71ba3ea2d6924c0454b03b65d8a1",
+      "raw_b64": "PD94bWwgdmVyc2lvbj0nMS4wJyBlbmNvZGluZz0nVVRGLTgnIHN0YW5kYWxvbmU9J3llcyc/PjxldmVudCB2ZXJzaW9uPScyLjAnIHVpZD0nUlVSLVBBVFJPTC0xJyB0eXBlPSdhLWYtRycgdGltZT0nMjAyNi0xMi0xNlQwMDoyMDowMFonIHN0YXJ0PScyMDI2LTEyLTE2VDAwOjIwOjAwWicgc3RhbGU9JzIwMjYtMTItMTZUMDA6MTk6MDBaJyBob3c9J20tZyc+PHBvaW50IGxhdD0nNDUuMCcgbG9uPScxOS4wJyBoYWU9JzEwMC4wJyBjZT0nMTAuMCcgbGU9JzEwLjAnIC8+PC9ldmVudD4=",
+      "reasons": [
+        {
+          "path": "/event/@stale",
+          "code": "out_of_range",
+          "detail": "stale is before start: the validity interval is inverted"
+        }
+      ]
+    }
+  ]
+}

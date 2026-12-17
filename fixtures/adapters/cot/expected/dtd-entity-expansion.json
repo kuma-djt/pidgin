@@ -1,0 +1,18 @@
+{
+  "adapter": "cot",
+  "input_sha256": "bc65377d109beede4917b6c49dac4ba7789bcc2c9f8352748aaae5291f8e9241",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "bc65377d109beede4917b6c49dac4ba7789bcc2c9f8352748aaae5291f8e9241",
+      "raw_b64": "PD94bWwgdmVyc2lvbj0nMS4wJz8+CjwhRE9DVFlQRSBldmVudCBbCiAgPCFFTlRJVFkgYSAiYWFhYWFhYWFhYSI+CiAgPCFFTlRJVFkgYiAiJmE7JmE7JmE7JmE7JmE7JmE7JmE7JmE7JmE7JmE7Ij4KICA8IUVOVElUWSBjICImYjsmYjsmYjsmYjsmYjsmYjsmYjsmYjsmYjsmYjsiPgpdPgo8ZXZlbnQgdmVyc2lvbj0nMi4wJyB1aWQ9J1JVUi1QQVRST0wtMScgdHlwZT0nYS1mLUcnIHRpbWU9JzIwMjYtMTItMTZUMDA6MDA6MDBaJyBzdGFydD0nMjAyNi0xMi0xNlQwMDowMDowMFonIHN0YWxlPScyMDI2LTEyLTE2VDAwOjAxOjAwWicgaG93PSdtLWcnPjxwb2ludCBsYXQ9JzQ1LjAnIGxvbj0nMTkuMCcgaGFlPScxMDAuMCcgY2U9JzEwLjAnIGxlPScxMC4wJyAvPjxkZXRhaWw+PHJlbWFya3M+JmM7PC9yZW1hcmtzPjwvZGV0YWlsPjwvZXZlbnQ+",
+      "reasons": [
+        {
+          "path": "/layout/prolog",
+          "code": "not_allowed_value",
+          "detail": "DTDs are refused: they can declare entities"
+        }
+      ]
+    }
+  ]
+}

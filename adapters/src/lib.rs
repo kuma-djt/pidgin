@@ -96,7 +96,7 @@ pub trait Adapter: Sync {
 
 /// Every adapter this crate ships, sorted by id.
 pub fn all() -> &'static [&'static dyn Adapter] {
-    &[&ais::Ais]
+    &[&ais::Ais, &cot::Cot]
 }
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {
