@@ -1,0 +1,128 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {"id": "cot-to-pidgin", "version": 1},
+  "source": {
+    "system": "cot",
+    "format": "Cursor on Target event XML, one <event> document per unit (CoT base-event schema 2.0 with the track detail sub-schema)",
+    "public_spec": {
+      "title": "MITRE, Cursor-on-Target Message Router User's Guide",
+      "url": "https://www.mitre.org/sites/default/files/pdf/09_4937.pdf"
+    },
+    "schema_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "target": {"spec_version": "0.2.0"},
+  "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": ["/event/@uid"],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "time.observed_at",
+      "source": ["/event/@time"],
+      "declared": {"epoch_unit": "s", "zone": "UTC"},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "time.valid_until",
+      "source": ["/event/@stale"],
+      "declared": {"epoch_unit": "s", "zone": "UTC"},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": ["/event/point/@lat", "/event/point/@lon"],
+      "declared": {"datum": "WGS84", "axis_order": "lat_lon", "angle_unit": "deg"},
+      "transforms": [{"op": "cast", "to": "f64"}],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {"datum": "WGS84", "axis_order": "lon_lat", "angle_unit": "deg"},
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": ["/event/point/@hae"],
+      "declared": {"unit": "m", "reference": "HAE"},
+      "transforms": [{"op": "cast", "to": "f64"}],
+      "hypotheses": [
+        {
+          "id": "msl",
+          "reading": {"unit": "m", "reference": "MSL"},
+          "basis": "confusion class: HAE vs MSL; the CoT base schema defines hae as height above the WGS 84 ellipsoid",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": ["/event/detail/track/@course"],
+      "declared": {"angle_unit": "deg", "reference": "true"},
+      "transforms": [{"op": "cast", "to": "f64"}],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {"angle_unit": "deg", "reference": "magnetic"},
+          "basis": "confusion class: true vs magnetic; the CoT track schema defines course from true north",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": ["/event/detail/track/@speed"],
+      "declared": {"unit": "m/s"},
+      "transforms": [{"op": "cast", "to": "f64"}],
+      "hypotheses": [
+        {
+          "id": "knots",
+          "reading": {"unit": "kn"},
+          "basis": "confusion class: m/s vs knots; the CoT track schema defines speed in metres per second",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/xml_decl",
+    "/event/@version",
+    "/event/@type",
+    "/event/@time/digits",
+    "/event/@start",
+    "/event/@stale/digits",
+    "/event/@how",
+    "/event/@opex",
+    "/event/@qos",
+    "/event/@access",
+    "/event/point/@lat/digits",
+    "/event/point/@lon/digits",
+    "/event/point/@hae/digits",
+    "/event/point/@ce",
+    "/event/point/@le",
+    "/event/detail",
+    "/event/detail/track/@course/digits",
+    "/event/detail/track/@speed/digits"
+  ]
+}
