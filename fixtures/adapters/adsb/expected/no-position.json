@@ -1,0 +1,151 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "cd6201f1c017d0c59accd449bc5e0c9a1925d11c5922bf524cc10ca179f90eea",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "c2d4cc12a5e746dcf1b86792767987012e8c8e5b2f2e61b4c0e346e85de02aa1",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7d8c-991d-3424acc26112",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:409a63b08545a1084393b2a601089299b5187f116940c268cffb026c7a0951f9"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:0a0b0c",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "0a0b0c"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "adsb:0a0b0c",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:2a03cf06a3e45f9607ad6f234962ac402d78e1d442c07056bbde0fb2c1b006c4"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiIwYTBiMGMiLCJ0eXBlIjoibW9kZV9zIiwiYWx0X2Jhcm8iOjgwMDAsInNxdWF3ayI6IjcwMDAiLCJtZXNzYWdlcyI6NDIsInNlZW4iOjMuNCwicnNzaSI6LTMwLjF9",
+          "extensions": {
+            "/aircraft/0/alt_baro": 8000,
+            "/aircraft/0/messages": 42,
+            "/aircraft/0/rssi": -30.1,
+            "/aircraft/0/seen": 3.4,
+            "/aircraft/0/squawk": "7000",
+            "/aircraft/0/type": "mode_s",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "0fa8169d81dbed8a08f6d90f8e256d5d27da80d842028316bec98f9a5eb886d6",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7f16-b6a9-80626bf38435",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:409a63b08545a1084393b2a601089299b5187f116940c268cffb026c7a0951f9"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:0d0e0f",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "0d0e0f"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "adsb:0d0e0f",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:2a03cf06a3e45f9607ad6f234962ac402d78e1d442c07056bbde0fb2c1b006c4"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiIwZDBlMGYiLCJ0eXBlIjoiYWRzYl9pY2FvIiwiZmxpZ2h0IjoiUlVSOSAgICAiLCJhbHRfYmFybyI6MjQwMDAsIm1lc3NhZ2VzIjo4ODAsInNlZW4iOjAuNywicnNzaSI6LTE4LjIsImxhc3RQb3NpdGlvbiI6eyJsYXQiOjQ3LjUsImxvbiI6MTkuMjUsIm5pYyI6NywicmMiOjM3MSwic2Vlbl9wb3MiOjc1LjN9LCJycl9sYXQiOjQ3LjQsInJyX2xvbiI6MTkuM30=",
+          "extensions": {
+            "/aircraft/1/alt_baro": 24000,
+            "/aircraft/1/flight": "RUR9    ",
+            "/aircraft/1/lastPosition": {
+              "lat": 47.5,
+              "lon": 19.25,
+              "nic": 7,
+              "rc": 371,
+              "seen_pos": 75.3
+            },
+            "/aircraft/1/messages": 880,
+            "/aircraft/1/rr_lat": 47.4,
+            "/aircraft/1/rr_lon": 19.3,
+            "/aircraft/1/rssi": -18.2,
+            "/aircraft/1/seen": 0.7,
+            "/aircraft/1/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 19,
+    "fields_recovered": 19,
+    "differences": []
+  }
+}

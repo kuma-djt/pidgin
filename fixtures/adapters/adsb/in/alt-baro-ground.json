@@ -1,0 +1,3 @@
+{"now":1797379200.5,"messages":48213,"aircraft":[
+{"hex":"c0ffee","type":"adsb_icao","flight":"RUR77   ","alt_baro":"ground","gs":12.4,"track":270,"true_heading":269.5,"squawk":"2000","category":"A1","lat":47.4321,"lon":19.2611,"nic":9,"rc":75,"seen_pos":1,"messages":77,"seen":0.5,"rssi":-8.3}
+]}

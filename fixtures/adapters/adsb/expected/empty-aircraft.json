@@ -1,0 +1,18 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "bb8ad7e49815cde8950ed134d69b05f109fe2b6d9f157606508e4d9578ea9686",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "bb8ad7e49815cde8950ed134d69b05f109fe2b6d9f157606508e4d9578ea9686",
+      "raw_b64": "eyJub3ciOjE3OTczNzkyMDAuNSwibWVzc2FnZXMiOjQ4MjEzLCJhaXJjcmFmdCI6W119Cg==",
+      "reasons": [
+        {
+          "path": "/aircraft",
+          "code": "empty_value",
+          "detail": "no aircraft in the document: nothing to translate"
+        }
+      ]
+    }
+  ]
+}
