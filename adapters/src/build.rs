@@ -1,0 +1,109 @@
+//! Turning a decoded source record into envelope JSON. The header, provenance, marking and
+//! payload are the same for every adapter; the adapter supplies the primitives.
+
+use std::collections::BTreeMap;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
+use pidgin_core::envelope::{Identity, SourceId, Space, Time, Uncertainty};
+use pidgin_core::{Envelope, Instant, SPEC_VERSION, Tri, sha256_hex};
+use serde_json::{Value, json};
+
+use crate::{Adapter, Context, fields};
+
+/// The primitives an adapter decoded from one source record.
+#[derive(Debug, Clone)]
+pub struct Record {
+    pub entity_id: String,
+    /// One of the envelope's entity kinds.
+    pub kind: &'static str,
+    pub native_id: String,
+    pub observed_at: Tri<Instant>,
+    pub source_clock: Tri<String>,
+    pub valid_until: Tri<Instant>,
+    pub space: Tri<Space>,
+    pub uncertainty: Tri<Uncertainty>,
+    pub originator: Tri<String>,
+    /// Source fields carried as-is, keyed by source pointer.
+    pub extensions: BTreeMap<String, Value>,
+}
+
+/// `sha256:<hex>` of the adapter's rendered field table: the source schema the mapping was
+/// built against. Changes whenever a field rule changes.
+pub fn schema_hash(a: &dyn Adapter) -> String {
+    format!("sha256:{}", sha256_hex(fields::render(a.id(), a.public_specs(), a.fields()).as_bytes()))
+}
+
+/// `sha256:<hex>` of the adapter's committed declaration.
+pub fn mapping_hash(a: &dyn Adapter) -> String {
+    format!("sha256:{}", sha256_hex(a.declaration()))
+}
+
+/// A UUIDv7 taken from the input, never generated: the time part is the received time in
+/// milliseconds (zero when unknown) and the rest comes from the SHA-256 of the source unit
+/// and the record's index in it. The same unit received at the same time gets the same IDs.
+pub fn record_id(received_at: &Tri<Instant>, raw: &[u8], index: usize) -> String {
+    let ms = match received_at {
+        Tri::Present(t) => (t.total_ns() / 1_000_000) as u64 & 0xffff_ffff_ffff,
+        Tri::Unknown | Tri::Absent => 0,
+    };
+    let mut input = raw.to_vec();
+    input.extend_from_slice(&(index as u64).to_le_bytes());
+    let h = sha256_hex(&input);
+    let variant = u8::from_str_radix(&h[3..4], 16).unwrap_or(0) & 0x3 | 0x8;
+    format!("{:08x}-{:04x}-7{}-{:x}{}-{}", ms >> 16, ms & 0xffff, &h[0..3], variant, &h[4..7], &h[7..19])
+}
+
+/// The envelope JSON for record `index` of a source unit whose bytes for that record are
+/// `raw`. Validation happens later, at the same boundary as every other input.
+pub fn envelope(a: &dyn Adapter, ctx: &Context, unit: &[u8], raw: &[u8], index: usize, rec: Record) -> Value {
+    let identity = Identity {
+        entity_id: rec.entity_id,
+        kind: rec.kind.to_owned(),
+        crosswalk: vec![SourceId { system: a.id().to_owned(), native_id: rec.native_id }],
+    };
+    let time = Time {
+        observed_at: rec.observed_at,
+        received_at: ctx.received_at.clone(),
+        source_clock: rec.source_clock,
+        valid_until: rec.valid_until,
+    };
+    let mut v = json!({
+        "spec_version": SPEC_VERSION,
+        "record_id": record_id(&ctx.received_at, unit, index),
+        "source": {"system": a.id(), "schema_hash": schema_hash(a)},
+        "mapping": {"id": format!("{}-to-pidgin", a.id()), "version": 1},
+        "identity": identity,
+        "time": time,
+        "provenance": {"chain": [{"step": format!("decode:{}", a.id()), "mapping_hash": mapping_hash(a)}]},
+        "releasability": ctx.marking.clone(),
+        "payload": {"content_type": a.content_type(), "raw_b64": BASE64.encode(raw)},
+    });
+    // An absent originator stays absent, and validation quarantines it: never a default.
+    if let Some(o) = tri(&rec.originator) {
+        v["provenance"]["originator"] = o;
+    }
+    if let Some(space) = tri(&rec.space) {
+        v["space"] = space;
+    }
+    if let Some(u) = tri(&rec.uncertainty) {
+        v["uncertainty"] = u;
+    }
+    if !rec.extensions.is_empty() {
+        v["payload"]["extensions"] = json!(rec.extensions);
+    }
+    v
+}
+
+/// JSON for a tri-state value; `None` when absent.
+pub fn tri<T: serde::Serialize>(t: &Tri<T>) -> Option<Value> {
+    match t {
+        Tri::Absent => None,
+        other => serde_json::to_value(other).ok(),
+    }
+}
+
+/// The extension at `pointer`, if the envelope carries one.
+pub fn ext<'a>(env: &'a Envelope, pointer: &str) -> Option<&'a Value> {
+    env.payload.extensions.get(pointer)
+}

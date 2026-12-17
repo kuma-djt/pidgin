@@ -1,0 +1,117 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {"id": "ais-to-pidgin", "version": 1},
+  "source": {
+    "system": "ais",
+    "format": "NMEA AIVDM/AIVDO sentences carrying ITU-R M.1371 messages 1, 2, 3, 5 and 18",
+    "public_spec": {
+      "title": "ITU-R M.1371-5, Technical characteristics for an automatic identification system",
+      "url": "https://www.itu.int/rec/R-REC-M.1371"
+    },
+    "schema_hash": "sha256:6d8cbf19394802468f49667407c1dcc3b216b87823a3a35fd0b14660e06c9d52"
+  },
+  "target": {"spec_version": "0.2.0"},
+  "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": ["/msg/mmsi"],
+      "declared": {},
+      "transforms": [{"op": "cast", "to": "string"}],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": ["/msg/lat", "/msg/lon"],
+      "declared": {"datum": "WGS84", "axis_order": "lat_lon", "angle_unit": "deg"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {"datum": "WGS84", "axis_order": "lon_lat", "angle_unit": "deg"},
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": ["/msg/speed"],
+      "declared": {"unit": "kn"},
+      "transforms": [{"op": "unit_convert", "from": "kn", "to": "m/s"}],
+      "hypotheses": [
+        {
+          "id": "mps",
+          "reading": {"unit": "m/s"},
+          "basis": "confusion class: knots vs m/s",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": ["/msg/course"],
+      "declared": {"angle_unit": "deg", "reference": "true"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {"angle_unit": "deg", "reference": "magnetic"},
+          "basis": "confusion class: true vs magnetic; ITU-R M.1371 defines COG as true",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/sentences/*/talker",
+    "/sentences/*/seq_id",
+    "/sentences/*/channel",
+    "/sentences/*/payload_chars",
+    "/sentences/*/end",
+    "/msg/type",
+    "/msg/repeat",
+    "/msg/status",
+    "/msg/turn",
+    "/msg/accuracy",
+    "/msg/heading",
+    "/msg/second",
+    "/msg/maneuver",
+    "/msg/spare",
+    "/msg/raim",
+    "/msg/radio",
+    "/msg/reserved",
+    "/msg/regional",
+    "/msg/cs",
+    "/msg/display",
+    "/msg/dsc",
+    "/msg/band",
+    "/msg/msg22",
+    "/msg/assigned",
+    "/msg/ais_version",
+    "/msg/imo",
+    "/msg/callsign",
+    "/msg/shipname",
+    "/msg/shiptype",
+    "/msg/to_bow",
+    "/msg/to_stern",
+    "/msg/to_port",
+    "/msg/to_starboard",
+    "/msg/epfd",
+    "/msg/month",
+    "/msg/day",
+    "/msg/hour",
+    "/msg/minute",
+    "/msg/draught",
+    "/msg/destination",
+    "/msg/dte"
+  ]
+}

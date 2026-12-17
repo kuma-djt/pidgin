@@ -1,0 +1,18 @@
+{
+  "adapter": "ais",
+  "input_sha256": "e10494725c418948ba14411655df2e0aafc4a3524d06947973aa6c9749717917",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "e10494725c418948ba14411655df2e0aafc4a3524d06947973aa6c9749717917",
+      "raw_b64": "IUFJVkRNLDEsMSwsQSwxPnBmN2owMDF0bGU8PzA8PDFwOlZwTnQwMDAwLDAqMDANCg==",
+      "reasons": [
+        {
+          "path": "/sentences/0/checksum",
+          "code": "bad_format",
+          "detail": "checksum 00 does not match 7A"
+        }
+      ]
+    }
+  ]
+}
