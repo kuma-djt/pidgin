@@ -1,0 +1,472 @@
+{
+  "manifest_version": 1,
+  "note": "Every file under fixtures/ is listed here with its origin. Synthetic fixtures were written for this repo; a fixture from outside needs a public_source https link.",
+  "fixtures": [
+    {
+      "path": "conformance/malformed/altitude-reference-missing.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "missing_required"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/chain-empty.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "empty_value"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/confidence-over-one.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "out_of_range"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/course-360.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "out_of_range"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/covariance-wrong-length.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "bad_format"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/crosswalk-empty.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "empty_value"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/datum-missing.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "missing_required"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/datum-not-allowed.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "not_allowed_value"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/deep-nesting.json",
+      "origin": {
+        "synthetic": "synthetic: nesting past the 128 limit"
+      },
+      "expect": {
+        "quarantined": [
+          "not_json"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/empty.bin",
+      "origin": {
+        "synthetic": "synthetic: zero bytes"
+      },
+      "expect": {
+        "quarantined": [
+          "not_json"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/entity-id-null.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "null_not_allowed"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/entity-kind-not-allowed.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "not_allowed_value"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/extension-key-not-pointer.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "bad_format"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/field-marking-above-record.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_above_record"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/field-marking-cross-scheme.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_cross_scheme"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/field-marking-target-missing.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "field_marking_target_missing"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/garbage.bin",
+      "origin": {
+        "synthetic": "synthetic: every byte value twice"
+      },
+      "expect": {
+        "quarantined": [
+          "not_json"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/identity-missing.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "missing_required"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/lat-out-of-range.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "out_of_range"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/lon-is-string.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "wrong_type"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/many-errors-at-once.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "unsupported_version",
+          "out_of_range",
+          "null_not_allowed",
+          "marking_missing",
+          "unknown_field"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/marking-control-unknown.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_control_unknown"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/marking-level-unknown.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_level_unknown"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/marking-missing.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_missing"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/marking-rel-to-unknown.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_rel_to_unknown"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/marking-scheme-unknown.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_scheme_unknown",
+          "marking_cross_scheme"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/marking-unknown.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_unknown"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/observed-at-negative.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "out_of_range"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/raw-not-base64.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "bad_format"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/received-at-missing.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "missing_required"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/record-id-not-v7.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "bad_format"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/record-id-unknown.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "unknown_not_allowed"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/schema-hash-bad.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "bad_format"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/sentinel-false.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "bad_format"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/spec-version-wrong.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "unsupported_version"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/speed-negative.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "out_of_range"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/top-level-array.json",
+      "origin": {
+        "synthetic": "synthetic: record wrapped in an array"
+      },
+      "expect": {
+        "quarantined": [
+          "not_object"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/truncated.json",
+      "origin": {
+        "synthetic": "synthetic: valid record cut in half"
+      },
+      "expect": {
+        "quarantined": [
+          "not_json"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/unknown-nested-field.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "unknown_field"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/unknown-top-level-field.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "unknown_field"
+        ]
+      }
+    },
+    {
+      "path": "conformance/valid/ais-track.json",
+      "origin": {
+        "synthetic": "synthetic: hand-written AIS-style track, same as spec/v0/examples/envelope.valid.json"
+      },
+      "expect": "accepted"
+    },
+    {
+      "path": "conformance/valid/minimal-message.json",
+      "origin": {
+        "synthetic": "synthetic: smallest legal record, no space group"
+      },
+      "expect": "accepted"
+    },
+    {
+      "path": "conformance/valid/unknowns-everywhere.json",
+      "origin": {
+        "synthetic": "synthetic: every tri-state primitive that may be unknown is unknown"
+      },
+      "expect": "accepted"
+    }
+  ]
+}
