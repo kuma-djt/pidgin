@@ -9,7 +9,9 @@
 //! Supported items: I062/010, 015, 040, 060, 070, 080, 100, 105, 130, 135, 136, 185, 200, 210,
 //! 220, 245, and the RE and SP fields carried as opaque bytes. A record that flags any other
 //! item, or a spare FRN, quarantines the whole block: without the item's layout the rest of
-//! the block cannot be read.
+//! the block cannot be read. A record that frames correctly but is bad on its own (a missing
+//! mandatory item, a value out of range) is quarantined alone, with its own bytes, and the
+//! other records in the block go on.
 
 use std::collections::BTreeMap;
 
@@ -20,7 +22,7 @@ use serde_json::Value;
 use crate::bits::{BitReader, BitWriter};
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
-use crate::{Adapter, Context, PublicSpec};
+use crate::{Adapter, Context, Decoded, PublicSpec};
 
 pub struct Cat062;
 
@@ -753,11 +755,12 @@ impl Adapter for Cat062 {
         FIELDS
     }
 
-    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Value>, Vec<Reason>> {
+    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>> {
         let block = parse(src)?;
-        let mut reasons = Vec::new();
         let mut out = Vec::with_capacity(block.records.len());
         for (i, rec) in block.records.iter().enumerate() {
+            // A record that frames correctly but is bad on its own is quarantined alone.
+            let mut reasons = Vec::new();
             let p = format!("/records/{i}");
             for (item, sub) in [("I010", "SAC"), ("I040", "TRK"), ("I070", "TOD"), ("I080", "MON")] {
                 if rec.int(&format!("{item}/{sub}")).is_none() {
@@ -852,9 +855,13 @@ impl Adapter for Cat062 {
                 originator: Tri::Present(format!("cat062:{sac}/{sic}")),
                 extensions: ext,
             };
-            out.push(build::envelope(self, ctx, src, &rec.bytes, i, r));
+            out.push(if reasons.is_empty() {
+                Decoded::Envelope(build::envelope(self, ctx, src, &rec.bytes, i, r))
+            } else {
+                Decoded::Quarantined { raw: rec.bytes.clone(), reasons }
+            });
         }
-        if reasons.is_empty() { Ok(out) } else { Err(reasons) }
+        Ok(out)
     }
 
     fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>> {

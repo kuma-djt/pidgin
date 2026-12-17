@@ -10,17 +10,19 @@ use pidgin_core::{Envelope, Outcome, Reason, Registry, admit, sha256_hex};
 use serde::Serialize;
 
 use crate::fields::{self, Target};
-use crate::{Adapter, Context};
+use crate::{Adapter, Context, Decoded};
 
 /// What happened to one source unit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Report {
     pub adapter: &'static str,
     pub input_sha256: String,
-    /// One outcome per decoded record, or one quarantine of the whole unit when it could not
-    /// be decoded. A quarantine keeps the original bytes.
+    /// One outcome per record in source order, or one quarantine of the whole unit when no
+    /// record could be read. A record that is bad on its own is quarantined alone with its own
+    /// bytes, and the others still go on. Every quarantine keeps the original bytes.
     pub outcomes: Vec<Outcome>,
-    /// Present when every record was accepted.
+    /// Present when every record was accepted. A unit with any record quarantined is not
+    /// round-tripped: the rebuild would differ by the quarantined records.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub round_trip: Option<RoundTrip>,
 }
@@ -78,10 +80,18 @@ pub fn run(adapter: &dyn Adapter, src: &[u8], ctx: &Context, reg: &Registry) -> 
         }
     };
     let mut envelopes: Vec<Envelope> = Vec::with_capacity(values.len());
-    for v in &values {
-        let outcome = match serde_json::to_vec(v) {
-            Ok(bytes) => admit(&bytes, reg),
-            Err(e) => panic_free_quarantine(src, &e.to_string()),
+    for unit in &values {
+        let outcome = match unit {
+            Decoded::Envelope(v) => match serde_json::to_vec(v) {
+                Ok(bytes) => admit(&bytes, reg),
+                Err(e) => panic_free_quarantine(src, &e.to_string()),
+            },
+            Decoded::Quarantined { raw, reasons } => {
+                let mut reasons = reasons.clone();
+                reasons.sort();
+                reasons.dedup();
+                Outcome::Quarantined { input_sha256: sha256_hex(raw), raw_b64: BASE64.encode(raw), reasons }
+            }
         };
         if let Outcome::Accepted { envelope, .. } = &outcome {
             envelopes.push((**envelope).clone());

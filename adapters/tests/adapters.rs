@@ -4,8 +4,10 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use pidgin_adapters::{Adapter, Target, all, build, by_id, fields, run};
-use pidgin_core::{Declaration, sha256_hex};
+use pidgin_core::{Declaration, Outcome, sha256_hex};
 use serde_json::Value;
 
 use common::{adapter_fixtures, context, files_under, golden, manifest, read, registry, repo_root};
@@ -32,6 +34,13 @@ fn fixtures_match_their_expected_outputs() {
             }
             ("byte_exact", Some(rt)) => {
                 assert!(rt.byte_exact && rt.differences.is_empty(), "{path}: {:?}", rt.differences);
+            }
+            ("partial", None) => {
+                let quarantined = report.outcomes.iter().filter(|o| !o.is_accepted()).count();
+                assert!(
+                    quarantined > 0 && quarantined < report.outcomes.len(),
+                    "{path}: some units quarantined, not all"
+                );
             }
             ("named_differences", Some(rt)) => {
                 assert!(!rt.byte_exact && !rt.differences.is_empty(), "{path}: a difference must be named");
@@ -179,4 +188,74 @@ fn two_runs_give_identical_output_hashes() {
         sha256_hex(&all_bytes)
     };
     assert_eq!(once(), once());
+}
+
+fn hex(s: &str) -> Vec<u8> {
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).expect("hex")).collect()
+}
+
+fn find(hay: &[u8], needle: &[u8]) -> Vec<usize> {
+    (0..=hay.len().saturating_sub(needle.len())).filter(|&i| hay[i..].starts_with(needle)).collect()
+}
+
+/// Envelope with its per-run fields blanked, to compare one unit across two runs.
+fn content(o: &Outcome) -> Value {
+    let Outcome::Accepted { envelope, .. } = o else { panic!("accepted") };
+    let mut v = serde_json::to_value(envelope).expect("serializes");
+    v["record_id"] = Value::Null;
+    v
+}
+
+/// The triage loop for a stream: a document with one bad unit delivers its good units now and
+/// quarantines the bad one alone. The quarantine entry alone is enough to find the unit in
+/// its document (its bytes occur there exactly once, and every reason points inside one unit),
+/// fix it in place, and run the document again: then every unit is accepted, and the units
+/// that were already good come out the same.
+#[test]
+fn a_quarantined_unit_goes_through_triage_on_its_own() {
+    let mut checked = 0;
+    for (id, path, expect) in adapter_fixtures() {
+        let a = by_id(&id).expect("adapter");
+        let src = read(&format!("fixtures/{path}"));
+        let first = run(a, &src, &context(), &registry());
+        if expect["round_trip"] != "partial" {
+            continue;
+        }
+        assert_eq!(first.input_sha256, sha256_hex(&src), "{path}: the report names its document");
+        let mut bad = vec![];
+        for (i, o) in first.outcomes.iter().enumerate() {
+            let Outcome::Quarantined { input_sha256, raw_b64, reasons } = o else { continue };
+            let raw = BASE64.decode(raw_b64).expect("base64");
+            assert_eq!(input_sha256, &sha256_hex(&raw), "{path}: unit hash is the hash of its bytes");
+            assert_eq!(find(&src, &raw).len(), 1, "{path}: unit {i}'s bytes occur once in the document");
+            let units: BTreeSet<String> =
+                reasons.iter().map(|r| r.path.split('/').take(3).collect::<Vec<_>>().join("/")).collect();
+            assert_eq!(units.len(), 1, "{path}: every reason is inside one unit: {units:?}");
+            bad.push(i);
+        }
+        assert!(!bad.is_empty(), "{path}: a partial fixture quarantines a unit");
+
+        let fix = &expect["triage_fix"];
+        let (from, to) =
+            (hex(fix["from_hex"].as_str().expect("from_hex")), hex(fix["to_hex"].as_str().expect("to_hex")));
+        let at = find(&src, &from);
+        assert_eq!(at.len(), 1, "{path}: the fix applies in exactly one place");
+        let mut fixed = src[..at[0]].to_vec();
+        fixed.extend_from_slice(&to);
+        fixed.extend_from_slice(&src[at[0] + from.len()..]);
+        if id == "cat062" {
+            let len = u16::try_from(fixed.len()).expect("LEN").to_be_bytes();
+            fixed[1..3].copy_from_slice(&len);
+        }
+        let again = run(a, &fixed, &context(), &registry());
+        assert!(again.outcomes.iter().all(Outcome::is_accepted), "{path}: after the fix: {:?}", again.outcomes);
+        assert_eq!(again.outcomes.len(), first.outcomes.len(), "{path}: same units");
+        for (i, (o1, o2)) in first.outcomes.iter().zip(&again.outcomes).enumerate() {
+            if !bad.contains(&i) {
+                assert_eq!(content(o1), content(o2), "{path}: good unit {i} is unchanged by the fix");
+            }
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 2, "one partial fixture each for adsb and cat062");
 }

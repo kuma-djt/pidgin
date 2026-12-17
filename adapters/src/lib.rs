@@ -74,6 +74,20 @@ impl Context {
     }
 }
 
+/// One unit decoded from a source document: an envelope to admit, or a part of the document
+/// quarantined on its own (one bad aircraft in an `aircraft.json` document, one bad record in
+/// an ASTERIX data block). The rest of the document still goes on.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Decoded {
+    Envelope(Value),
+    /// `raw` is the unit's exact bytes as they appear in the document, so triage can fix them
+    /// in place and run the document again. Every reason's path is under the unit's pointer.
+    Quarantined {
+        raw: Vec<u8>,
+        reasons: Vec<Reason>,
+    },
+}
+
 /// One public format.
 pub trait Adapter: Sync {
     /// Short name: the envelope's `source.system` and the fixture folder name.
@@ -86,9 +100,11 @@ pub trait Adapter: Sync {
     fn declaration(&self) -> &'static [u8];
     /// Every source field and what its missing, null, empty and sentinel values mean.
     fn fields(&self) -> &'static [FieldRule];
-    /// Decode one source unit into envelope JSON values, not yet validated. Bad input is a
-    /// list of reasons, never a panic.
-    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Value>, Vec<Reason>>;
+    /// Decode one source unit into envelope JSON values, not yet validated, one per record.
+    /// A record that is bad on its own is [`Decoded::Quarantined`] and the others still
+    /// decode. `Err` quarantines the whole unit: only when no record can be read safely (not
+    /// the format at all, framing broken, a document-level field bad). Never a panic.
+    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>>;
     /// Rebuild the source unit from validated envelopes only.
     fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>>;
     /// Every field of a source unit as `(source pointer, value text)`, in source order.

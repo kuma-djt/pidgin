@@ -20,7 +20,7 @@ use serde_json::Value;
 use crate::build::{self, Record, reason};
 use crate::fields::{self, FieldRule, Means, Target, special};
 use crate::time::{format_rfc3339_utc, parse_rfc3339_utc, rfc3339_fraction_digits};
-use crate::{Adapter, Context, PublicSpec};
+use crate::{Adapter, Context, Decoded, PublicSpec};
 
 pub struct Cot;
 
@@ -1073,7 +1073,7 @@ impl Adapter for Cot {
         FIELDS
     }
 
-    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Value>, Vec<Reason>> {
+    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>> {
         let doc = parse(src).map_err(|r| vec![r])?;
         let mut d = Decoder { reasons: Vec::new(), ext: BTreeMap::new() };
         if let Some(decl) = &doc.decl {
@@ -1176,7 +1176,7 @@ impl Adapter for Cot {
             originator: Tri::Unknown,
             extensions: ext,
         };
-        Ok(vec![build::envelope(self, ctx, src, src, 0, rec)])
+        Ok(vec![Decoded::Envelope(build::envelope(self, ctx, src, src, 0, rec))])
     }
 
     fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>> {

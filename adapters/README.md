@@ -13,7 +13,7 @@ The Lattice SDK adapter is not built yet.
 
 ## How an adapter works
 
-1. **Decode** one source unit into envelope JSON. Every value then goes through the core's boundary validation (`pidgin_core::admit`), the same as any other input. Bad input is quarantined with reasons; nothing panics.
+1. **Decode** one source unit into envelope JSON. Every value then goes through the core's boundary validation (`pidgin_core::admit`), the same as any other input. Bad input is quarantined with reasons; nothing panics. When a unit holds several records (aircraft in an `aircraft.json` document, records in a CAT062 data block), a record that is bad on its own is quarantined alone, with its own bytes and reasons under its own pointer, and the other records go on. The whole unit is quarantined only when no record can be read safely. Each quarantine is a triage entry: its bytes occur exactly once in the document the report names (`input_sha256`), so it can be fixed in place and the document run again (`a_quarantined_unit_goes_through_triage_on_its_own`). A unit with any record quarantined is not round-tripped.
 2. **Encode** the source unit again from the validated envelopes alone, never from `payload.raw_b64`.
 3. **Compare** the two, field by field ([src/roundtrip.rs](src/roundtrip.rs)). Every difference is named by its source pointer. A difference in bytes that no field explains is named too.
 

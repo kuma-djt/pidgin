@@ -3,6 +3,9 @@
 //! One source unit is one whole `aircraft.json` document:
 //! `{"now": <unix s>, "messages": <n>, "aircraft": [{...}, ...]}`. Each aircraft entry
 //! becomes one envelope. Fields are read as the public readsb README-json.md defines them.
+//! A bad aircraft entry is quarantined alone, with its own bytes, and the other entries go on;
+//! only a bad document (not JSON, no aircraft array, a bad top-level field) is quarantined
+//! whole.
 //!
 //! Number text is kept exact without changing serde_json's features: the document is first
 //! validated by serde_json, then read by a small tokenizer here that keeps key order, sees
@@ -27,7 +30,7 @@ use serde_json::{Map, Value};
 
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Special, Target, special};
-use crate::{Adapter, Context, PublicSpec};
+use crate::{Adapter, Context, Decoded, PublicSpec};
 
 pub struct Adsb;
 
@@ -135,9 +138,13 @@ const FIELDS: &[FieldRule] = &[
             special(
                 "inexact number",
                 Means::Rejected,
-                "Any number in the document whose text a double reader cannot hold exactly (more digits than a double carries, an integer past 2^53) quarantines the document; it is never rounded",
+                "Any number in the document whose text a double reader cannot hold exactly (more digits than a double carries, an integer past 2^53) quarantines the aircraft it is in, or the document when it is outside every aircraft; it is never rounded",
             ),
-            special("duplicate key", Means::Rejected, "Any object with a key listed twice quarantines the document"),
+            special(
+                "duplicate key",
+                Means::Rejected,
+                "A key listed twice quarantines the aircraft it is in, or the document when it is outside every aircraft",
+            ),
         ],
     },
     FieldRule {
@@ -169,7 +176,7 @@ const FIELDS: &[FieldRule] = &[
         pointer: "/aircraft/*",
         target: Target::Framing,
         meaning: "One aircraft entry: its key order (nested keys included) and the spelling of its numbers and strings. The encoder writes keys in README order, then unknown keys sorted",
-        specials: &[special("not an object", Means::Rejected, "The document is quarantined")],
+        specials: &[special("not an object", Means::Rejected, "This entry is quarantined alone; the others go on")],
     },
     FieldRule {
         pointer: "/aircraft/*/hex",
@@ -226,11 +233,11 @@ const FIELDS: &[FieldRule] = &[
                 Means::Unknown,
                 "README never writes null; altitude is unknown and the encoder writes null",
             ),
-            special("not a number", Means::Rejected, "The document is quarantined"),
+            special("not a number", Means::Rejected, "This aircraft is quarantined alone; the others go on"),
             special(
                 "unrecoverable",
                 Means::Rejected,
-                "A value whose text cannot be recovered exactly after the ft to m conversion quarantines the document",
+                "A value whose text cannot be recovered exactly after the ft to m conversion quarantines this aircraft alone",
             ),
         ],
     },
@@ -241,11 +248,15 @@ const FIELDS: &[FieldRule] = &[
         specials: &[
             special("missing", Means::Absent, "README: omitted when not available. Speed is absent"),
             special("null", Means::Unknown, "README never writes null; speed is unknown and the encoder writes null"),
-            special("negative or not a number", Means::Rejected, "The document is quarantined"),
+            special(
+                "negative or not a number",
+                Means::Rejected,
+                "This aircraft is quarantined alone; the others go on",
+            ),
             special(
                 "unrecoverable",
                 Means::Rejected,
-                "A value whose text cannot be recovered exactly after the kn to m/s conversion quarantines the document",
+                "A value whose text cannot be recovered exactly after the kn to m/s conversion quarantines this aircraft alone",
             ),
         ],
     },
@@ -259,7 +270,11 @@ const FIELDS: &[FieldRule] = &[
         specials: &[
             special("missing", Means::Absent, "README: omitted when not available. Course is absent"),
             special("null", Means::Unknown, "README never writes null; course is unknown and the encoder writes null"),
-            special("outside [0, 360) or not a number", Means::Rejected, "The document is quarantined"),
+            special(
+                "outside [0, 360) or not a number",
+                Means::Rejected,
+                "This aircraft is quarantined alone; the others go on",
+            ),
         ],
     },
     pass("/aircraft/*/track_rate", "Rate of change of track, degrees per second"),
@@ -297,7 +312,11 @@ const FIELDS: &[FieldRule] = &[
                 "Only one of lat and lon present, or either null: position is unknown and the raw values that were sent ride in extensions",
             ),
             special("null", Means::Unknown, "See one side"),
-            special("beyond +-90 or not a number", Means::Rejected, "The document is quarantined"),
+            special(
+                "beyond +-90 or not a number",
+                Means::Rejected,
+                "This aircraft is quarantined alone; the others go on",
+            ),
         ],
     },
     FieldRule {
@@ -308,7 +327,11 @@ const FIELDS: &[FieldRule] = &[
             special("missing", Means::Absent, "Both lat and lon omitted: position is absent"),
             special("one side", Means::Unknown, "See lat"),
             special("null", Means::Unknown, "See lat"),
-            special("beyond +-180 or not a number", Means::Rejected, "The document is quarantined"),
+            special(
+                "beyond +-180 or not a number",
+                Means::Rejected,
+                "This aircraft is quarantined alone; the others go on",
+            ),
         ],
     },
     pass("/aircraft/*/nic", "Navigation Integrity Category, a category not a distance; not mapped to uncertainty"),
@@ -328,7 +351,11 @@ const FIELDS: &[FieldRule] = &[
                 Means::Unknown,
                 "now - seen_pos finer than 1 ns, before the epoch or past the instant range, or now missing: observed_at is unknown and seen_pos rides in extensions",
             ),
-            special("negative or not a number", Means::Rejected, "The document is quarantined"),
+            special(
+                "negative or not a number",
+                Means::Rejected,
+                "This aircraft is quarantined alone; the others go on",
+            ),
         ],
     },
     pass("/aircraft/*/version", "ADS-B version number: 0, 1, 2 (3-7 reserved)"),
@@ -716,8 +743,12 @@ type Members = Vec<(String, Node)>;
 struct Doc {
     /// Top-level members in source order; `aircraft` included.
     top: Vec<(String, Node)>,
-    /// Aircraft entries: members and the entry's byte span.
+    /// Aircraft entries: members and the entry's byte span. An entry that is not an object
+    /// has no members here and a reason in `entry_errs`.
     entries: Vec<(Members, (usize, usize))>,
+    /// Reasons that belong to one aircraft entry, by entry index. That entry is quarantined
+    /// alone; the others go on.
+    entry_errs: Vec<Vec<Reason>>,
     ws: Vec<String>,
     spelled: Vec<(String, String)>,
 }
@@ -732,8 +763,12 @@ fn parse(src: &[u8]) -> Result<Doc, Vec<Reason>> {
     let Some(root) = root.filter(|_| r.i == src.len()) else {
         return Err(vec![reason(ReasonCode::NotJson, "", "could not read the document")]);
     };
-    if !r.errs.is_empty() {
-        return Err(r.errs);
+    // A reason inside one aircraft entry belongs to that entry; any other quarantines the
+    // document.
+    let (in_entry, doc_errs): (Vec<_>, Vec<_>) =
+        std::mem::take(&mut r.errs).into_iter().partition(|e| entry_index(&e.path).is_some_and(|i| i < r.spans.len()));
+    if !doc_errs.is_empty() {
+        return Err(doc_errs.into_iter().chain(in_entry).collect());
     }
     let Node::Obj(top) = root else {
         return Err(vec![reason(ReasonCode::NotObject, "", "aircraft.json is an object")]);
@@ -750,21 +785,41 @@ fn parse(src: &[u8]) -> Result<Doc, Vec<Reason>> {
             "no aircraft in the document: nothing to translate",
         )]);
     }
+    if r.spans.len() != items.len() {
+        return Err(vec![reason(ReasonCode::BadFormat, "/aircraft", "entry spans do not match the entries")]);
+    }
     let mut entries = Vec::with_capacity(items.len());
-    let mut errs = Vec::new();
+    let mut entry_errs = vec![Vec::new(); items.len()];
     for (i, (item, span)) in items.iter().zip(&r.spans).enumerate() {
         match item {
             Node::Obj(m) => entries.push((m.clone(), *span)),
-            _ => errs.push(reason(ReasonCode::NotObject, &format!("/aircraft/{i}"), "an aircraft entry is an object")),
+            _ => {
+                entries.push((Vec::new(), *span));
+                entry_errs[i].push(reason(
+                    ReasonCode::NotObject,
+                    &format!("/aircraft/{i}"),
+                    "an aircraft entry is an object",
+                ));
+            }
         }
     }
-    if entries.len() != items.len() && errs.is_empty() {
-        errs.push(reason(ReasonCode::BadFormat, "/aircraft", "entry spans do not match the entries"));
+    for e in in_entry {
+        if let Some(i) = entry_index(&e.path) {
+            entry_errs[i].push(e);
+        }
     }
-    if !errs.is_empty() {
-        return Err(errs);
+    Ok(Doc { top, entries, entry_errs, ws: r.ws, spelled: r.spelled })
+}
+
+/// The aircraft entry a pointer is in: `Some(3)` for `/aircraft/3` and `/aircraft/3/lat`.
+fn entry_index(path: &str) -> Option<usize> {
+    let rest = path.strip_prefix("/aircraft/")?;
+    let digits = rest.split('/').next()?;
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) || (digits.len() > 1 && digits.starts_with('0'))
+    {
+        return None;
     }
-    Ok(Doc { top, entries, ws: r.ws, spelled: r.spelled })
+    digits.parse().ok()
 }
 
 fn get<'a>(m: &'a [(String, Node)], key: &str) -> Option<&'a Node> {
@@ -820,7 +875,7 @@ impl Adapter for Adsb {
         FIELDS
     }
 
-    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Value>, Vec<Reason>> {
+    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>> {
         let doc = parse(src)?;
         let mut errs = Vec::new();
         let mut doc_ext = BTreeMap::new();
@@ -842,8 +897,17 @@ impl Adapter for Adsb {
             }
         };
 
+        // A bad document-level field quarantines the whole document; a bad aircraft only itself.
+        let doc_errs = errs;
         let mut out = Vec::with_capacity(doc.entries.len());
         for (i, (members, (start, end))) in doc.entries.iter().enumerate() {
+            let raw = src.get(*start..*end).unwrap_or(src);
+            let quarantine = |reasons: Vec<Reason>| Decoded::Quarantined { raw: raw.to_vec(), reasons };
+            let mut errs = doc.entry_errs[i].clone();
+            if errs.iter().any(|e| e.code == ReasonCode::NotObject) {
+                out.push(quarantine(errs));
+                continue;
+            }
             let base = format!("/aircraft/{i}");
             let p = |k: &str| format!("{base}/{}", esc(k));
             let mut ext = doc_ext.clone();
@@ -855,14 +919,17 @@ impl Adapter for Adsb {
                         &p("hex"),
                         format!("{h:?} is not an optional ~ and 6 hex digits"),
                     ));
+                    out.push(quarantine(errs));
                     continue;
                 }
                 Some(_) => {
                     errs.push(reason(ReasonCode::WrongType, &p("hex"), "hex is a string"));
+                    out.push(quarantine(errs));
                     continue;
                 }
                 None => {
                     errs.push(reason(ReasonCode::MissingRequired, &p("hex"), "an entry needs its address"));
+                    out.push(quarantine(errs));
                     continue;
                 }
             };
@@ -989,10 +1056,21 @@ impl Adapter for Adsb {
                 originator: Tri::Present(format!("adsb:{hex}")),
                 extensions: ext,
             };
-            let raw = src.get(*start..*end).unwrap_or(src);
-            out.push(build::envelope(self, ctx, src, raw, i, rec));
+            out.push(if errs.is_empty() {
+                Decoded::Envelope(build::envelope(self, ctx, src, raw, i, rec))
+            } else {
+                quarantine(errs)
+            });
         }
-        if errs.is_empty() { Ok(out) } else { Err(errs) }
+        if doc_errs.is_empty() {
+            Ok(out)
+        } else {
+            let entry_errs = out.into_iter().filter_map(|d| match d {
+                Decoded::Quarantined { reasons, .. } => Some(reasons),
+                Decoded::Envelope(_) => None,
+            });
+            Err(doc_errs.into_iter().chain(entry_errs.flatten()).collect())
+        }
     }
 
     fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>> {
@@ -1214,15 +1292,38 @@ mod tests {
         let ctx = Context { received_at: Tri::Unknown, marking: Value::Null };
         for (src, code) in [
             (&b"{\"now\":1,\"aircraft\":[]}"[..], ReasonCode::EmptyValue),
-            (b"{\"now\":1,\"aircraft\":[{\"hex\":\"abc\"}]}", ReasonCode::BadFormat),
-            (b"{\"aircraft\":[{\"hex\":\"abcdef\",\"hex\":\"abcdef\"}]}", ReasonCode::Duplicate),
-            (b"{\"aircraft\":[{\"hex\":\"abcdef\",\"lat\":1.00000000000000001,\"lon\":2}]}", ReasonCode::OutOfRange),
-            (b"{\"aircraft\":[{\"hex\":\"abcdef\",\"track\":360}]}", ReasonCode::OutOfRange),
+            (b"{\"now\":-1,\"aircraft\":[{\"hex\":\"abcdef\"}]}", ReasonCode::OutOfRange),
+            (b"{\"now\":1.00000000000000001,\"aircraft\":[{\"hex\":\"abcdef\"}]}", ReasonCode::OutOfRange),
             (b"{\"aircraft\":[", ReasonCode::NotJson),
             (b"[]", ReasonCode::NotObject),
         ] {
             let r = Adsb.decode(src, &ctx).expect_err("quarantined");
             assert!(r.iter().any(|r| r.code == code), "{}: {r:?}", String::from_utf8_lossy(src));
+        }
+    }
+
+    /// One bad aircraft is quarantined alone, with its own bytes and reasons under its own
+    /// pointer; the good aircraft beside it still decodes.
+    #[test]
+    fn a_bad_aircraft_is_quarantined_alone() {
+        let ctx = Context { received_at: Tri::Unknown, marking: Value::Null };
+        for (bad, code) in [
+            (&br#"{"hex":"abc"}"#[..], ReasonCode::BadFormat),
+            (br#"{"hex":"abcdef","hex":"abcdef"}"#, ReasonCode::Duplicate),
+            (br#"{"hex":"abcdef","lat":1.00000000000000001,"lon":2}"#, ReasonCode::OutOfRange),
+            (br#"{"hex":"abcdef","track":360}"#, ReasonCode::OutOfRange),
+            (b"7", ReasonCode::NotObject),
+        ] {
+            let mut src = br#"{"now":1,"aircraft":[{"hex":"a00001"},"#.to_vec();
+            src.extend_from_slice(bad);
+            src.extend_from_slice(br#"]}"#);
+            let units = Adsb.decode(&src, &ctx).expect("the document is read");
+            assert_eq!(units.len(), 2, "{}", String::from_utf8_lossy(&src));
+            assert!(matches!(units[0], Decoded::Envelope(_)), "the good aircraft decodes");
+            let Decoded::Quarantined { raw, reasons } = &units[1] else { panic!("the bad aircraft is quarantined") };
+            assert_eq!(raw, bad, "the quarantine keeps the aircraft's own bytes");
+            assert!(reasons.iter().any(|r| r.code == code), "{reasons:?}");
+            assert!(reasons.iter().all(|r| entry_index(&r.path) == Some(1)), "{reasons:?}");
         }
     }
 }

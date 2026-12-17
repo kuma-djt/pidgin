@@ -4,8 +4,8 @@
   "outcomes": [
     {
       "outcome": "quarantined",
-      "input_sha256": "cb0eb02a46d80872d0028fc29f708727f5973166351e756eb25734e97c02cbf3",
-      "raw_b64": "eyJub3ciOjE3OTczNzkyMDAuNSwibWVzc2FnZXMiOjQ4MjEzLCJhaXJjcmFmdCI6Wwp7ImhleCI6ImExYjJjMyIsImdzIjo0NTEuMywiZ3MiOjQ1Mi4xfQpdfQo=",
+      "input_sha256": "dd009fa73f6e0807cbf64dad787c5c87ec10c3b52ee031b37690baabc1c030d1",
+      "raw_b64": "eyJoZXgiOiJhMWIyYzMiLCJncyI6NDUxLjMsImdzIjo0NTIuMX0=",
       "reasons": [
         {
           "path": "/aircraft/0/gs",

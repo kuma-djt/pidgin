@@ -1,0 +1,5 @@
+{"now":1797379200.5,"messages":48230,"aircraft":[
+{"hex":"a1b2c3","flight":"RUR123  ","alt_geom":35650,"gs":451.3,"track":87.4,"lat":47.123456,"lon":19.654321,"seen_pos":0.4,"messages":1520,"seen":0.2,"rssi":-12.5},
+{"hex":"a0bad1","flight":"RUR900  ","gs":310.2,"track":360,"lat":46.5,"lon":19.25,"seen_pos":1.5,"messages":88,"seen":0.9,"rssi":-20.1},
+{"hex":"d4e5f6","flight":"RUR4567 ","gs":288.9,"track":301.25,"lat":46.98765,"lon":20.01234,"seen_pos":2.25,"messages":311,"seen":1.1,"rssi":-24.8}
+]}

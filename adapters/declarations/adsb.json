@@ -8,7 +8,7 @@
       "title": "readsb, README-json.md: aircraft.json field definitions",
       "url": "https://github.com/wiedehopf/readsb/blob/dev/README-json.md"
     },
-    "schema_hash": "sha256:409a63b08545a1084393b2a601089299b5187f116940c268cffb026c7a0951f9"
+    "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
   },
   "target": {"spec_version": "0.2.0"},
   "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},

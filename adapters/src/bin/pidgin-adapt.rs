@@ -93,7 +93,8 @@ fn main() -> ExitCode {
     files.sort_by_key(|p| display_name(p));
 
     let mut out = io::stdout().lock();
-    let (mut round_tripped, mut quarantined, mut total, mut recovered) = (0usize, 0usize, 0usize, 0usize);
+    let (mut round_tripped, mut quarantined, mut partial, mut units_quarantined, mut total, mut recovered) =
+        (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
     for f in &files {
         let bytes = match fs::read(f) {
             Ok(b) => b,
@@ -103,12 +104,15 @@ fn main() -> ExitCode {
             }
         };
         let report = run(adapter, &bytes, &ctx, &reg);
+        let bad = report.outcomes.iter().filter(|o| !o.is_accepted()).count();
+        units_quarantined += bad;
         match &report.round_trip {
             Some(rt) => {
                 round_tripped += 1;
                 total += rt.fields_total;
                 recovered += rt.fields_recovered;
             }
+            None if bad < report.outcomes.len() => partial += 1,
             None => quarantined += 1,
         }
         let line = serde_json::to_vec(&report).and_then(|body| {
@@ -131,7 +135,7 @@ fn main() -> ExitCode {
         }
     }
     eprintln!(
-        "{id}: {} inputs, {round_tripped} round-tripped, {quarantined} quarantined; lossless {recovered}/{total} fields",
+        "{id}: {} inputs, {round_tripped} round-tripped, {partial} partly quarantined, {quarantined} quarantined; {units_quarantined} records quarantined; lossless {recovered}/{total} fields",
         files.len()
     );
     ExitCode::SUCCESS
