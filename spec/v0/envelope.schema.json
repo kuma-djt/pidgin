@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuma-djt/pidgin/spec/v0/envelope.schema.json",
+  "title": "Pidgin envelope 0.1.0",
+  "description": "Shape only. envelope.md is normative; rules such as marking order are checked by core/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "record_id", "source", "mapping", "identity", "time", "provenance", "releasability", "payload"],
+  "properties": {
+    "spec_version": {"const": "0.1.0"},
+    "record_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+    "source": {
+      "type": "object", "additionalProperties": false, "required": ["system", "schema_hash"],
+      "properties": {"system": {"$ref": "#/$defs/nonEmpty"}, "schema_hash": {"$ref": "#/$defs/sha256"}}
+    },
+    "mapping": {
+      "type": "object", "additionalProperties": false, "required": ["id", "version"],
+      "properties": {"id": {"$ref": "#/$defs/nonEmpty"}, "version": {"type": "integer", "minimum": 1}}
+    },
+    "identity": {
+      "type": "object", "additionalProperties": false, "required": ["entity_id", "kind", "crosswalk"],
+      "properties": {
+        "entity_id": {"$ref": "#/$defs/nonEmpty"},
+        "kind": {"enum": ["track", "platform", "sensor", "observation", "message"]},
+        "crosswalk": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["system", "native_id"],
+            "properties": {"system": {"$ref": "#/$defs/nonEmpty"}, "native_id": {"$ref": "#/$defs/nonEmpty"}}
+          }
+        }
+      }
+    },
+    "time": {
+      "type": "object", "additionalProperties": false, "required": ["observed_at_ns", "received_at_ns"],
+      "properties": {
+        "observed_at_ns": {"$ref": "#/$defs/triInstant"},
+        "received_at_ns": {"$ref": "#/$defs/triInstant"},
+        "source_clock": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["gps", "ntp", "free_running"]}]},
+        "valid_until_ns": {"$ref": "#/$defs/triInstant"}
+      }
+    },
+    "space": {
+      "oneOf": [
+        {"$ref": "#/$defs/unknown"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["datum"],
+          "properties": {
+            "datum": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"const": "WGS84"}]},
+            "position": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false, "required": ["lat_deg", "lon_deg"],
+              "properties": {
+                "lat_deg": {"type": "number", "minimum": -90, "maximum": 90},
+                "lon_deg": {"type": "number", "minimum": -180, "maximum": 180}
+              }
+            }]},
+            "altitude": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false, "required": ["value_m", "reference"],
+              "properties": {
+                "value_m": {"type": "number"},
+                "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["HAE", "MSL", "AGL"]}]}
+              }
+            }]},
+            "course": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false, "required": ["value_deg", "reference"],
+              "properties": {
+                "value_deg": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
+                "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["true", "magnetic"]}]}
+              }
+            }]},
+            "speed_mps": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0}]}
+          }
+        }
+      ]
+    },
+    "uncertainty": {
+      "oneOf": [
+        {"$ref": "#/$defs/unknown"},
+        {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "cep_m": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0}]},
+            "covariance_enu_m2": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}]},
+            "confidence": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0, "maximum": 1}]},
+            "stale": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "boolean"}]}
+          }
+        }
+      ]
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false, "required": ["originator", "chain"],
+      "properties": {
+        "originator": {"$ref": "#/$defs/triString"},
+        "chain": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["step", "mapping_hash"],
+            "properties": {"step": {"$ref": "#/$defs/nonEmpty"}, "mapping_hash": {"$ref": "#/$defs/sha256"}}
+          }
+        }
+      }
+    },
+    "releasability": {"$ref": "#/$defs/marking"},
+    "field_markings": {
+      "type": "object",
+      "propertyNames": {"pattern": "^/"},
+      "additionalProperties": {"$ref": "#/$defs/marking"}
+    },
+    "payload": {
+      "type": "object", "additionalProperties": false, "required": ["content_type", "raw_b64"],
+      "properties": {
+        "content_type": {"$ref": "#/$defs/nonEmpty"},
+        "raw_b64": {"type": "string", "minLength": 1, "contentEncoding": "base64"},
+        "extensions": {"type": "object"}
+      }
+    }
+  },
+  "$defs": {
+    "unknown": {"type": "object", "additionalProperties": false, "required": ["$unknown"], "properties": {"$unknown": {"const": true}}},
+    "nonEmpty": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "triInstant": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "integer", "minimum": 0}]},
+    "triString": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"$ref": "#/$defs/nonEmpty"}]},
+    "marking": {
+      "type": "object", "additionalProperties": false, "required": ["scheme", "level"],
+      "properties": {
+        "scheme": {"$ref": "#/$defs/nonEmpty"},
+        "level": {"$ref": "#/$defs/nonEmpty"},
+        "dissem": {"type": "array", "items": {"$ref": "#/$defs/nonEmpty"}, "uniqueItems": true},
+        "rel_to": {"type": "array", "items": {"$ref": "#/$defs/nonEmpty"}, "uniqueItems": true},
+        "originator": {"$ref": "#/$defs/triString"}
+      }
+    }
+  }
+}

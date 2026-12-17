@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuma-djt/pidgin/spec/v0/declaration.schema.json",
+  "title": "Pidgin mapping declaration 0.1.0",
+  "description": "Shape only. declaration.md is normative; required readings per target and status rules are checked by core/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["declaration_version", "mapping", "source", "target", "default_marking", "fields", "passthrough"],
+  "properties": {
+    "declaration_version": {"const": "0.1.0"},
+    "mapping": {
+      "type": "object", "additionalProperties": false, "required": ["id", "version"],
+      "properties": {"id": {"type": "string", "minLength": 1}, "version": {"type": "integer", "minimum": 1}}
+    },
+    "source": {
+      "type": "object", "additionalProperties": false, "required": ["system", "format", "public_spec", "schema_hash"],
+      "properties": {
+        "system": {"type": "string", "minLength": 1},
+        "format": {"type": "string", "minLength": 1},
+        "public_spec": {
+          "type": "object", "additionalProperties": false, "required": ["title", "url"],
+          "properties": {"title": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^https://"}}
+        },
+        "schema_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "target": {
+      "type": "object", "additionalProperties": false, "required": ["spec_version"],
+      "properties": {"spec_version": {"const": "0.1.0"}}
+    },
+    "default_marking": {"$ref": "envelope.schema.json#/$defs/marking"},
+    "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+    "passthrough": {"type": "array", "items": {"$ref": "#/$defs/pointer"}}
+  },
+  "$defs": {
+    "pointer": {"type": "string", "pattern": "^/"},
+    "reading": {"type": "object", "additionalProperties": {"type": "string"}},
+    "field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["target", "source", "declared", "transforms", "hypotheses", "evidence", "status"],
+      "properties": {
+        "target": {"enum": [
+          "identity.entity_id", "identity.native_id", "identity.kind",
+          "time.observed_at", "time.received_at", "time.valid_until", "time.source_clock",
+          "space.position", "space.altitude", "space.course", "space.speed",
+          "uncertainty.cep", "uncertainty.confidence", "uncertainty.stale",
+          "provenance.originator"
+        ]},
+        "source": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/pointer"}},
+        "declared": {"$ref": "#/$defs/reading"},
+        "transforms": {"type": "array", "items": {"$ref": "#/$defs/transform"}},
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "reading", "basis", "proposed_by"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "not": {"const": "declared"}},
+              "reading": {"$ref": "#/$defs/reading"},
+              "basis": {"type": "string", "minLength": 1},
+              "proposed_by": {"enum": ["person", "model", "rule"]}
+            }
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["check", "hypothesis", "records_tested", "records_fit", "verdict", "detail"],
+            "properties": {
+              "check": {"enum": ["confusion_class", "kinematics", "envelope", "corroboration", "distribution"]},
+              "hypothesis": {"type": "string", "minLength": 1},
+              "records_tested": {"type": "integer", "minimum": 1},
+              "records_fit": {"type": "integer", "minimum": 0},
+              "verdict": {"enum": ["supports", "refutes", "inconclusive"]},
+              "detail": {"type": "string"}
+            }
+          }
+        },
+        "status": {"enum": ["proposed", "declared", "tested", "approved"]}
+      }
+    },
+    "transform": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["op"], "properties": {"op": {"const": "rename"}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "to"], "properties": {"op": {"const": "cast"}, "to": {"enum": ["f64", "i64", "string", "bool"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "from", "to"], "properties": {"op": {"const": "unit_convert"}, "from": {"type": "string"}, "to": {"type": "string"}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "separator", "index"], "properties": {"op": {"const": "split"}, "separator": {"type": "string", "minLength": 1}, "index": {"type": "integer", "minimum": 0}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "separator"], "properties": {"op": {"const": "join"}, "separator": {"type": "string"}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "table"], "properties": {"op": {"const": "lookup"}, "table": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}}}}
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "registry_version": "0.1.0",
+  "schemes": [
+    {
+      "id": "RURITANIA",
+      "fictional": true,
+      "description": "Made-up scheme for tests. Not any real nation's markings.",
+      "levels": ["OPEN", "GUARDED", "SEALED", "CROWN"],
+      "dissem_controls": ["NO-PRESS", "PALACE-ONLY"],
+      "rel_to_codes": ["RUR", "SYL", "GRS", "LEAGUE"]
+    },
+    {
+      "id": "SYLDAVIA",
+      "fictional": true,
+      "description": "Second made-up scheme, so cross-scheme rules have something to test.",
+      "levels": ["PUBLIC", "RESTRICTED", "SECRET"],
+      "dissem_controls": ["NO-EXPORT"],
+      "rel_to_codes": ["SYL", "RUR", "BRD"]
+    }
+  ],
+  "equivalences": [
+    {
+      "id": "rur-to-syl",
+      "version": 1,
+      "from_scheme": "RURITANIA",
+      "to_scheme": "SYLDAVIA",
+      "signed_by": "Fictional Joint Marking Board",
+      "levels": [
+        {"from": "OPEN", "to": "PUBLIC"},
+        {"from": "GUARDED", "to": "RESTRICTED"}
+      ]
+    }
+  ]
+}

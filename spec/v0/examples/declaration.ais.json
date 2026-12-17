@@ -1,0 +1,100 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {"id": "ais-position-to-pidgin", "version": 1},
+  "source": {
+    "system": "ais",
+    "format": "AIS position report (messages 1, 2, 3), decoded to JSON",
+    "public_spec": {
+      "title": "ITU-R M.1371, technical characteristics of AIS",
+      "url": "https://www.itu.int/rec/R-REC-M.1371"
+    },
+    "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+  },
+  "target": {"spec_version": "0.1.0"},
+  "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": ["/mmsi"],
+      "declared": {},
+      "transforms": [{"op": "cast", "to": "string"}],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": ["/lat", "/lon"],
+      "declared": {"datum": "WGS84", "axis_order": "lat_lon", "angle_unit": "deg"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {"datum": "WGS84", "axis_order": "lon_lat", "angle_unit": "deg"},
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": ["/sog"],
+      "declared": {"unit": "kn"},
+      "transforms": [{"op": "unit_convert", "from": "kn", "to": "m/s"}],
+      "hypotheses": [
+        {
+          "id": "mps",
+          "reading": {"unit": "m/s"},
+          "basis": "confusion class: knots vs m/s; kinematic ratio 1.94 would name it",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [
+        {
+          "check": "kinematics",
+          "hypothesis": "declared",
+          "records_tested": 500,
+          "records_fit": 497,
+          "verdict": "supports",
+          "detail": "Synthetic example: speed derived from positions matches knots in 497 of 500 records."
+        }
+      ],
+      "status": "approved"
+    },
+    {
+      "target": "space.course",
+      "source": ["/cog"],
+      "declared": {"angle_unit": "deg", "reference": "true"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {"angle_unit": "deg", "reference": "magnetic"},
+          "basis": "confusion class: true vs magnetic",
+          "proposed_by": "model"
+        }
+      ],
+      "evidence": [],
+      "status": "proposed"
+    },
+    {
+      "target": "time.observed_at",
+      "source": ["/timestamp"],
+      "declared": {"epoch_unit": "s", "zone": "UTC"},
+      "transforms": [{"op": "unit_convert", "from": "s", "to": "ns"}],
+      "hypotheses": [
+        {
+          "id": "ms",
+          "reading": {"epoch_unit": "ms", "zone": "UTC"},
+          "basis": "confusion class: epoch s vs ms",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": ["/nav_status", "/rot", "/heading"]
+}
