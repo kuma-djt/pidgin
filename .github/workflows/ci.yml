@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+    working-directory: core
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        if: runner.os == 'Linux'
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Tests (conformance, determinism, fuzz smoke)
+        run: cargo test --locked
+
+  fuzz:
+    name: fuzz (proptest, 100k cases per property)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fuzz
+        env:
+          PROPTEST_CASES: "100000"
+        run: cargo test --locked --release --test fuzz
+
+  determinism:
+    name: double-run hash
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --locked --release --bin pidgin-admit
+      - name: Run twice and compare
+        working-directory: .
+        run: |
+          run() {
+            core/target/release/pidgin-admit --registry spec/v0/examples/registry.fictional.json \
+              fixtures/conformance spec/v0/examples/envelope.valid.json | sha256sum | cut -d' ' -f1
+          }
+          first=$(run)
+          second=$(run)
+          echo "run 1: $first"
+          echo "run 2: $second"
+          test "$first" = "$second"
+
+  pure-rust:
+    name: dependencies are pure Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: No native build dependencies
+        run: |
+          # Crates that compile or link C/C++ code. See docs/standing-rules.md rule 24.
+          if cargo tree --locked -e normal,build,dev --prefix none \
+              | grep -E '^(cc|cmake|bindgen|pkg-config|vcpkg|openssl-sys|libz-sys|ring|aws-lc-sys) v'; then
+            echo "A dependency builds native code. Ask before adding it."
+            exit 1
+          fi

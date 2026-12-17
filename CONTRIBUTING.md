@@ -1,0 +1,40 @@
+# Contributing
+
+Read [docs/standing-rules.md](docs/standing-rules.md) first. It is short, and every rule in it is enforced in review or in CI.
+
+## Before you open a pull request
+
+Work on a branch and land by pull request with green CI. Run the same checks CI runs:
+
+```sh
+cd core
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+PROPTEST_CASES=20000 cargo test --release --test fuzz
+```
+
+## What CI checks
+
+| Job | Fails when |
+|---|---|
+| test (Linux, Windows) | Formatting, a clippy warning, or any test fails. Tests include every fixture's expected outcome and every spec example. |
+| fuzz | Any input makes the core panic, or a quarantine has no reason. |
+| double-run hash | Two runs of `pidgin-admit` over the same inputs produce different output hashes. |
+| pure Rust | A dependency compiles or links native code. |
+| conformance tests | A file under `fixtures/` has no manifest entry, an entry has no file, or an origin is neither `synthetic` nor a public https source with a license. A registry file holds a scheme not marked `fictional`. |
+
+## Content rules
+
+- **Public sources only.** Adapters and fixtures cite public documentation. Nothing from controlled specs or internal papers, not even paraphrased.
+- **Fixtures need a manifest entry** in `fixtures/manifest.json` with their origin and expected outcome. Sample data from outside the repo needs a `public_source` https link and a `license`. Maintainers are asked before any such data is added.
+- **No real marking tables.** Registries in the repo use fictional schemes only.
+- **No AI in the runtime path.** Design-time tools that propose declarations live outside `pidgin-core` and their output goes through `Declaration::from_json` like anything else.
+
+## Changing the spec
+
+The prose in `spec/v0/*.md` is normative. A spec change updates the prose, the JSON Schema beside it, the reference implementation in `core/`, the examples, and `spec/CHANGELOG.md`, in the same pull request. A new quarantine reason gets a row in `spec/v0/quarantine.md` and a fixture that triggers it.
+
+## Dependencies
+
+Pure Rust only, and as few as possible. Ask in an issue before adding any dependency; never add one that builds C or C++ code.

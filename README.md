@@ -1,1 +1,61 @@
-# pidgin
+# Pidgin
+
+Pidgin is an open, government-ownable spec of thin data primitives, plus a conformance harness, that lets any system's feed (CoT, AIS, ADS-B, ASTERIX CAT062, Lattice) publish into any mesh through one shared envelope. You'd want it because it replaces point-to-point connectors (N(N-1)/2 of them for N systems) with one mapping per feed, and proves before anyone approves a mapping that it keeps every field, every releasability marking and the right units, with no vendor owning the data model.
+
+[![CI](https://github.com/kuma-djt/pidgin/actions/workflows/ci.yml/badge.svg)](https://github.com/kuma-djt/pidgin/actions/workflows/ci.yml)
+
+## Status
+
+Phase 1, round 1: early and not yet fit for operational use.
+
+| Piece | State |
+|---|---|
+| Spec v0.1.0: envelope, marking registry, mapping declaration, quarantine codes | Draft, in [spec/](spec/) |
+| Core (Rust): envelope type, tri-state values, boundary validation, quarantine with reasons | Working, in [core/](core/) |
+| Fuzz test and double-run hash check | In CI |
+| Adapters for public formats | Not started ([adapters/](adapters/)) |
+| Releasability rule engine, semantic checks, harness CLI and evidence report | Planned |
+
+Phase 2 (a mapping compiler and cache) starts only if Phase 1 finds a taker.
+
+## How it works
+
+Every record becomes one **envelope**: identity, time, space, uncertainty, provenance, releasability, and the raw source payload carried untouched. Every primitive is **tri-state**: present, unknown (the source said it doesn't know) or absent (the source never sent it). Missing never becomes zero.
+
+A **mapping declaration** says what each source field means: its units, datum, altitude reference, course reference and time base, all declared, never assumed. Each declared reading is a hypothesis listed beside its likely alternatives (feet vs metres, MSL vs HAE, true vs magnetic), with the evidence that tests them.
+
+Anything that fails a check goes to **quarantine** with a machine-readable reason. Nothing is dropped silently, and the original bytes are kept.
+
+The runtime is **deterministic**: same input, same bytes out. No model, no clock, no randomness in the runtime path. A model may propose declarations at design time; code checks them like any other untrusted input.
+
+## Try it
+
+Needs a stable Rust toolchain.
+
+```sh
+cd core
+cargo test
+cargo run --bin pidgin-admit -- --registry ../spec/v0/examples/registry.fictional.json ../fixtures/conformance
+```
+
+`pidgin-admit` prints one JSON line per input: `accepted` with the validated envelope, or `quarantined` with every reason found. Run it twice and the output hashes match.
+
+## Layout
+
+```
+spec/       versioned spec: envelope, marking registry, declaration, quarantine codes
+core/       Rust workspace: pidgin-core library and the pidgin-admit CLI
+adapters/   one per public format (coming)
+fixtures/   test inputs with expected outcomes and a provenance manifest
+docs/       standing rules for every contributor
+```
+
+## Ground rules
+
+Public specs only. No internal papers. No real marking tables: the repo ships fictional schemes (Ruritania, Syldavia), and real tables are configuration a fielding unit loads. Every fixture names its source. Read [docs/standing-rules.md](docs/standing-rules.md) before contributing, then [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Pidgin carries and enforces markings; it does not decide them, and it is not a cross-domain solution.
+
+## License
+
+[Apache 2.0](LICENSE).
