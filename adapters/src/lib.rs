@@ -16,6 +16,7 @@
 pub mod ais;
 pub mod bits;
 pub mod build;
+pub mod cat062;
 pub mod fields;
 pub mod roundtrip;
 pub mod time;
