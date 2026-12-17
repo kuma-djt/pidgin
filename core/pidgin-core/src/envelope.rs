@@ -510,24 +510,60 @@ fn field_markings(
                     format!("field uses {} but the record uses {}", fm.scheme, rm.scheme),
                 );
                 ok = false;
-            } else if let Some(scheme) = reg.scheme(&fm.scheme)
-                && let (Some(f), Some(rec)) = (scheme.rank(&fm.level), scheme.rank(&rm.level))
-                && f > rec
-            {
-                r.push(
-                    ReasonCode::MarkingAboveRecord,
-                    &join(&p, "level"),
-                    format!(
-                        "field level {} is above record level {}; the record must carry the high-water mark",
-                        fm.level, rm.level
-                    ),
-                );
-                ok = false;
+            } else {
+                ok &= high_water(r, &p, &fm, rm, reg);
             }
         }
         out.insert(ptr.clone(), fm);
     }
     ok.then_some(out)
+}
+
+/// The record marking is the high-water mark of its fields: no field is above the record's
+/// level, releasable to a partner the record is not, or free of a control the record lacks.
+/// Otherwise the raw payload, which carries the record marking only, would leak the field.
+/// Values the scheme does not define are already reported, so they are not compared here.
+fn high_water(r: &mut Reasons, p: &str, field: &Marking, record: &Marking, reg: &Registry) -> bool {
+    let Some(scheme) = reg.scheme(&field.scheme) else {
+        return true;
+    };
+    let mut ok = true;
+    if let (Some(f), Some(rec)) = (scheme.rank(&field.level), scheme.rank(&record.level))
+        && f > rec
+    {
+        r.push(
+            ReasonCode::MarkingAboveRecord,
+            &join(p, "level"),
+            format!(
+                "field level {} is above record level {}; the record must carry the high-water mark",
+                field.level, record.level
+            ),
+        );
+        ok = false;
+    }
+    let field_rel_to = field.rel_to.as_deref().unwrap_or_default();
+    let known = |c: &&String| scheme.rel_to_codes.contains(c) && !field_rel_to.contains(c);
+    for code in record.rel_to.iter().flatten().filter(known) {
+        r.push(
+            ReasonCode::MarkingAboveRecord,
+            &join(p, "rel_to"),
+            format!(
+                "the record releases to {code} but this field does not; the record must carry the narrowest REL TO"
+            ),
+        );
+        ok = false;
+    }
+    let record_dissem = record.dissem.as_deref().unwrap_or_default();
+    let known = |c: &&String| scheme.dissem_controls.contains(c) && !record_dissem.contains(c);
+    for control in field.dissem.iter().flatten().filter(known) {
+        r.push(
+            ReasonCode::MarkingAboveRecord,
+            &join(p, "dissem"),
+            format!("the field carries {control} but the record does not; the record must carry every field control"),
+        );
+        ok = false;
+    }
+    ok
 }
 
 fn is_unknown(v: &Value) -> bool {

@@ -90,7 +90,7 @@ A marking block:
 | `rel_to` | array of strings | Optional. Each must be a REL TO code of that scheme. |
 | `originator` | tri string | Optional. |
 
-`field_markings` (optional) maps a JSON pointer into this envelope (for example `/space/position`) to a marking block for that field. The pointer must name a primitive present in the record. A field marking must use the record's scheme, and its level must not be higher than the record's level: the record's marking is the high-water mark of its fields.
+`field_markings` (optional) maps a JSON pointer into this envelope (for example `/space/position`) to a marking block for that field. The pointer must name a primitive present in the record. A field marking must use the record's scheme, and the record's marking is the high-water mark of its fields: no field level is higher than the record's, every REL TO code on the record is also on each field, and every control on a field is also on the record. The raw payload carries only the record marking, so a field more restrictive than its record would leak through it.
 
 ## Payload (required)
 

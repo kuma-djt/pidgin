@@ -1,5 +1,9 @@
 # Spec changelog
 
+## Unreleased
+
+- The record marking is the high-water mark on REL TO and dissemination controls as well as level. A field narrower than its record is quarantined (`marking_above_record`).
+
 ## 0.1.0 (2026-12-16)
 
 First draft.
