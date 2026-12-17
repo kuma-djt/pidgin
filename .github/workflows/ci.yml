@@ -46,7 +46,7 @@ jobs:
       - name: Fuzz
         env:
           PROPTEST_CASES: "100000"
-        run: cargo test --locked --release --test fuzz
+        run: cargo test --locked --release --workspace --test fuzz
 
   determinism:
     name: double-run hash
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: Build
-        run: cargo build --locked --release --bin pidgin-admit
+        run: cargo build --locked --release --bin pidgin-admit --bin pidgin-adapt
       - name: Run twice and compare
         working-directory: .
         run: |
@@ -68,6 +68,21 @@ jobs:
           echo "run 1: $first"
           echo "run 2: $second"
           test "$first" = "$second"
+      - name: Run every adapter twice and compare
+        working-directory: .
+        run: |
+          for dir in fixtures/adapters/*/; do
+            id=$(basename "$dir")
+            run() {
+              core/target/release/pidgin-adapt --adapter "$id" --registry spec/v0/examples/registry.fictional.json \
+                --context fixtures/adapters/context.json "${dir}in" | sha256sum | cut -d' ' -f1
+            }
+            first=$(run)
+            second=$(run)
+            echo "$id run 1: $first"
+            echo "$id run 2: $second"
+            test "$first" = "$second"
+          done
 
   pure-rust:
     name: dependencies are pure Rust
