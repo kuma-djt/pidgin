@@ -4,7 +4,10 @@
 
 | Adapter | Source unit | Public documentation | Field table |
 |---|---|---|---|
+| `adsb` | One readsb/tar1090 `aircraft.json` document; one envelope per aircraft | [readsb README-json.md](https://github.com/wiedehopf/readsb/blob/dev/README-json.md) | [fields/adsb.md](fields/adsb.md) |
 | `ais` | One AIVDM/AIVDO message (one or more NMEA sentences), ITU-R M.1371 types 1, 2, 3, 5, 18 | [ITU-R M.1371](https://www.itu.int/rec/R-REC-M.1371), [gpsd AIVDM/AIVDO](https://gpsd.gitlab.io/gpsd/AIVDM.html) | [fields/ais.md](fields/ais.md) |
+| `cat062` | One ASTERIX data block of Category 062 (system track data); one envelope per record | [EUROCONTROL ASTERIX Part 9, CAT062](https://www.eurocontrol.int/publication/cat062-eurocontrol-specification-surveillance-data-exchange-asterix-part-9-category-062), [ASTERIX Part 1](https://www.eurocontrol.int/publication/eurocontrol-specification-surveillance-data-exchange-part-i) | [fields/cat062.md](fields/cat062.md) |
+| `cot` | One Cursor-on-Target `<event>` document | [MITRE CoT guide](https://www.mitre.org/sites/default/files/pdf/09_4937.pdf), CoT base-event and track schemas as published in [ATAK-CIV](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV) | [fields/cot.md](fields/cot.md) |
 
 The Lattice SDK adapter is not built yet.
 
