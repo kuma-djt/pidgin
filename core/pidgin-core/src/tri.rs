@@ -19,14 +19,6 @@ impl<T> Tri<T> {
     pub fn is_absent(&self) -> bool {
         matches!(self, Tri::Absent)
     }
-
-    pub fn as_ref(&self) -> Tri<&T> {
-        match self {
-            Tri::Present(v) => Tri::Present(v),
-            Tri::Unknown => Tri::Unknown,
-            Tri::Absent => Tri::Absent,
-        }
-    }
 }
 
 /// The JSON sentinel for an unknown value.

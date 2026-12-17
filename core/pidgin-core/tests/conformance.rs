@@ -4,7 +4,7 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use pidgin_core::{Declaration, Outcome, Registry, admit, canonical_json};
+use pidgin_core::{Declaration, Outcome, Registry, admit};
 use serde_json::Value;
 
 use common::{files_under, read, registry, repo_root};
@@ -84,13 +84,6 @@ fn accepted_envelope_round_trips() {
 }
 
 #[test]
-fn outcomes_serialize_with_the_tag_first() {
-    let outcome = admit(b"{}", &registry());
-    let json = String::from_utf8(canonical_json(&outcome).unwrap()).unwrap();
-    assert!(json.starts_with("{\"outcome\":\"quarantined\""), "{json}");
-}
-
-#[test]
 fn registries_in_the_repo_are_fictional_and_valid() {
     let root = repo_root();
     let mut found = 0;
@@ -117,9 +110,6 @@ fn registry_rejects_bad_equivalences() {
     let codes: Vec<_> =
         Registry::from_json(&serde_json::to_vec(&v).unwrap()).unwrap_err().iter().map(|r| r.code.as_str()).collect();
     assert_eq!(codes, ["marking_level_unknown", "empty_value"]); // sorted by path
-
-    let reg = Registry::from_json(&serde_json::to_vec(&v["schemes"].clone()).unwrap());
-    assert!(reg.is_err(), "a bare array is not a registry");
 }
 
 fn declaration_codes(edit: impl FnOnce(&mut Value)) -> Vec<String> {

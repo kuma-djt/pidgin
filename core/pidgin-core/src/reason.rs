@@ -2,77 +2,55 @@
 
 use serde::Serialize;
 
-/// Why something was quarantined. The set matches `spec/v0/quarantine.md`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ReasonCode {
-    TooLarge,
-    NotJson,
-    NotObject,
-    UnknownField,
-    MissingRequired,
-    UnknownNotAllowed,
-    NullNotAllowed,
-    WrongType,
-    BadFormat,
-    OutOfRange,
-    NotAllowedValue,
-    EmptyValue,
-    Duplicate,
-    UnsupportedVersion,
-    MarkingMissing,
-    MarkingUnknown,
-    MarkingSchemeUnknown,
-    MarkingLevelUnknown,
-    MarkingControlUnknown,
-    MarkingRelToUnknown,
-    MarkingCrossScheme,
-    MarkingAboveRecord,
-    FieldMarkingTargetMissing,
-    ReadingMissing,
-    ReadingUnexpected,
-    UnitMismatch,
-    EvidenceDangling,
-    ApprovalWithoutEvidence,
-    NotFictional,
+macro_rules! reason_codes {
+    ($($variant:ident => $name:literal),* $(,)?) => {
+        /// Why something was quarantined. The set matches `spec/v0/quarantine.md`.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+        pub enum ReasonCode {
+            $(#[serde(rename = $name)] $variant),*
+        }
+
+        impl ReasonCode {
+            /// The snake_case name used on the wire and in fixture manifests.
+            pub fn as_str(self) -> &'static str {
+                match self {
+                    $(ReasonCode::$variant => $name),*
+                }
+            }
+        }
+    };
 }
 
-impl ReasonCode {
-    /// The snake_case name used on the wire and in fixture manifests.
-    pub fn as_str(self) -> &'static str {
-        use ReasonCode::*;
-        match self {
-            TooLarge => "too_large",
-            NotJson => "not_json",
-            NotObject => "not_object",
-            UnknownField => "unknown_field",
-            MissingRequired => "missing_required",
-            UnknownNotAllowed => "unknown_not_allowed",
-            NullNotAllowed => "null_not_allowed",
-            WrongType => "wrong_type",
-            BadFormat => "bad_format",
-            OutOfRange => "out_of_range",
-            NotAllowedValue => "not_allowed_value",
-            EmptyValue => "empty_value",
-            Duplicate => "duplicate",
-            UnsupportedVersion => "unsupported_version",
-            MarkingMissing => "marking_missing",
-            MarkingUnknown => "marking_unknown",
-            MarkingSchemeUnknown => "marking_scheme_unknown",
-            MarkingLevelUnknown => "marking_level_unknown",
-            MarkingControlUnknown => "marking_control_unknown",
-            MarkingRelToUnknown => "marking_rel_to_unknown",
-            MarkingCrossScheme => "marking_cross_scheme",
-            MarkingAboveRecord => "marking_above_record",
-            FieldMarkingTargetMissing => "field_marking_target_missing",
-            ReadingMissing => "reading_missing",
-            ReadingUnexpected => "reading_unexpected",
-            UnitMismatch => "unit_mismatch",
-            EvidenceDangling => "evidence_dangling",
-            ApprovalWithoutEvidence => "approval_without_evidence",
-            NotFictional => "not_fictional",
-        }
-    }
+reason_codes! {
+    TooLarge => "too_large",
+    NotJson => "not_json",
+    NotObject => "not_object",
+    UnknownField => "unknown_field",
+    MissingRequired => "missing_required",
+    UnknownNotAllowed => "unknown_not_allowed",
+    NullNotAllowed => "null_not_allowed",
+    WrongType => "wrong_type",
+    BadFormat => "bad_format",
+    OutOfRange => "out_of_range",
+    NotAllowedValue => "not_allowed_value",
+    EmptyValue => "empty_value",
+    Duplicate => "duplicate",
+    UnsupportedVersion => "unsupported_version",
+    MarkingMissing => "marking_missing",
+    MarkingUnknown => "marking_unknown",
+    MarkingSchemeUnknown => "marking_scheme_unknown",
+    MarkingLevelUnknown => "marking_level_unknown",
+    MarkingControlUnknown => "marking_control_unknown",
+    MarkingRelToUnknown => "marking_rel_to_unknown",
+    MarkingCrossScheme => "marking_cross_scheme",
+    MarkingAboveRecord => "marking_above_record",
+    FieldMarkingTargetMissing => "field_marking_target_missing",
+    ReadingMissing => "reading_missing",
+    ReadingUnexpected => "reading_unexpected",
+    UnitMismatch => "unit_mismatch",
+    EvidenceDangling => "evidence_dangling",
+    ApprovalWithoutEvidence => "approval_without_evidence",
+    NotFictional => "not_fictional",
 }
 
 /// One failed check.
