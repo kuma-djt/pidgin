@@ -1,11 +1,44 @@
 # Adapters
 
-One adapter per public format: CoT, AIS, ADS-B, ASTERIX CAT062, and the Lattice SDK. Each turns its format into the Pidgin envelope through a declaration (see [../spec/v0/declaration.md](../spec/v0/declaration.md)) and must round-trip: source to envelope and back reproduces the source bytes, or names every difference.
+`pidgin-adapters` turns public formats into the Pidgin envelope and back. One adapter per format, each built from public documentation only.
 
-None ship yet. They arrive in build-plan step 3, each with:
+| Adapter | Source unit | Public documentation | Field table |
+|---|---|---|---|
+| `ais` | One AIVDM/AIVDO message (one or more NMEA sentences), ITU-R M.1371 types 1, 2, 3, 5, 18 | [ITU-R M.1371](https://www.itu.int/rec/R-REC-M.1371), [gpsd AIVDM/AIVDO](https://gpsd.gitlab.io/gpsd/AIVDM.html) | [fields/ais.md](fields/ais.md) |
 
-- a declaration in the spec format, citing the format's public documentation;
-- public sample data with a source link and license in `fixtures/manifest.json`;
-- a round-trip test with a lossless rate of 100%.
+The Lattice SDK adapter is not built yet.
 
-Only formats with public documentation go in. See [../docs/standing-rules.md](../docs/standing-rules.md).
+## How an adapter works
+
+1. **Decode** one source unit into envelope JSON. Every value then goes through the core's boundary validation (`pidgin_core::admit`), the same as any other input. Bad input is quarantined with reasons; nothing panics.
+2. **Encode** the source unit again from the validated envelopes alone, never from `payload.raw_b64`.
+3. **Compare** the two, field by field ([src/roundtrip.rs](src/roundtrip.rs)). Every difference is named by its source pointer. A difference in bytes that no field explains is named too.
+
+The report for each input carries the outcomes and a `round_trip` block: whether the bytes came back exactly, how many data fields were recovered out of how many, and every difference. The **lossless rate** is recovered data fields over all data fields. Framing fields (checksums, padding, whitespace, attribute order) are rebuilt by the encoder, so they are left out of the rate, but a framing difference is still named.
+
+## Field rules: nothing defaults silently
+
+Each adapter has a field table ([src/fields.rs](src/fields.rs)) with one rule per source field: where it goes (an envelope primitive, an extension kept as is, or framing), and what each missing, null, empty or sentinel value means:
+
+- **unknown**: the source says the value exists but is not known (AIS latitude 91, for example);
+- **absent**: the source does not carry the value;
+- **value**: an ordinary value with a note on how to read it;
+- **rejected**: the record is quarantined.
+
+The table renders to `fields/<id>.md`. A test fails if the committed file differs, and the declaration's `schema_hash` is the hash of that rendering, so a change to a rule shows up in review.
+
+Fixed-point scaling and unit codes are codec work in the adapter. The declarations in [declarations/](declarations/) describe the decoded units, in the spec format ([../spec/v0/declaration.md](../spec/v0/declaration.md)).
+
+## Running it
+
+```
+pidgin-adapt --adapter <id> --registry <registry.json> --context <context.json> <file-or-dir>...
+```
+
+One JSON line per input on stdout; a summary with the lossless count on stderr. The context file gives what the transport knows and the source unit does not: when this node received it, and the marking to apply ([../fixtures/adapters/context.json](../fixtures/adapters/context.json)).
+
+## Fixtures
+
+Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter. Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
+
+To regenerate expected reports, field docs and declaration hashes after a deliberate change, run the adapter tests with `PIDGIN_BLESS=1`, then read the diff.
