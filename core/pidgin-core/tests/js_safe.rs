@@ -100,3 +100,38 @@ proptest! {
         assert_js_round_trip(&env);
     }
 }
+
+proptest! {
+    /// Extensions carry source values as they are, but not an integer a double reader would
+    /// round: at any depth, it is accepted exactly when its magnitude is at most 2^53 - 1, and
+    /// an accepted one survives a double-based reader.
+    #[test]
+    fn extension_integers_follow_the_2_53_rule_at_any_depth(
+        n in prop_oneof![
+            any::<i64>(),
+            -(MAX_SAFE_INTEGER as i64) - 2..=-(MAX_SAFE_INTEGER as i64) + 2,
+            (MAX_SAFE_INTEGER as i64) - 2..=(MAX_SAFE_INTEGER as i64) + 2,
+        ],
+        depth in 0usize..4,
+    ) {
+        let mut value = Value::from(n);
+        for d in 0..depth {
+            value = if d % 2 == 0 { Value::Array(vec![value]) } else { serde_json::json!({"k": value}) };
+        }
+        let mut v: Value = serde_json::from_slice(&read("spec/v0/examples/envelope.valid.json")).unwrap();
+        v["payload"]["extensions"]["/n"] = value;
+        let outcome = admit(&serde_json::to_vec(&v).unwrap(), &registry());
+        let safe = n.unsigned_abs() <= MAX_SAFE_INTEGER;
+        match &outcome {
+            Outcome::Accepted { envelope, .. } => {
+                prop_assert!(safe, "{} accepted", n);
+                assert_js_round_trip(envelope);
+            }
+            Outcome::Quarantined { reasons, .. } => {
+                prop_assert!(!safe, "{} quarantined: {:?}", n, reasons);
+                prop_assert!(reasons.iter().all(|r| r.code.as_str() == "out_of_range"
+                    && r.path.starts_with("/payload/extensions/~1n")), "{:?}", reasons);
+            }
+        }
+    }
+}

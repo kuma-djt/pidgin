@@ -960,6 +960,17 @@
       }
     },
     {
+      "path": "conformance/malformed/extension-integer-above-2-53.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json with integers past 2^53 - 1 in payload.extensions, top level and nested"
+      },
+      "expect": {
+        "quarantined": [
+          "out_of_range"
+        ]
+      }
+    },
+    {
       "path": "conformance/malformed/extension-key-not-pointer.json",
       "origin": {
         "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"

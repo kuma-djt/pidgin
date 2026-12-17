@@ -607,6 +607,9 @@ fn payload(r: &mut Reasons, v: &Value, p: &str) -> Option<Payload> {
                 );
                 ok = false;
             }
+            for (key, v) in map {
+                ok &= js_safe_numbers(r, v, &join(&o.path("extensions"), key));
+            }
             ok.then(|| map.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
         }
         Some(Slot::Value(other)) => {
@@ -620,4 +623,44 @@ fn payload(r: &mut Reasons, v: &Value, p: &str) -> Option<Payload> {
         None => None,
     };
     Some(Payload { content_type: content_type?, raw_b64: raw_b64?, extensions: extensions? })
+}
+
+/// Extensions carry source values as they are, but the 2^53 - 1 rule holds everywhere in the
+/// envelope: an integer a double reader would round is quarantined, never carried. Walks
+/// nested objects and arrays; false when any number breaks the rule.
+fn js_safe_numbers(r: &mut Reasons, v: &Value, path: &str) -> bool {
+    match v {
+        Value::Number(n) => {
+            let limit = MAX_SAFE_INTEGER as f64;
+            let unsafe_int = match (n.as_u64(), n.as_i64(), n.as_f64()) {
+                (Some(u), _, _) => u > MAX_SAFE_INTEGER,
+                (None, Some(i), _) => i.unsigned_abs() > MAX_SAFE_INTEGER,
+                (None, None, Some(f)) => f.fract() == 0.0 && f.abs() > limit,
+                (None, None, None) => true,
+            };
+            if unsafe_int {
+                r.push(
+                    ReasonCode::OutOfRange,
+                    path,
+                    format!("{n} is above 2^53 - 1 in magnitude, the largest integer every reader keeps exact"),
+                );
+            }
+            !unsafe_int
+        }
+        Value::Array(items) => {
+            let mut ok = true;
+            for (i, item) in items.iter().enumerate() {
+                ok &= js_safe_numbers(r, item, &format!("{path}/{i}"));
+            }
+            ok
+        }
+        Value::Object(map) => {
+            let mut ok = true;
+            for (k, item) in map {
+                ok &= js_safe_numbers(r, item, &join(path, k));
+            }
+            ok
+        }
+        Value::Null | Value::Bool(_) | Value::String(_) => true,
+    }
 }
