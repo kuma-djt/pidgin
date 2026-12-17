@@ -55,19 +55,21 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: Build
-        run: cargo build --locked --release --bin pidgin-admit
+        run: cargo build --locked --release --bin pidgin-admit --bin pidgin-release
       - name: Run twice and compare
         working-directory: .
         run: |
-          run() {
-            core/target/release/pidgin-admit --registry spec/v0/examples/registry.fictional.json \
-              fixtures/conformance spec/v0/examples/envelope.valid.json | sha256sum | cut -d' ' -f1
+          reg=spec/v0/examples/registry.fictional.json
+          inputs="fixtures/conformance spec/v0/examples/envelope.valid.json"
+          same() {
+            first=$("$@" | sha256sum | cut -d' ' -f1)
+            second=$("$@" | sha256sum | cut -d' ' -f1)
+            echo "$1: run 1 $first, run 2 $second"
+            test "$first" = "$second"
           }
-          first=$(run)
-          second=$(run)
-          echo "run 1: $first"
-          echo "run 2: $second"
-          test "$first" = "$second"
+          same core/target/release/pidgin-admit --registry $reg $inputs
+          same core/target/release/pidgin-release --registry $reg --partner SYL --scheme SYLDAVIA $inputs
+          same core/target/release/pidgin-release --registry $reg --partner RUR --scheme RURITANIA $inputs
 
   pure-rust:
     name: dependencies are pure Rust

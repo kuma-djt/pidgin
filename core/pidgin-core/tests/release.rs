@@ -194,3 +194,46 @@ fn withheld_must_name_a_missing_markable_field() {
     assert_eq!(codes(json!(["/payload/raw_b64"])), ["bad_format"]);
     assert_eq!(codes(json!(["/uncertainty/stale", "/uncertainty/stale"])), ["duplicate"]);
 }
+
+#[test]
+fn report_leads_with_every_hold_and_names_the_signed_table() {
+    use pidgin_core::report::{RecordResult, Scope, report};
+    let reg = registry();
+    let rur_only = serde_json::to_vec(&{
+        let mut v: Value = serde_json::from_slice(&read("spec/v0/examples/envelope.valid.json")).unwrap();
+        rur_only(&mut v);
+        v
+    })
+    .unwrap();
+    let inputs = vec![
+        ("a-valid.json".to_owned(), read("spec/v0/examples/envelope.valid.json")),
+        ("b-rur-only.json".to_owned(), rur_only),
+        ("c-garbage.bin".to_owned(), b"not json".to_vec()),
+    ];
+    let rep = report(&inputs, &reg, &egress("SYL", "SYLDAVIA"));
+    let c = &rep.evidence.counts;
+    assert_eq!(
+        (c.inputs, c.released, c.released_partial, c.held_records, c.held_fields, c.quarantined),
+        (3, 1, 1, 1, 1, 1)
+    );
+    let held: Vec<_> = rep
+        .evidence
+        .held
+        .iter()
+        .map(|h| (h.input.as_str(), h.scope, h.reason.path.as_str(), h.reason.code.as_str()))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            ("a-valid.json", Scope::Field, "/space/position", "marking_not_representable"),
+            ("b-rur-only.json", Scope::Record, "/releasability", "rel_to_excludes_partner"),
+        ]
+    );
+    assert_eq!(rep.evidence.equivalences[0].signed_by, "Fictional Joint Marking Board");
+    assert!(matches!(rep.records[2].result, RecordResult::Quarantined { .. }));
+
+    // The evidence comes first in the serialized report, and two runs give the same bytes.
+    let bytes = serde_json::to_vec(&rep).unwrap();
+    assert!(bytes.starts_with(br#"{"evidence":"#));
+    assert_eq!(bytes, serde_json::to_vec(&report(&inputs, &reg, &egress("SYL", "SYLDAVIA"))).unwrap());
+}

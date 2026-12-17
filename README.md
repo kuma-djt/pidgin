@@ -14,7 +14,8 @@ Phase 1, round 1: early and not yet fit for operational use.
 | Core (Rust): envelope type, tri-state values, boundary validation, quarantine with reasons | Working, in [core/](core/) |
 | Fuzz test and double-run hash check | In CI |
 | Adapters for public formats | Not started ([adapters/](adapters/)) |
-| Releasability rule engine, semantic checks, harness CLI and evidence report | Planned |
+| Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
+| Semantic checks, harness CLI and full evidence report | Planned |
 
 Phase 2 (a mapping compiler and cache) starts only if Phase 1 finds a taker.
 
@@ -36,7 +37,10 @@ Needs a stable Rust toolchain.
 cd core
 cargo test
 cargo run --bin pidgin-admit -- --registry ../spec/v0/examples/registry.fictional.json ../fixtures/conformance
+cargo run --bin pidgin-release -- --registry ../spec/v0/examples/registry.fictional.json --partner SYL --scheme SYLDAVIA ../fixtures/conformance
 ```
+
+`pidgin-release` decides what of each record may leave toward one partner in that partner's marking scheme, using the made-up Ruritania and Syldavia schemes. Its report leads with every record and field held, and why.
 
 `pidgin-admit` prints one JSON line per input: `accepted` with the validated envelope, or `quarantined` with every reason found. Run it twice and the output hashes match.
 

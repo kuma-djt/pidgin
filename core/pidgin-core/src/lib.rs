@@ -21,6 +21,7 @@ mod read;
 mod reason;
 pub mod registry;
 pub mod release;
+pub mod report;
 mod tri;
 
 pub use admit::{MAX_RECORD_BYTES, Outcome, admit, canonical_json, sha256_hex};
