@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The record marking is the high-water mark on REL TO and dissemination controls as well as level. A field narrower than its record is quarantined (`marking_above_record`).
+- Equivalences may map dissemination controls (`dissem`). A registry holds at most one equivalence per pair of schemes.
 
 ## 0.1.0 (2026-12-16)
 

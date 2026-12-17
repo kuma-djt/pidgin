@@ -112,6 +112,19 @@ fn registry_rejects_bad_equivalences() {
     assert_eq!(codes, ["marking_level_unknown", "empty_value"]); // sorted by path
 }
 
+#[test]
+fn registry_rejects_unknown_controls_and_a_second_table_for_one_pair() {
+    let mut v: Value = serde_json::from_slice(&read("spec/v0/examples/registry.fictional.json")).unwrap();
+    v["equivalences"][0]["dissem"][0]["to"] = "NO-FAX".into();
+    let mut second = v["equivalences"][0].clone();
+    second["id"] = "rur-to-syl-again".into();
+    second["dissem"] = serde_json::json!([]);
+    v["equivalences"].as_array_mut().unwrap().push(second);
+    let reasons = Registry::from_json(&serde_json::to_vec(&v).unwrap()).unwrap_err();
+    let got: Vec<_> = reasons.iter().map(|r| (r.path.as_str(), r.code.as_str())).collect();
+    assert_eq!(got, [("/equivalences/0/dissem/0/to", "marking_control_unknown"), ("/equivalences/1", "duplicate")]);
+}
+
 fn declaration_codes(edit: impl FnOnce(&mut Value)) -> Vec<String> {
     let mut v: Value = serde_json::from_slice(&read("spec/v0/examples/declaration.ais.json")).unwrap();
     edit(&mut v);

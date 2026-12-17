@@ -39,14 +39,34 @@ pub struct Equivalence {
     pub from_scheme: String,
     pub to_scheme: String,
     pub signed_by: String,
-    pub levels: Vec<LevelMap>,
+    pub levels: Vec<Pair>,
+    /// Dissemination controls. A control not listed cannot cross, so a field carrying it is held.
+    #[serde(default)]
+    pub dissem: Vec<Pair>,
 }
 
+/// One entry of an equivalence: a value of the source scheme and its counterpart in the target.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct LevelMap {
+pub struct Pair {
     pub from: String,
     pub to: String,
+}
+
+impl Equivalence {
+    /// The target level for `level`, if this table has an entry for it.
+    pub fn level(&self, level: &str) -> Option<&str> {
+        lookup(&self.levels, level)
+    }
+
+    /// The target control for `control`, if this table has an entry for it.
+    pub fn control(&self, control: &str) -> Option<&str> {
+        lookup(&self.dissem, control)
+    }
+}
+
+fn lookup<'a>(pairs: &'a [Pair], from: &str) -> Option<&'a str> {
+    pairs.iter().find(|p| p.from == from).map(|p| p.to.as_str())
 }
 
 impl Scheme {
@@ -86,6 +106,29 @@ fn unique(r: &mut Reasons, path: &str, items: &[String], non_empty: bool) {
     }
 }
 
+/// Each `from` appears once and every value belongs to its scheme.
+fn check_pairs(
+    r: &mut Reasons,
+    p: &str,
+    pairs: &[Pair],
+    (from, to): (Option<&Vec<String>>, Option<&Vec<String>>),
+    code: ReasonCode,
+    e: &Equivalence,
+) {
+    let mut seen = BTreeSet::new();
+    for (j, m) in pairs.iter().enumerate() {
+        let mp = format!("{p}/{j}");
+        if !seen.insert(&m.from) {
+            r.push(ReasonCode::Duplicate, &format!("{mp}/from"), format!("{:?} is mapped more than once", m.from));
+        }
+        for (key, value, scheme, known) in [("from", &m.from, &e.from_scheme, from), ("to", &m.to, &e.to_scheme, to)] {
+            if known.is_some_and(|k| !k.contains(value)) {
+                r.push(code, &format!("{mp}/{key}"), format!("{value:?} is not defined by {scheme}"));
+            }
+        }
+    }
+}
+
 impl Registry {
     /// Parse and check a registry. Every problem found is returned.
     pub fn from_json(bytes: &[u8]) -> Result<Registry, Vec<Reason>> {
@@ -97,6 +140,12 @@ impl Registry {
 
     pub fn scheme(&self, id: &str) -> Option<&Scheme> {
         self.schemes.iter().find(|s| s.id == id)
+    }
+
+    /// The signed equivalence from one scheme to another. A registry holds at most one per
+    /// pair, so there is never a choice to make.
+    pub fn equivalence(&self, from: &str, to: &str) -> Option<&Equivalence> {
+        self.equivalences.iter().find(|e| e.from_scheme == from && e.to_scheme == to)
     }
 
     fn check(&self, r: &mut Reasons) {
@@ -117,6 +166,9 @@ impl Registry {
         }
         let eq_ids: Vec<String> = self.equivalences.iter().map(|e| e.id.clone()).collect();
         unique(r, "/equivalences", &eq_ids, false);
+        let pairs: Vec<String> =
+            self.equivalences.iter().map(|e| format!("{} to {}", e.from_scheme, e.to_scheme)).collect();
+        unique(r, "/equivalences", &pairs, false);
         for (i, e) in self.equivalences.iter().enumerate() {
             self.check_equivalence(r, &format!("/equivalences/{i}"), e);
         }
@@ -147,31 +199,17 @@ impl Registry {
                 );
             }
         }
-        let mut seen = BTreeSet::new();
-        for (j, m) in e.levels.iter().enumerate() {
-            let lp = format!("{p}/levels/{j}");
-            if !seen.insert(&m.from) {
-                r.push(
-                    ReasonCode::Duplicate,
-                    &format!("{lp}/from"),
-                    format!("level {:?} is mapped more than once", m.from),
-                );
-            }
-            if from.is_some_and(|s| s.rank(&m.from).is_none()) {
-                r.push(
-                    ReasonCode::MarkingLevelUnknown,
-                    &format!("{lp}/from"),
-                    format!("{:?} is not a level of {}", m.from, e.from_scheme),
-                );
-            }
-            if to.is_some_and(|s| s.rank(&m.to).is_none()) {
-                r.push(
-                    ReasonCode::MarkingLevelUnknown,
-                    &format!("{lp}/to"),
-                    format!("{:?} is not a level of {}", m.to, e.to_scheme),
-                );
-            }
-        }
+        let (from_levels, to_levels) = (from.map(|s| &s.levels), to.map(|s| &s.levels));
+        check_pairs(r, &format!("{p}/levels"), &e.levels, (from_levels, to_levels), ReasonCode::MarkingLevelUnknown, e);
+        let (from_dissem, to_dissem) = (from.map(|s| &s.dissem_controls), to.map(|s| &s.dissem_controls));
+        check_pairs(
+            r,
+            &format!("{p}/dissem"),
+            &e.dissem,
+            (from_dissem, to_dissem),
+            ReasonCode::MarkingControlUnknown,
+            e,
+        );
     }
 
     /// Reasons for every scheme not marked fictional. Registry files committed to the public
