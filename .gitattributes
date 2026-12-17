@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Fixture bytes are hashed; never let git rewrite them.
+fixtures/** -text

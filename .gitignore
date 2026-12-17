@@ -1,0 +1,4 @@
+/core/target/
+target/
+*.swp
+.DS_Store
