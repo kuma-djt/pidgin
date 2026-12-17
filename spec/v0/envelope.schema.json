@@ -111,13 +111,19 @@
       "properties": {
         "content_type": {"$ref": "#/$defs/nonEmpty"},
         "raw_b64": {"type": "string", "minLength": 1, "contentEncoding": "base64"},
-        "extensions": {"type": "object"}
+        "extensions": {"type": "object", "propertyNames": {"pattern": "^/"}, "additionalProperties": {"$ref": "#/$defs/jsSafe"}}
       }
     }
   },
   "$defs": {
     "unknown": {"type": "object", "additionalProperties": false, "required": ["$unknown"], "properties": {"$unknown": {"const": true}}},
     "nonEmpty": {"type": "string", "minLength": 1},
+    "jsSafe": {"description": "Any JSON value whose integers stay within 2^53 - 1 in magnitude, at any depth.", "anyOf": [
+      {"type": ["string", "boolean", "null"]},
+      {"type": "number", "not": {"type": "integer", "anyOf": [{"minimum": 9007199254740992}, {"maximum": -9007199254740992}]}},
+      {"type": "array", "items": {"$ref": "#/$defs/jsSafe"}},
+      {"type": "object", "additionalProperties": {"$ref": "#/$defs/jsSafe"}}
+    ]},
     "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
     "triInstant": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
       "type": "object", "additionalProperties": false, "required": ["s", "ns"],

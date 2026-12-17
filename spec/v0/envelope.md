@@ -54,7 +54,7 @@ Present when the entity has a location. Units are fixed in the envelope; the dec
 
 | Key | Type | Rule |
 |---|---|---|
-| `datum` | tri string | Required when `space` is present. Only `WGS84` in 0.1.0. Never assumed. |
+| `datum` | tri string | Required when `space` is present. Only `WGS84` in 0.2.0. Never assumed. |
 | `position` | tri object | Optional. `{"lat_deg": number, "lon_deg": number}`, lat in [-90, 90], lon in [-180, 180]. |
 | `altitude` | tri object | Optional. `{"value_m": number, "reference": tri string}`. `reference` is required: `HAE`, `MSL` or `AGL`, or unknown. |
 | `course` | tri object | Optional. `{"value_deg": number, "reference": tri string}`. Value in [0, 360). `reference` is required: `true` or `magnetic`, or unknown. |
@@ -100,7 +100,7 @@ A marking block:
 |---|---|---|
 | `content_type` | string | Present required, non-empty. A media type such as `application/json` or `text/plain` (NMEA lines). |
 | `raw_b64` | string | Present required, non-empty. The original source bytes, standard base64 with padding. |
-| `extensions` | object | Optional. Source fields not mapped to a primitive, carried as-is. Keys are source JSON pointers. |
+| `extensions` | object | Optional. Source fields not mapped to a primitive, carried as-is. Keys are source JSON pointers. The integer rule holds here too, at any depth: an integer above 2^53 - 1 in magnitude is quarantined (`out_of_range`), never carried. |
 
 ## Limits
 

@@ -26,7 +26,7 @@
     },
     "target": {
       "type": "object", "additionalProperties": false, "required": ["spec_version"],
-      "properties": {"spec_version": {"const": "0.1.0"}}
+      "properties": {"spec_version": {"const": "0.2.0"}}
     },
     "default_marking": {"$ref": "envelope.schema.json#/$defs/marking"},
     "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},

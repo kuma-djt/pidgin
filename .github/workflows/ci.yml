@@ -84,6 +84,22 @@ jobs:
             test "$first" = "$second"
           done
 
+  schemas:
+    name: published schemas match
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install the validator (CI only; not a dependency of any crate)
+        run: python -m pip install "jsonschema==4.26.0" "referencing==0.37.0"
+      - name: Every example, fixture, declaration and adapter output against spec/v0/*.schema.json
+        run: python ci/check_schemas.py
+
   pure-rust:
     name: dependencies are pure Rust
     runs-on: ubuntu-latest
