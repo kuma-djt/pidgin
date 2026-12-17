@@ -40,6 +40,10 @@ pub struct Envelope {
     pub releasability: Marking,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub field_markings: BTreeMap<String, Marking>,
+    /// Pointers to primitives held at egress. A withheld field is not absent: the source sent
+    /// it, and it was not released to this consumer.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub withheld: Vec<String>,
     pub payload: Payload,
 }
 
@@ -191,6 +195,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
             "provenance",
             "releasability",
             "field_markings",
+            "withheld",
             "payload",
         ],
     )?;
@@ -246,6 +251,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
         }
         None => None,
     };
+    let withheld = optional_set(r, &top, "withheld").and_then(|w| withheld(r, w.unwrap_or_default(), v));
     let payload = top.present_with(r, "payload", payload);
     Some(Envelope {
         spec_version: spec_version?,
@@ -259,6 +265,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
         provenance: provenance?,
         releasability: releasability?,
         field_markings: field_markings?,
+        withheld: withheld?,
         payload: payload?,
     })
 }
@@ -487,9 +494,7 @@ fn field_markings(
     let mut ok = true;
     for (ptr, m) in map {
         let p = join("/field_markings", ptr);
-        let group = ptr.strip_prefix('/').and_then(|rest| rest.split('/').next());
-        let target_ok =
-            group.is_some_and(|g| MARKABLE_GROUPS.contains(&g)) && record.pointer(ptr).is_some_and(|t| !is_unknown(t));
+        let target_ok = is_markable(ptr) && record.pointer(ptr).is_some_and(|t| !is_unknown(t));
         if !target_ok {
             r.push(
                 ReasonCode::FieldMarkingTargetMissing,
@@ -564,6 +569,28 @@ fn high_water(r: &mut Reasons, p: &str, field: &Marking, record: &Marking, reg: 
         ok = false;
     }
     ok
+}
+
+/// Each withheld pointer names a markable primitive the record does not carry.
+fn withheld(r: &mut Reasons, list: Vec<String>, record: &Value) -> Option<Vec<String>> {
+    let mut ok = true;
+    for (i, ptr) in list.iter().enumerate() {
+        let p = join("/withheld", &i.to_string());
+        if !is_markable(ptr) {
+            r.push(ReasonCode::BadFormat, &p, format!("{ptr:?} is not a pointer into a markable group"));
+            ok = false;
+        } else if record.pointer(ptr).is_some() {
+            r.push(ReasonCode::NotAllowedValue, &p, format!("{ptr:?} is withheld but the record carries it"));
+            ok = false;
+        }
+    }
+    ok.then_some(list)
+}
+
+/// A JSON pointer into one of the groups a field marking may cover.
+pub(crate) fn is_markable(ptr: &str) -> bool {
+    let group = ptr.strip_prefix('/').and_then(|rest| rest.split('/').next());
+    group.is_some_and(|g| MARKABLE_GROUPS.contains(&g))
 }
 
 fn is_unknown(v: &Value) -> bool {

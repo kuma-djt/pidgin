@@ -51,6 +51,10 @@ reason_codes! {
     EvidenceDangling => "evidence_dangling",
     ApprovalWithoutEvidence => "approval_without_evidence",
     NotFictional => "not_fictional",
+    EquivalenceMissing => "equivalence_missing",
+    MarkingNotRepresentable => "marking_not_representable",
+    RelToExcludesPartner => "rel_to_excludes_partner",
+    ReleaseInvalid => "release_invalid",
 }
 
 /// One failed check.

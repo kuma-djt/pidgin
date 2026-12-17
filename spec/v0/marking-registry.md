@@ -46,7 +46,7 @@ A versioned, signed table that maps levels and dissemination controls of one sch
 4. REL TO is enforced at egress. A field leaves toward a partner only if that partner is on its list.
 5. The rule engine has no default branch. An unmatched marking returns quarantine.
 
-Spec 0.1.0 implements rule 1 and the registry lookups at the boundary. Rules 2 to 5 land with the rule engine (build-plan step 4).
+Rule 1 is checked at the boundary when a record is admitted. Rules 2 to 5 are checked at egress; see [releasability.md](releasability.md).
 
 ## Example
 

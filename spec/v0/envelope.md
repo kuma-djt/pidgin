@@ -92,6 +92,8 @@ A marking block:
 
 `field_markings` (optional) maps a JSON pointer into this envelope (for example `/space/position`) to a marking block for that field. The pointer must name a primitive present in the record. A field marking must use the record's scheme, and the record's marking is the high-water mark of its fields: no field level is higher than the record's, every REL TO code on the record is also on each field, and every control on a field is also on the record. The raw payload carries only the record marking, so a field more restrictive than its record would leak through it.
 
+`withheld` (optional) lists JSON pointers to primitives held at egress (see [releasability.md](releasability.md)). Each must point into a markable group (identity, time, space, uncertainty, provenance), appear once, and name a primitive this record does not carry. A withheld field is not absent: the source sent it, and it was not released to this consumer. Consumers must not read a withheld field as absent.
+
 ## Payload (required)
 
 | Key | Type | Rule |
