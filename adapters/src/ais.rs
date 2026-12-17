@@ -825,7 +825,7 @@ impl Adapter for Ais {
             originator: Tri::Present(format!("ais:{mmsi}")),
             extensions: ext,
         };
-        Ok(vec![Decoded::Envelope(build::envelope(self, ctx, src, src, 0, rec))])
+        Ok(vec![Decoded::Envelope(build::envelope(self, ctx, src, 0, rec))])
     }
 
     fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>> {

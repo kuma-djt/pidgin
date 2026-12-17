@@ -1057,7 +1057,7 @@ impl Adapter for Adsb {
                 extensions: ext,
             };
             out.push(if errs.is_empty() {
-                Decoded::Envelope(build::envelope(self, ctx, src, raw, i, rec))
+                Decoded::Envelope(build::envelope(self, ctx, raw, i, rec))
             } else {
                 quarantine(errs)
             });

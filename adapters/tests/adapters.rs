@@ -198,19 +198,16 @@ fn find(hay: &[u8], needle: &[u8]) -> Vec<usize> {
     (0..=hay.len().saturating_sub(needle.len())).filter(|&i| hay[i..].starts_with(needle)).collect()
 }
 
-/// Envelope with its per-run fields blanked, to compare one unit across two runs.
-fn content(o: &Outcome) -> Value {
+fn envelope_of(o: &Outcome) -> Value {
     let Outcome::Accepted { envelope, .. } = o else { panic!("accepted") };
-    let mut v = serde_json::to_value(envelope).expect("serializes");
-    v["record_id"] = Value::Null;
-    v
+    serde_json::to_value(envelope).expect("serializes")
 }
 
 /// The triage loop for a stream: a document with one bad unit delivers its good units now and
 /// quarantines the bad one alone. The quarantine entry alone is enough to find the unit in
 /// its document (its bytes occur there exactly once, and every reason points inside one unit),
 /// fix it in place, and run the document again: then every unit is accepted, and the units
-/// that were already good come out the same.
+/// that were already good come out byte for byte the same, record_id included.
 #[test]
 fn a_quarantined_unit_goes_through_triage_on_its_own() {
     let mut checked = 0;
@@ -252,10 +249,44 @@ fn a_quarantined_unit_goes_through_triage_on_its_own() {
         assert_eq!(again.outcomes.len(), first.outcomes.len(), "{path}: same units");
         for (i, (o1, o2)) in first.outcomes.iter().zip(&again.outcomes).enumerate() {
             if !bad.contains(&i) {
-                assert_eq!(content(o1), content(o2), "{path}: good unit {i} is unchanged by the fix");
+                // Same envelope, record_id included: a rerun after triage never sends a
+                // delivered record again under a new ID.
+                assert_eq!(envelope_of(o1), envelope_of(o2), "{path}: good unit {i} is unchanged by the fix");
             }
         }
         checked += 1;
     }
     assert_eq!(checked, 2, "one partial fixture each for adsb and cat062");
+}
+
+/// Across every adapter fixture, two records share a record_id only when they are the same
+/// record: an ID never stands for two different envelopes.
+#[test]
+fn a_record_id_never_names_two_different_records() {
+    let mut seen: BTreeMap<String, (String, Value)> = BTreeMap::new();
+    let mut shared = 0;
+    for (id, path, _) in adapter_fixtures() {
+        let report = run(by_id(&id).expect("adapter"), &read(&format!("fixtures/{path}")), &context(), &registry());
+        for (i, o) in report.outcomes.iter().enumerate() {
+            if !o.is_accepted() {
+                continue;
+            }
+            let env = envelope_of(o);
+            let rid = env["record_id"].as_str().expect("record_id").to_owned();
+            let at = format!("{path} record {i}");
+            match seen.get(&rid) {
+                Some((first, other)) => {
+                    assert_eq!(other, &env, "{rid} names different records at {first} and {at}");
+                    shared += 1;
+                }
+                None => {
+                    seen.insert(rid, (at, env));
+                }
+            }
+        }
+    }
+    assert!(seen.len() > 30, "{} records", seen.len());
+    // one-bad-record.ast starts with record 0 of two-records.ast, received at the same time and
+    // in the same place: the same record. Its record 1 sits at index 2 there, so it differs.
+    assert_eq!(shared, 1, "only the deliberate repeat shares an ID");
 }

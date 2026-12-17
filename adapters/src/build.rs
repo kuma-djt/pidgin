@@ -40,8 +40,12 @@ pub fn mapping_hash(a: &dyn Adapter) -> String {
 }
 
 /// A UUIDv7 taken from the input, never generated: the time part is the received time in
-/// milliseconds (zero when unknown) and the rest comes from the SHA-256 of the source unit
-/// and the record's index in it. The same unit received at the same time gets the same IDs.
+/// milliseconds (zero when unknown) and the rest comes from the SHA-256 of the record's
+/// content (`content`: the envelope without its record_id) and its index in the source unit.
+/// Two records share an ID only when they are the same record: same bytes, same document
+/// context, same received time, same place in their unit. When triage fixes one bad record in
+/// place and runs the unit again, the records already delivered keep their IDs, so nothing is
+/// sent twice under a new one.
 pub fn record_id(received_at: &Tri<Instant>, raw: &[u8], index: usize) -> String {
     let ms = match received_at {
         Tri::Present(t) => (t.total_ns() / 1_000_000) as u64 & 0xffff_ffff_ffff,
@@ -56,7 +60,7 @@ pub fn record_id(received_at: &Tri<Instant>, raw: &[u8], index: usize) -> String
 
 /// The envelope JSON for record `index` of a source unit whose bytes for that record are
 /// `raw`. Validation happens later, at the same boundary as every other input.
-pub fn envelope(a: &dyn Adapter, ctx: &Context, unit: &[u8], raw: &[u8], index: usize, rec: Record) -> Value {
+pub fn envelope(a: &dyn Adapter, ctx: &Context, raw: &[u8], index: usize, rec: Record) -> Value {
     let identity = Identity {
         entity_id: rec.entity_id,
         kind: rec.kind.to_owned(),
@@ -70,7 +74,6 @@ pub fn envelope(a: &dyn Adapter, ctx: &Context, unit: &[u8], raw: &[u8], index: 
     };
     let mut v = json!({
         "spec_version": SPEC_VERSION,
-        "record_id": record_id(&ctx.received_at, unit, index),
         "source": {"system": a.id(), "schema_hash": schema_hash(a)},
         "mapping": {"id": format!("{}-to-pidgin", a.id()), "version": 1},
         "identity": identity,
@@ -92,6 +95,9 @@ pub fn envelope(a: &dyn Adapter, ctx: &Context, unit: &[u8], raw: &[u8], index: 
     if !rec.extensions.is_empty() {
         v["payload"]["extensions"] = json!(rec.extensions);
     }
+    // serde_json maps are ordered, so the content bytes are deterministic.
+    let content = serde_json::to_vec(&v).unwrap_or_default();
+    v["record_id"] = Value::String(record_id(&ctx.received_at, &content, index));
     v
 }
 

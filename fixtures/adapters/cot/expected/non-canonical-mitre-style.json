@@ -4,10 +4,10 @@
   "outcomes": [
     {
       "outcome": "accepted",
-      "input_sha256": "d4bd02305ac1189a6b96e4625d2ab7e002ef46ea1674a3808933c033a8c7db3b",
+      "input_sha256": "4d1e5060c17fff3ff07db601172d834523426b9fb79a1610df20ddc29713b186",
       "envelope": {
         "spec_version": "0.2.0",
-        "record_id": "01a27c26-19dc-7aaa-b2f5-484fccd27207",
+        "record_id": "01a27c26-19dc-7247-8748-78a7c1591e7e",
         "source": {
           "system": "cot",
           "schema_hash": "sha256:63faf4e874608ed40c08bc543de7272eeca85a5ff39252273b60fe9a3aa373c6"

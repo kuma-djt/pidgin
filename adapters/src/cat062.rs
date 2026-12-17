@@ -856,7 +856,7 @@ impl Adapter for Cat062 {
                 extensions: ext,
             };
             out.push(if reasons.is_empty() {
-                Decoded::Envelope(build::envelope(self, ctx, src, &rec.bytes, i, r))
+                Decoded::Envelope(build::envelope(self, ctx, &rec.bytes, i, r))
             } else {
                 Decoded::Quarantined { raw: rec.bytes.clone(), reasons }
             });
