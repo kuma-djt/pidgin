@@ -1,0 +1,121 @@
+{
+  "adapter": "cat062",
+  "input_sha256": "4de1f7a63cff465848d7be84530f7fe933c222b962c463ab91503e10fbbb4ff1",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "78d999efc2a50ee2661ce5bef57f8569a0955bffecaa700cfdeef1c3a37f8336",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7cb5-ab13-297e378dc87e",
+        "source": {
+          "system": "cat062",
+          "schema_hash": "sha256:4a7fbef53b8de8ca9b14b718d6a11ae5130dbbf88d8932cffe55172fecf36c5a"
+        },
+        "mapping": {
+          "id": "cat062-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat062:250/17/777",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "cat062",
+              "native_id": "777"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -33.875001668930054,
+            "lon_deg": 151.12500071525574
+          },
+          "altitude": {
+            "value_m": 10668.0,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 143.13010235415598,
+            "reference": "true"
+          },
+          "speed_mps": 50.0
+        },
+        "provenance": {
+          "originator": "cat062:250/17",
+          "chain": [
+            {
+              "step": "decode:cat062",
+              "mapping_hash": "sha256:626670e4cba94e8ddc94ec0ddf4d624c8e33f036c18c7b05b55af10efb74c961"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "v+28+hEDWHjA/5+k+gGt3d7/n5gANQsAeP9g/gEo0QBJVLHLOCADCbJkBXgV4IVu/2A=",
+          "extensions": {
+            "/records/0/I015/SID": 3,
+            "/records/0/I060/CH": 1,
+            "/records/0/I060/G": 0,
+            "/records/0/I060/MODE3A": "4321",
+            "/records/0/I060/V": 0,
+            "/records/0/I070/TOD": 5798080,
+            "/records/0/I080/CNF": 1,
+            "/records/0/I080/MON": 1,
+            "/records/0/I080/MRH": 1,
+            "/records/0/I080/SPI": 0,
+            "/records/0/I080/SRC": 4,
+            "/records/0/I100/X": -24680,
+            "/records/0/I100/Y": 13579,
+            "/records/0/I135/CTBA": 1390,
+            "/records/0/I135/QNH": 1,
+            "/records/0/I136/MFL": 1400,
+            "/records/0/I185/VX": 120,
+            "/records/0/I185/VY": -160,
+            "/records/0/I200/ADF": 0,
+            "/records/0/I200/LONG": 2,
+            "/records/0/I200/TRANS": 1,
+            "/records/0/I200/VERT": 1,
+            "/records/0/I210/AX": -2,
+            "/records/0/I210/AY": 1,
+            "/records/0/I220/ROCD": -160,
+            "/records/0/I245/CHARS": [
+              18,
+              21,
+              18,
+              49,
+              50,
+              51,
+              32,
+              32
+            ],
+            "/records/0/I245/STI": 0
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 33,
+    "fields_recovered": 33,
+    "differences": []
+  }
+}

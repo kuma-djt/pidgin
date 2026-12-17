@@ -1,0 +1,18 @@
+{
+  "adapter": "cat062",
+  "input_sha256": "4547f4f0574dbdaac4304d16324edf067a3dcc9e89978a1cf35e1503ba6e8c75",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "4547f4f0574dbdaac4304d16324edf067a3dcc9e89978a1cf35e1503ba6e8c75",
+      "raw_b64": "PgAVmRz6EVh4QACHHHIAF3d3EAkA",
+      "reasons": [
+        {
+          "path": "/records/0/fspec",
+          "code": "not_allowed_value",
+          "detail": "FRN 11 (I062/380 Aircraft Derived Data) is not supported by this adapter"
+        }
+      ]
+    }
+  ]
+}

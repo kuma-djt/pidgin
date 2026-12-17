@@ -16,6 +16,7 @@
 pub mod ais;
 pub mod bits;
 pub mod build;
+pub mod cat062;
 pub mod fields;
 pub mod roundtrip;
 pub mod time;
@@ -95,7 +96,7 @@ pub trait Adapter: Sync {
 
 /// Every adapter this crate ships, sorted by id.
 pub fn all() -> &'static [&'static dyn Adapter] {
-    &[&ais::Ais]
+    &[&ais::Ais, &cat062::Cat062]
 }
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {

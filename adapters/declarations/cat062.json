@@ -1,0 +1,167 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {"id": "cat062-to-pidgin", "version": 1},
+  "source": {
+    "system": "cat062",
+    "format": "ASTERIX Category 062 (SDPS system track data) data blocks, edition 1.21, items I062/010, 015, 040, 060, 070, 080, 100, 105, 130, 135, 136, 185, 200, 210, 220, 245, RE and SP",
+    "public_spec": {
+      "title": "EUROCONTROL Specification for Surveillance Data Exchange, ASTERIX Part 9, Category 062: SDPS System Track Data, edition 1.21",
+      "url": "https://www.eurocontrol.int/publication/cat062-eurocontrol-specification-surveillance-data-exchange-asterix-part-9-category-062"
+    },
+    "schema_hash": "sha256:4a7fbef53b8de8ca9b14b718d6a11ae5130dbbf88d8932cffe55172fecf36c5a"
+  },
+  "target": {"spec_version": "0.2.0"},
+  "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": ["/records/*/I040/TRK"],
+      "declared": {},
+      "transforms": [{"op": "cast", "to": "string"}],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "provenance.originator",
+      "source": ["/records/*/I010/SAC", "/records/*/I010/SIC"],
+      "declared": {},
+      "transforms": [{"op": "join", "separator": "/"}],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": ["/records/*/I105/LAT", "/records/*/I105/LON"],
+      "declared": {"datum": "WGS84", "axis_order": "lat_lon", "angle_unit": "deg"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {"datum": "WGS84", "axis_order": "lon_lat", "angle_unit": "deg"},
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": ["/records/*/I130/ALT"],
+      "declared": {"unit": "ft", "reference": "HAE"},
+      "transforms": [{"op": "unit_convert", "from": "ft", "to": "m"}],
+      "hypotheses": [
+        {
+          "id": "msl",
+          "reading": {"unit": "ft", "reference": "MSL"},
+          "basis": "confusion class: HAE vs MSL; CAT062 edition 1.21 defines I062/130 against the WGS-84 ellipsoid",
+          "proposed_by": "rule"
+        },
+        {
+          "id": "metres",
+          "reading": {"unit": "m", "reference": "HAE"},
+          "basis": "confusion class: ft vs m",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": ["/records/*/I185/derived_speed"],
+      "declared": {"unit": "m/s"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "knots",
+          "reading": {"unit": "kn"},
+          "basis": "confusion class: m/s vs knots; derived from I062/185 Vx and Vy, 0.25 m/s",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": ["/records/*/I185/derived_course"],
+      "declared": {"angle_unit": "deg", "reference": "true"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {"angle_unit": "deg", "reference": "magnetic"},
+          "basis": "confusion class: true vs magnetic; CAT062 says the I062/185 y-axis points to geographical north",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/records/*/I015/SID",
+    "/records/*/I060/V",
+    "/records/*/I060/G",
+    "/records/*/I060/CH",
+    "/records/*/I060/MODE3A",
+    "/records/*/I070/TOD",
+    "/records/*/I080/MON",
+    "/records/*/I080/SPI",
+    "/records/*/I080/MRH",
+    "/records/*/I080/SRC",
+    "/records/*/I080/CNF",
+    "/records/*/I080/SIM",
+    "/records/*/I080/TSE",
+    "/records/*/I080/TSB",
+    "/records/*/I080/FPC",
+    "/records/*/I080/AFF",
+    "/records/*/I080/STP",
+    "/records/*/I080/KOS",
+    "/records/*/I080/AMA",
+    "/records/*/I080/MD4",
+    "/records/*/I080/ME",
+    "/records/*/I080/MI",
+    "/records/*/I080/MD5",
+    "/records/*/I080/CST",
+    "/records/*/I080/PSR",
+    "/records/*/I080/SSR",
+    "/records/*/I080/MDS",
+    "/records/*/I080/ADS",
+    "/records/*/I080/SUC",
+    "/records/*/I080/AAC",
+    "/records/*/I080/SDS",
+    "/records/*/I080/EMS",
+    "/records/*/I080/PFT",
+    "/records/*/I080/FPLT",
+    "/records/*/I080/DUPT",
+    "/records/*/I080/DUPF",
+    "/records/*/I080/DUPM",
+    "/records/*/I080/SFC",
+    "/records/*/I080/IDD",
+    "/records/*/I080/IEC",
+    "/records/*/I080/MLAT",
+    "/records/*/I080/M5I",
+    "/records/*/I100/X",
+    "/records/*/I100/Y",
+    "/records/*/I135/QNH",
+    "/records/*/I135/CTBA",
+    "/records/*/I136/MFL",
+    "/records/*/I185/VX",
+    "/records/*/I185/VY",
+    "/records/*/I200/TRANS",
+    "/records/*/I200/LONG",
+    "/records/*/I200/VERT",
+    "/records/*/I200/ADF",
+    "/records/*/I210/AX",
+    "/records/*/I210/AY",
+    "/records/*/I220/ROCD",
+    "/records/*/I245/STI",
+    "/records/*/I245/CHARS",
+    "/records/*/RE/data",
+    "/records/*/SP/data"
+  ]
+}

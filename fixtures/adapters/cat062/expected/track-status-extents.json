@@ -1,0 +1,113 @@
+{
+  "adapter": "cat062",
+  "input_sha256": "70fde6c72d4d156078aa2c39666872d2c2b5f186dce84b28771793e8a0cc9763",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "358b596d7869c77765b2e280bac4ceacb709ab34e476112c23e6300fb2e5fbb2",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7ae7-a093-6cbb263d639d",
+        "source": {
+          "system": "cat062",
+          "schema_hash": "sha256:4a7fbef53b8de8ca9b14b718d6a11ae5130dbbf88d8932cffe55172fecf36c5a"
+        },
+        "mapping": {
+          "id": "cat062-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat062:250/17/4103",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "cat062",
+              "native_id": "4103"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 47.500001192092896,
+            "lon_deg": 8.24999749660492
+          }
+        },
+        "provenance": {
+          "originator": "cat062:250/17",
+          "chain": [
+            {
+              "step": "decode:cat062",
+              "mapping_hash": "sha256:626670e4cba94e8ddc94ec0ddf4d624c8e33f036c18c7b05b55af10efb74c961"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "mQz6EVh4QACHHHIAF3d3EAdXi7cHuyWA",
+          "extensions": {
+            "/records/0/I070/TOD": 5797952,
+            "/records/0/I080/AAC": 1,
+            "/records/0/I080/ADS": 0,
+            "/records/0/I080/AFF": 1,
+            "/records/0/I080/AMA": 1,
+            "/records/0/I080/CNF": 1,
+            "/records/0/I080/CST": 0,
+            "/records/0/I080/DUPF": 0,
+            "/records/0/I080/DUPM": 1,
+            "/records/0/I080/DUPT": 0,
+            "/records/0/I080/EMS": 7,
+            "/records/0/I080/FPC": 0,
+            "/records/0/I080/FPLT": 1,
+            "/records/0/I080/IDD": 0,
+            "/records/0/I080/IEC": 1,
+            "/records/0/I080/KOS": 1,
+            "/records/0/I080/M5I": 1,
+            "/records/0/I080/MD4": 1,
+            "/records/0/I080/MD5": 3,
+            "/records/0/I080/MDS": 0,
+            "/records/0/I080/ME": 1,
+            "/records/0/I080/MI": 0,
+            "/records/0/I080/MLAT": 0,
+            "/records/0/I080/MON": 0,
+            "/records/0/I080/MRH": 0,
+            "/records/0/I080/PFT": 0,
+            "/records/0/I080/PSR": 0,
+            "/records/0/I080/SDS": 2,
+            "/records/0/I080/SFC": 0,
+            "/records/0/I080/SIM": 1,
+            "/records/0/I080/SPI": 1,
+            "/records/0/I080/SRC": 5,
+            "/records/0/I080/SSR": 0,
+            "/records/0/I080/STP": 0,
+            "/records/0/I080/SUC": 1,
+            "/records/0/I080/TSB": 0,
+            "/records/0/I080/TSE": 0
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 42,
+    "fields_recovered": 42,
+    "differences": []
+  }
+}
