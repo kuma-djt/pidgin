@@ -139,3 +139,43 @@ hae='12.5' ce='9.5' le='3.0' /><detail><track course='45.0' speed='7.25'/></deta
     // 2026-12-16T00:00:00Z: 20,803 days after 1970-01-01, times 86,400 s.
     assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 20_803 * 86_400, "ns": 0}));
 }
+
+/// Published examples: each source's own test suite asserts these values. The files, their
+/// links and licenses are in fixtures/manifest.json.
+#[test]
+fn ais_examples_from_the_pyais_tests() {
+    let src = common::read("fixtures/public/ais/pyais-type-1-a.nmea");
+    let e = envelope("ais", &src);
+    assert_eq!(e["identity"]["entity_id"], "ais:366053209");
+    // pyais gives degrees to 6 places.
+    assert!((e["space"]["position"]["lat_deg"].as_f64().unwrap() - 37.802118).abs() < 5e-7);
+    assert!((e["space"]["position"]["lon_deg"].as_f64().unwrap() + 122.341618).abs() < 5e-7);
+    close(&e["space"]["course"]["value_deg"], 219.3);
+    close(&e["space"]["speed_mps"], 0.0);
+
+    let e = envelope("ais", &common::read("fixtures/public/ais/pyais-type-1-c.nmea"));
+    assert_eq!(e["identity"]["entity_id"], "ais:538090443");
+    close(&e["space"]["course"]["value_deg"], 87.0);
+    close(&e["space"]["speed_mps"], 10.9 * MPS_PER_KN);
+
+    for name in ["pyais-type-1-a", "pyais-type-1-c"] {
+        let src = common::read(&format!("fixtures/public/ais/{name}.nmea"));
+        let rt = pidgin_adapters::run(by_id("ais").unwrap(), &src, &context(), &registry()).round_trip;
+        assert!(rt.is_some_and(|rt| rt.byte_exact), "{name}: round trip");
+    }
+}
+
+#[test]
+fn cot_example_from_the_takproto_tests() {
+    let src = common::read("fixtures/public/cot/takproto-event.xml");
+    let e = envelope("cot", &src);
+    assert_eq!(e["identity"]["entity_id"], "cot:aa0b0312-b5cd-4c2c-bbbc-9c4c70216261");
+    close(&e["space"]["position"]["lat_deg"], 43.97957317);
+    close(&e["space"]["position"]["lon_deg"], -66.07737696);
+    close(&e["space"]["altitude"]["value_m"], 26.767999);
+    // 2020-02-08T18:10:44.000Z: 18_300 days after 1970-01-01, then 18:10:44.
+    assert_eq!(e["time"]["observed_at"]["s"], 18_300 * 86_400 + 18 * 3600 + 10 * 60 + 44);
+    // Every field comes back; the whitespace before <event> does not (named in the report).
+    let rt = pidgin_adapters::run(by_id("cot").unwrap(), &src, &context(), &registry()).round_trip.expect("accepted");
+    assert_eq!(rt.fields_recovered, rt.fields_total);
+}
