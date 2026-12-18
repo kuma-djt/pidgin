@@ -40,6 +40,10 @@ pub struct Envelope {
     pub releasability: Marking,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub field_markings: BTreeMap<String, Marking>,
+    /// Pointers to primitives held at egress. A withheld field is not absent: the source sent
+    /// it, and it was not released to this consumer.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub withheld: Vec<String>,
     pub payload: Payload,
 }
 
@@ -191,6 +195,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
             "provenance",
             "releasability",
             "field_markings",
+            "withheld",
             "payload",
         ],
     )?;
@@ -246,6 +251,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
         }
         None => None,
     };
+    let withheld = optional_set(r, &top, "withheld").and_then(|w| withheld(r, w.unwrap_or_default(), v));
     let payload = top.present_with(r, "payload", payload);
     Some(Envelope {
         spec_version: spec_version?,
@@ -259,6 +265,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
         provenance: provenance?,
         releasability: releasability?,
         field_markings: field_markings?,
+        withheld: withheld?,
         payload: payload?,
     })
 }
@@ -487,9 +494,7 @@ fn field_markings(
     let mut ok = true;
     for (ptr, m) in map {
         let p = join("/field_markings", ptr);
-        let group = ptr.strip_prefix('/').and_then(|rest| rest.split('/').next());
-        let target_ok =
-            group.is_some_and(|g| MARKABLE_GROUPS.contains(&g)) && record.pointer(ptr).is_some_and(|t| !is_unknown(t));
+        let target_ok = is_markable(ptr) && record.pointer(ptr).is_some_and(|t| !is_unknown(t));
         if !target_ok {
             r.push(
                 ReasonCode::FieldMarkingTargetMissing,
@@ -510,24 +515,82 @@ fn field_markings(
                     format!("field uses {} but the record uses {}", fm.scheme, rm.scheme),
                 );
                 ok = false;
-            } else if let Some(scheme) = reg.scheme(&fm.scheme)
-                && let (Some(f), Some(rec)) = (scheme.rank(&fm.level), scheme.rank(&rm.level))
-                && f > rec
-            {
-                r.push(
-                    ReasonCode::MarkingAboveRecord,
-                    &join(&p, "level"),
-                    format!(
-                        "field level {} is above record level {}; the record must carry the high-water mark",
-                        fm.level, rm.level
-                    ),
-                );
-                ok = false;
+            } else {
+                ok &= high_water(r, &p, &fm, rm, reg);
             }
         }
         out.insert(ptr.clone(), fm);
     }
     ok.then_some(out)
+}
+
+/// The record marking is the high-water mark of its fields: no field is above the record's
+/// level, releasable to a partner the record is not, or free of a control the record lacks.
+/// Otherwise the raw payload, which carries the record marking only, would leak the field.
+/// Values the scheme does not define are already reported, so they are not compared here.
+fn high_water(r: &mut Reasons, p: &str, field: &Marking, record: &Marking, reg: &Registry) -> bool {
+    let Some(scheme) = reg.scheme(&field.scheme) else {
+        return true;
+    };
+    let mut ok = true;
+    if let (Some(f), Some(rec)) = (scheme.rank(&field.level), scheme.rank(&record.level))
+        && f > rec
+    {
+        r.push(
+            ReasonCode::MarkingAboveRecord,
+            &join(p, "level"),
+            format!(
+                "field level {} is above record level {}; the record must carry the high-water mark",
+                field.level, record.level
+            ),
+        );
+        ok = false;
+    }
+    let field_rel_to = field.rel_to.as_deref().unwrap_or_default();
+    let known = |c: &&String| scheme.rel_to_codes.contains(c) && !field_rel_to.contains(c);
+    for code in record.rel_to.iter().flatten().filter(known) {
+        r.push(
+            ReasonCode::MarkingAboveRecord,
+            &join(p, "rel_to"),
+            format!(
+                "the record releases to {code} but this field does not; the record must carry the narrowest REL TO"
+            ),
+        );
+        ok = false;
+    }
+    let record_dissem = record.dissem.as_deref().unwrap_or_default();
+    let known = |c: &&String| scheme.dissem_controls.contains(c) && !record_dissem.contains(c);
+    for control in field.dissem.iter().flatten().filter(known) {
+        r.push(
+            ReasonCode::MarkingAboveRecord,
+            &join(p, "dissem"),
+            format!("the field carries {control} but the record does not; the record must carry every field control"),
+        );
+        ok = false;
+    }
+    ok
+}
+
+/// Each withheld pointer names a markable primitive the record does not carry.
+fn withheld(r: &mut Reasons, list: Vec<String>, record: &Value) -> Option<Vec<String>> {
+    let mut ok = true;
+    for (i, ptr) in list.iter().enumerate() {
+        let p = join("/withheld", &i.to_string());
+        if !is_markable(ptr) {
+            r.push(ReasonCode::BadFormat, &p, format!("{ptr:?} is not a pointer into a markable group"));
+            ok = false;
+        } else if record.pointer(ptr).is_some() {
+            r.push(ReasonCode::NotAllowedValue, &p, format!("{ptr:?} is withheld but the record carries it"));
+            ok = false;
+        }
+    }
+    ok.then_some(list)
+}
+
+/// A JSON pointer into one of the groups a field marking may cover.
+pub(crate) fn is_markable(ptr: &str) -> bool {
+    let group = ptr.strip_prefix('/').and_then(|rest| rest.split('/').next());
+    group.is_some_and(|g| MARKABLE_GROUPS.contains(&g))
 }
 
 fn is_unknown(v: &Value) -> bool {

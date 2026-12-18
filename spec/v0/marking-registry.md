@@ -27,7 +27,7 @@ The registry tells Pidgin which marking schemes exist, how each one orders its l
 
 ### Equivalence
 
-A versioned, signed table that maps levels of one scheme to another. No entry means no translation: a level not listed is held, never guessed.
+A versioned, signed table that maps levels and dissemination controls of one scheme to another. It runs one way, `from_scheme` to `to_scheme`; translating back needs its own signed table. A registry holds at most one equivalence for each pair of schemes, so translation never chooses between tables. No entry means no translation: a level or control not listed is held, never guessed.
 
 | Key | Type | Rule |
 |---|---|---|
@@ -36,6 +36,7 @@ A versioned, signed table that maps levels of one scheme to another. No entry me
 | `from_scheme`, `to_scheme` | string | Both must be schemes in this registry, and different. |
 | `signed_by` | string | Non-empty. Who has authority for this table. |
 | `levels` | array | Each entry `{"from": level, "to": level}`, levels of the named schemes. A `from` level appears at most once. |
+| `dissem` | array | Optional. Each entry `{"from": control, "to": control}`, controls of the named schemes. A `from` control appears at most once. A control not listed cannot cross. |
 
 ## Rules the engine enforces
 
@@ -45,7 +46,7 @@ A versioned, signed table that maps levels of one scheme to another. No entry me
 4. REL TO is enforced at egress. A field leaves toward a partner only if that partner is on its list.
 5. The rule engine has no default branch. An unmatched marking returns quarantine.
 
-Spec 0.1.0 implements rule 1 and the registry lookups at the boundary. Rules 2 to 5 land with the rule engine (build-plan step 4).
+Rule 1 is checked at the boundary when a record is admitted. Rules 2 to 5 are checked at egress; see [releasability.md](releasability.md).
 
 ## Example
 

@@ -1,4 +1,5 @@
-//! Pidgin core: the envelope, tri-state values, boundary validation and quarantine.
+//! Pidgin core: the envelope, tri-state values, boundary validation, quarantine and the
+//! releasability rule engine.
 //!
 //! The runtime path is deterministic: no wall-clock time, no randomness, no unordered
 //! maps in output, no model. See `docs/standing-rules.md`.
@@ -19,6 +20,8 @@ pub mod envelope;
 mod read;
 mod reason;
 pub mod registry;
+pub mod release;
+pub mod report;
 mod tri;
 
 pub use admit::{MAX_RECORD_BYTES, Outcome, admit, canonical_json, sha256_hex};
@@ -26,4 +29,5 @@ pub use declaration::Declaration;
 pub use envelope::{Envelope, SPEC_VERSION};
 pub use reason::{Reason, ReasonCode};
 pub use registry::Registry;
+pub use release::{Egress, Release, release};
 pub use tri::Tri;
