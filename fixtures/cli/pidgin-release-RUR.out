@@ -1,0 +1,1086 @@
+{
+  "evidence": {
+    "egress": {
+      "partner": "RUR",
+      "scheme": "RURITANIA"
+    },
+    "counts": {
+      "inputs": 51,
+      "quarantined": 44,
+      "released": 6,
+      "released_partial": 0,
+      "held_records": 1,
+      "held_fields": 0
+    },
+    "equivalences": [],
+    "held": [
+      {
+        "input": "fixtures/conformance/valid/release-held-no-equivalence.json",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607183",
+        "scope": "record",
+        "path": "/releasability/scheme",
+        "code": "equivalence_missing",
+        "detail": "no signed equivalence from SYLDAVIA to RURITANIA; no entry means no translation"
+      }
+    ]
+  },
+  "records": [
+    {
+      "input": "fixtures/conformance/malformed/altitude-reference-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/altitude/reference",
+          "code": "missing_required",
+          "detail": "reference is required (it may be unknown)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/chain-empty.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/provenance/chain",
+          "code": "empty_value",
+          "detail": "must have at least one entry"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/confidence-over-one.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/uncertainty/confidence",
+          "code": "out_of_range",
+          "detail": "1.5 is outside [0, 1]"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/course-360.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/course/value_deg",
+          "code": "out_of_range",
+          "detail": "360 is outside [0, 360)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/covariance-wrong-length.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/uncertainty/covariance_enu_m2",
+          "code": "bad_format",
+          "detail": "expected 6 numbers, found 4"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/crosswalk-empty.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/identity/crosswalk",
+          "code": "empty_value",
+          "detail": "must have at least one entry"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/datum-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/datum",
+          "code": "missing_required",
+          "detail": "datum is required (it may be unknown)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/datum-not-allowed.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/datum",
+          "code": "not_allowed_value",
+          "detail": "\"NAD27\" is not one of [\"WGS84\"]"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/deep-nesting.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "",
+          "code": "not_json",
+          "detail": "recursion limit exceeded at line 1 column 128"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/empty.bin",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "",
+          "code": "not_json",
+          "detail": "EOF while parsing a value at line 1 column 0"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/entity-id-null.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/identity/entity_id",
+          "code": "null_not_allowed",
+          "detail": "null is not a value; omit the key or use {\"$unknown\": true}"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/entity-kind-not-allowed.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/identity/kind",
+          "code": "not_allowed_value",
+          "detail": "\"vibe\" is not one of [\"track\", \"platform\", \"sensor\", \"observation\", \"message\"]"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/extension-integer-above-2-53.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/payload/extensions/~1msg_count",
+          "code": "out_of_range",
+          "detail": "9007199254740993 is above 2^53 - 1 in magnitude, the largest integer every reader keeps exact"
+        },
+        {
+          "path": "/payload/extensions/~1trail/0/id",
+          "code": "out_of_range",
+          "detail": "-9007199254740993 is above 2^53 - 1 in magnitude, the largest integer every reader keeps exact"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/extension-key-not-pointer.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/payload/extensions/nav_status",
+          "code": "bad_format",
+          "detail": "extension keys are source JSON pointers starting with /"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/field-marking-above-record.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/field_markings/~1space~1position/level",
+          "code": "marking_above_record",
+          "detail": "field level CROWN is above record level GUARDED; the record must carry the high-water mark"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/field-marking-control-missing-on-record.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/field_markings/~1space~1position/dissem",
+          "code": "marking_above_record",
+          "detail": "the field carries NO-PRESS but the record does not; the record must carry every field control"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/field-marking-cross-scheme.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/field_markings/~1space~1position/scheme",
+          "code": "marking_cross_scheme",
+          "detail": "field uses SYLDAVIA but the record uses RURITANIA"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/field-marking-rel-to-wider-on-record.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/field_markings/~1space~1position/rel_to",
+          "code": "marking_above_record",
+          "detail": "the record releases to SYL but this field does not; the record must carry the narrowest REL TO"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/field-marking-target-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/field_markings/~1space~1heading",
+          "code": "field_marking_target_missing",
+          "detail": "\"/space/heading\" does not name a primitive present in this record"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/garbage.bin",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "",
+          "code": "not_json",
+          "detail": "expected value at line 1 column 1"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/identity-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/identity",
+          "code": "missing_required",
+          "detail": "identity is required"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/lat-out-of-range.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/position/lat_deg",
+          "code": "out_of_range",
+          "detail": "91 is outside [-90, 90]"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/lon-is-string.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/position/lon_deg",
+          "code": "wrong_type",
+          "detail": "expected a number, found string"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/many-errors-at-once.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/identity/kind",
+          "code": "null_not_allowed",
+          "detail": "null is not a value; omit the key or use {\"$unknown\": true}"
+        },
+        {
+          "path": "/mystery",
+          "code": "unknown_field",
+          "detail": "key \"mystery\" is not defined here"
+        },
+        {
+          "path": "/releasability",
+          "code": "marking_missing",
+          "detail": "a record with no marking does not leave the node"
+        },
+        {
+          "path": "/space/position/lat_deg",
+          "code": "out_of_range",
+          "detail": "-100 is outside [-90, 90]"
+        },
+        {
+          "path": "/spec_version",
+          "code": "unsupported_version",
+          "detail": "spec version \"0.0.1\" is not supported; expected 0.2.0"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/marking-control-unknown.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/releasability/dissem/1",
+          "code": "marking_control_unknown",
+          "detail": "\"EYES-OF-NOBODY\" is not defined by RURITANIA"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/marking-level-unknown.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/releasability/level",
+          "code": "marking_level_unknown",
+          "detail": "\"ULTRA\" is not a level of RURITANIA"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/marking-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/releasability",
+          "code": "marking_missing",
+          "detail": "a record with no marking does not leave the node"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/marking-rel-to-unknown.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/releasability/rel_to/1",
+          "code": "marking_rel_to_unknown",
+          "detail": "\"XYZ\" is not defined by RURITANIA"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/marking-scheme-unknown.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/field_markings/~1space~1position/scheme",
+          "code": "marking_cross_scheme",
+          "detail": "field uses RURITANIA but the record uses ATLANTIS"
+        },
+        {
+          "path": "/releasability/scheme",
+          "code": "marking_scheme_unknown",
+          "detail": "scheme \"ATLANTIS\" is not in the loaded registry"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/marking-unknown.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/releasability",
+          "code": "marking_unknown",
+          "detail": "an unknown marking is held, never guessed"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/observed-at-negative.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/time/observed_at/s",
+          "code": "out_of_range",
+          "detail": "-5 is not a non-negative integer"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/raw-not-base64.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/payload/raw_b64",
+          "code": "bad_format",
+          "detail": "expected standard base64 with padding"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/received-at-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/time/received_at",
+          "code": "missing_required",
+          "detail": "received_at is required (it may be unknown)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/record-id-not-v7.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/record_id",
+          "code": "bad_format",
+          "detail": "expected a lowercase canonical UUIDv7"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/record-id-unknown.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/record_id",
+          "code": "unknown_not_allowed",
+          "detail": "record_id must be present, not unknown"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/schema-hash-bad.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/source/schema_hash",
+          "code": "bad_format",
+          "detail": "expected sha256: followed by 64 lowercase hex digits"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/sentinel-false.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/time/valid_until",
+          "code": "bad_format",
+          "detail": "the unknown sentinel must be exactly {\"$unknown\": true}"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/spec-version-0.1.0.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/spec_version",
+          "code": "unsupported_version",
+          "detail": "spec version \"0.1.0\" is not supported; expected 0.2.0"
+        },
+        {
+          "path": "/time/observed_at",
+          "code": "not_object",
+          "detail": "expected an object, found number"
+        },
+        {
+          "path": "/time/received_at",
+          "code": "not_object",
+          "detail": "expected an object, found number"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/spec-version-wrong.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/spec_version",
+          "code": "unsupported_version",
+          "detail": "spec version \"9.9.9\" is not supported; expected 0.2.0"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/speed-negative.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/speed_mps",
+          "code": "out_of_range",
+          "detail": "-1 is outside [0, 179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/top-level-array.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "",
+          "code": "not_object",
+          "detail": "expected an object, found array"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/truncated.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "",
+          "code": "not_json",
+          "detail": "EOF while parsing an object at line 1 column 699"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/unknown-nested-field.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/space/position/elevation",
+          "code": "unknown_field",
+          "detail": "key \"elevation\" is not defined here"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/unknown-top-level-field.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/alt_ft",
+          "code": "unknown_field",
+          "detail": "key \"alt_ft\" is not defined here"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/valid/ais-track.json",
+      "outcome": "released",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607182",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+        },
+        "mapping": {
+          "id": "ais-position-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "track-999000001",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "source_clock": "gps",
+          "valid_until": {
+            "$unknown": true
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 21.3,
+            "lon_deg": -157.9
+          },
+          "altitude": {
+            "value_m": 0.0,
+            "reference": "MSL"
+          },
+          "course": {
+            "value_deg": 271.5,
+            "reference": "true"
+          },
+          "speed_mps": 6.2
+        },
+        "uncertainty": {
+          "cep_m": 10.0,
+          "confidence": 0.9
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "ingest",
+              "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "GUARDED",
+          "dissem": [],
+          "rel_to": [
+            "RUR",
+            "SYL"
+          ]
+        },
+        "field_markings": {
+          "/space/position": {
+            "scheme": "RURITANIA",
+            "level": "OPEN",
+            "rel_to": [
+              "RUR",
+              "SYL",
+              "LEAGUE"
+            ]
+          }
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+          "extensions": {
+            "/nav_status": "under way using engine"
+          }
+        }
+      }
+    },
+    {
+      "input": "fixtures/conformance/valid/minimal-message.json",
+      "outcome": "released",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607182",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+        },
+        "mapping": {
+          "id": "ais-position-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "track-999000001",
+          "kind": "message",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "ingest",
+              "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "GUARDED",
+          "rel_to": [
+            "RUR",
+            "SYL"
+          ]
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ=="
+        }
+      }
+    },
+    {
+      "input": "fixtures/conformance/valid/release-held-no-equivalence.json",
+      "outcome": "held"
+    },
+    {
+      "input": "fixtures/conformance/valid/release-held-rel-to.json",
+      "outcome": "released",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607184",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+        },
+        "mapping": {
+          "id": "ais-position-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "track-999000001",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "source_clock": "gps",
+          "valid_until": {
+            "$unknown": true
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 21.3,
+            "lon_deg": -157.9
+          },
+          "altitude": {
+            "value_m": 0.0,
+            "reference": "MSL"
+          },
+          "course": {
+            "value_deg": 271.5,
+            "reference": "true"
+          },
+          "speed_mps": 6.2
+        },
+        "uncertainty": {
+          "cep_m": 10.0,
+          "confidence": 0.9
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "ingest",
+              "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "GUARDED",
+          "dissem": [],
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+          "extensions": {
+            "/nav_status": "under way using engine"
+          }
+        }
+      }
+    },
+    {
+      "input": "fixtures/conformance/valid/release-held-required-field.json",
+      "outcome": "released",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607185",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+        },
+        "mapping": {
+          "id": "ais-position-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "track-999000001",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "source_clock": "gps",
+          "valid_until": {
+            "$unknown": true
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 21.3,
+            "lon_deg": -157.9
+          },
+          "altitude": {
+            "value_m": 0.0,
+            "reference": "MSL"
+          },
+          "course": {
+            "value_deg": 271.5,
+            "reference": "true"
+          },
+          "speed_mps": 6.2
+        },
+        "uncertainty": {
+          "cep_m": 10.0,
+          "confidence": 0.9
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "ingest",
+              "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "GUARDED",
+          "dissem": [],
+          "rel_to": [
+            "RUR",
+            "SYL"
+          ]
+        },
+        "field_markings": {
+          "/identity": {
+            "scheme": "RURITANIA",
+            "level": "OPEN",
+            "rel_to": [
+              "RUR",
+              "SYL",
+              "LEAGUE"
+            ]
+          }
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+          "extensions": {
+            "/nav_status": "under way using engine"
+          }
+        }
+      }
+    },
+    {
+      "input": "fixtures/conformance/valid/unknowns-everywhere.json",
+      "outcome": "released",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607182",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+        },
+        "mapping": {
+          "id": "ais-position-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "track-999000001",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "source_clock": "gps",
+          "valid_until": {
+            "$unknown": true
+          }
+        },
+        "space": {
+          "datum": {
+            "$unknown": true
+          },
+          "position": {
+            "$unknown": true
+          },
+          "altitude": {
+            "value_m": 120.5,
+            "reference": {
+              "$unknown": true
+            }
+          },
+          "course": {
+            "$unknown": true
+          },
+          "speed_mps": {
+            "$unknown": true
+          }
+        },
+        "uncertainty": {
+          "$unknown": true
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "ingest",
+              "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "GUARDED",
+          "dissem": [],
+          "rel_to": [
+            "RUR",
+            "SYL"
+          ]
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+          "extensions": {
+            "/nav_status": "under way using engine"
+          }
+        }
+      }
+    },
+    {
+      "input": "spec/v0/examples/envelope.valid.json",
+      "outcome": "released",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607182",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+        },
+        "mapping": {
+          "id": "ais-position-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "track-999000001",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "source_clock": "gps",
+          "valid_until": {
+            "$unknown": true
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 21.3,
+            "lon_deg": -157.9
+          },
+          "altitude": {
+            "value_m": 0.0,
+            "reference": "MSL"
+          },
+          "course": {
+            "value_deg": 271.5,
+            "reference": "true"
+          },
+          "speed_mps": 6.2
+        },
+        "uncertainty": {
+          "cep_m": 10.0,
+          "confidence": 0.9
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "ingest",
+              "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "GUARDED",
+          "dissem": [],
+          "rel_to": [
+            "RUR",
+            "SYL"
+          ]
+        },
+        "field_markings": {
+          "/space/position": {
+            "scheme": "RURITANIA",
+            "level": "OPEN",
+            "rel_to": [
+              "RUR",
+              "SYL",
+              "LEAGUE"
+            ]
+          }
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+          "extensions": {
+            "/nav_status": "under way using engine"
+          }
+        }
+      }
+    }
+  ]
+}
+--- stderr ---
+51 inputs toward RUR in RURITANIA: 6 released (0 with fields withheld), 1 held, 44 quarantined; 0 fields withheld
