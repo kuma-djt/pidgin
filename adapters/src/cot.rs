@@ -1317,11 +1317,15 @@ fn encode_one(env: &Envelope) -> Result<Vec<u8>, Reason> {
         Tri::Unknown => UNKNOWN,
         Tri::Absent => return Err(reason(ReasonCode::MissingRequired, "/space/altitude", "CoT needs hae")),
     };
+    let hae_text = render(hae, digits("/event/point/@hae/digits")?);
+    if matches!(space.altitude, Tri::Present(_)) && decimal(&hae_text).is_ok_and(|d| d.value == UNKNOWN) {
+        return Err(reason(ReasonCode::OutOfRange, "/space/altitude/value_m", "CoT would read this hae as unknown"));
+    }
     out.push_str(&format!(
         "<point lat='{}' lon='{}' hae='{}' ce='{}' le='{}' />",
         render(pos.lat_deg, digits("/event/point/@lat/digits")?),
         render(pos.lon_deg, digits("/event/point/@lon/digits")?),
-        render(hae, digits("/event/point/@hae/digits")?),
+        hae_text,
         escape(need("/event/point/@ce")?),
         escape(need("/event/point/@le")?),
     ));

@@ -67,31 +67,27 @@ impl Report {
 
 /// Run one source unit through `adapter` and back. Deterministic; never panics.
 pub fn run(adapter: &dyn Adapter, src: &[u8], ctx: &Context, reg: &Registry) -> Report {
-    let input_sha256 = sha256_hex(src);
     let mut report =
-        Report { adapter: adapter.id(), input_sha256: input_sha256.clone(), outcomes: vec![], round_trip: None };
+        Report { adapter: adapter.id(), input_sha256: sha256_hex(src), outcomes: vec![], round_trip: None };
     let values = match adapter.decode(src, ctx) {
         Ok(values) => values,
-        Err(mut reasons) => {
-            reasons.sort();
-            reasons.dedup();
-            report.outcomes.push(Outcome::Quarantined { input_sha256, raw_b64: BASE64.encode(src), reasons });
+        Err(reasons) => {
+            report.outcomes.push(quarantine(src, reasons));
             return report;
         }
     };
     let mut envelopes: Vec<Envelope> = Vec::with_capacity(values.len());
     for unit in &values {
         let outcome = match unit {
-            Decoded::Envelope(v) => match serde_json::to_vec(v) {
-                Ok(bytes) => admit(&bytes, reg),
-                Err(e) => panic_free_quarantine(src, &e.to_string()),
+            // A unit the core rejects goes to triage with its own source bytes, which
+            // `build::envelope` carried in `payload.raw_b64`, not with the generated envelope.
+            Decoded::Envelope(v) => match admit(&serde_json::to_vec(v).unwrap_or_default(), reg) {
+                Outcome::Quarantined { reasons, .. } => {
+                    quarantine(&unit_bytes(v).unwrap_or_else(|| src.to_vec()), reasons)
+                }
+                accepted => accepted,
             },
-            Decoded::Quarantined { raw, reasons } => {
-                let mut reasons = reasons.clone();
-                reasons.sort();
-                reasons.dedup();
-                Outcome::Quarantined { input_sha256: sha256_hex(raw), raw_b64: BASE64.encode(raw), reasons }
-            }
+            Decoded::Quarantined { raw, reasons } => quarantine(raw, reasons.clone()),
         };
         if let Outcome::Accepted { envelope, .. } = &outcome {
             envelopes.push((**envelope).clone());
@@ -105,16 +101,14 @@ pub fn run(adapter: &dyn Adapter, src: &[u8], ctx: &Context, reg: &Registry) -> 
     report
 }
 
-fn panic_free_quarantine(src: &[u8], detail: &str) -> Outcome {
-    Outcome::Quarantined {
-        input_sha256: sha256_hex(src),
-        raw_b64: BASE64.encode(src),
-        reasons: vec![Reason {
-            path: String::new(),
-            code: pidgin_core::ReasonCode::BadFormat,
-            detail: format!("envelope did not serialize: {detail}"),
-        }],
-    }
+fn quarantine(raw: &[u8], mut reasons: Vec<Reason>) -> Outcome {
+    reasons.sort();
+    reasons.dedup();
+    Outcome::Quarantined { input_sha256: sha256_hex(raw), raw_b64: BASE64.encode(raw), reasons }
+}
+
+fn unit_bytes(envelope: &serde_json::Value) -> Option<Vec<u8>> {
+    BASE64.decode(envelope.pointer("/payload/raw_b64")?.as_str()?).ok()
 }
 
 fn compare(adapter: &dyn Adapter, src: &[u8], envelopes: &[Envelope]) -> RoundTrip {

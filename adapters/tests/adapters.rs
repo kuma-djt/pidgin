@@ -259,6 +259,31 @@ fn a_quarantined_unit_goes_through_triage_on_its_own() {
     assert_eq!(checked, 2, "one partial fixture each for adsb and cat062");
 }
 
+/// A unit that decodes but fails at the core boundary goes to triage with its own source
+/// bytes and the core's reasons, never with the envelope the adapter generated. A marking the
+/// registry does not know makes every decoded unit fail there.
+#[test]
+fn a_unit_the_core_rejects_goes_to_triage_with_its_source_bytes() {
+    let ctx =
+        pidgin_adapters::Context { marking: serde_json::json!({"scheme": "NOWHERE", "level": "OPEN"}), ..context() };
+    let mut units = 0;
+    for (id, path, _) in adapter_fixtures() {
+        let src = read(&format!("fixtures/{path}"));
+        let a = by_id(&id).expect("adapter");
+        let Ok(decoded) = a.decode(&src, &ctx) else { continue };
+        let report = run(a, &src, &ctx, &registry());
+        for (o, d) in report.outcomes.iter().zip(&decoded) {
+            let pidgin_adapters::Decoded::Envelope(_) = d else { continue };
+            let Outcome::Quarantined { raw_b64, reasons, .. } = o else { panic!("{path}: accepted") };
+            let raw = BASE64.decode(raw_b64).expect("base64");
+            assert_eq!(find(&src, &raw).len(), 1, "{path}: quarantined bytes are a unit of the document");
+            assert!(reasons.iter().any(|r| r.path.starts_with("/releasability")), "{path}: {reasons:?}");
+            units += 1;
+        }
+    }
+    assert!(units > 30, "{units} units");
+}
+
 /// Across every adapter fixture, two records share a record_id only when they are the same
 /// record: an ID never stands for two different envelopes.
 #[test]
@@ -297,13 +322,7 @@ fn a_record_id_never_names_two_different_records() {
 #[test]
 fn ais_encode_refuses_values_its_fields_cannot_hold() {
     let a = by_id("ais").expect("ais");
-    let src = read("fixtures/adapters/ais/in/type1-under-way.nmea");
-    let decoded = a.decode(&src, &context()).expect("decodes");
-    let pidgin_adapters::Decoded::Envelope(v) = &decoded[0] else { panic!("envelope") };
-    let base = match pidgin_core::admit(&serde_json::to_vec(v).unwrap(), &registry()) {
-        Outcome::Accepted { envelope, .. } => *envelope,
-        other => panic!("{:?}", other.reasons()),
-    };
+    let base = first_envelope("ais", "fixtures/adapters/ais/in/type1-under-way.nmea");
     let with_speed = |mps: f64| {
         let mut e = base.clone();
         let pidgin_core::Tri::Present(s) = &mut e.space else { panic!("space") };
@@ -329,4 +348,51 @@ fn ais_encode_refuses_values_its_fields_cannot_hold() {
         written += 1;
     }
     assert_eq!(written, 1022);
+}
+
+/// The first envelope of an adapter fixture, accepted.
+fn first_envelope(id: &str, path: &str) -> pidgin_core::Envelope {
+    let decoded = by_id(id).expect("adapter").decode(&read(path), &context()).expect("decodes");
+    let pidgin_adapters::Decoded::Envelope(v) = &decoded[0] else { panic!("envelope") };
+    match pidgin_core::admit(&serde_json::to_vec(v).unwrap(), &registry()) {
+        Outcome::Accepted { envelope, .. } => *envelope,
+        other => panic!("{:?}", other.reasons()),
+    }
+}
+
+fn with_altitude(mut env: pidgin_core::Envelope, m: f64) -> pidgin_core::Envelope {
+    let pidgin_core::Tri::Present(s) = &mut env.space else { panic!("space") };
+    let pidgin_core::Tri::Present(a) = &mut s.altitude else { panic!("altitude") };
+    a.value_m = m;
+    env
+}
+
+/// CoT writes 9999999 for an unknown hae (ATAK-CIV CotPoint.UNKNOWN). A known altitude that
+/// would be written as that marker is an encode error, never "unknown" on the wire.
+#[test]
+fn cot_encode_never_writes_a_known_hae_as_unknown() {
+    let a = by_id("cot").expect("cot");
+    let base = first_envelope("cot", "fixtures/adapters/cot/in/track-canonical.xml");
+    for (m, ok) in [(9_999_999.0, false), (9_999_999.04, false), (9_999_998.9, true), (9_999_999.1, true)] {
+        let out = a.encode(&[with_altitude(base.clone(), m)]);
+        assert_eq!(out.is_ok(), ok, "{m} m: {out:?}");
+        if let Err(r) = &out {
+            assert!(r.iter().any(|r| r.code.as_str() == "out_of_range" && r.path == "/space/altitude/value_m"));
+        }
+    }
+}
+
+/// aircraft.json carries numbers as JSON numbers with no width and no numeric sentinel
+/// (unknown is null), so the ADS-B encoder has nothing to truncate: a large value comes back
+/// exactly.
+#[test]
+fn adsb_encode_never_truncates_a_large_value() {
+    let a = by_id("adsb").expect("adsb");
+    let base = first_envelope("adsb", "fixtures/adapters/adsb/in/two-aircraft.json");
+    for m in [1e7, 123_456.789, 9_999_999.0] {
+        let bytes = a.encode(&[with_altitude(base.clone(), m)]).expect("JSON numbers have no width");
+        let back = a.decode(&bytes, &context()).expect("decodes");
+        let pidgin_adapters::Decoded::Envelope(v) = &back[0] else { panic!("envelope") };
+        assert_eq!(v["space"]["altitude"]["value_m"].as_f64(), Some(m), "{m} m");
+    }
 }

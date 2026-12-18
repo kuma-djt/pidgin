@@ -3,7 +3,7 @@
 
 mod common;
 
-use pidgin_core::{Envelope, Instant, MAX_SAFE_INTEGER, Outcome, admit, canonical_json};
+use pidgin_core::{Egress, Envelope, Instant, MAX_SAFE_INTEGER, Outcome, Release, admit, canonical_json, release};
 use proptest::prelude::*;
 use serde_json::{Number, Value};
 
@@ -49,16 +49,44 @@ fn accepted(path: &str) -> Envelope {
     }
 }
 
+/// Every envelope Pidgin hands out: each valid fixture and the spec example, each envelope in
+/// an adapter's expected report, and each of those released toward each partner.
 #[test]
-fn every_valid_envelope_survives_a_double_based_reader() {
+fn every_emitted_envelope_survives_a_double_based_reader() {
     let root = repo_root();
-    let mut checked = 0;
-    for rel in files_under(&root, &root.join("fixtures/conformance/valid")) {
-        assert_js_round_trip(&accepted(&rel));
-        checked += 1;
+    let mut admitted: Vec<Envelope> = files_under(&root, &root.join("fixtures/conformance/valid"))
+        .iter()
+        .chain(&["spec/v0/examples/envelope.valid.json".to_owned()])
+        .map(|rel| accepted(rel))
+        .collect();
+    for rel in files_under(&root, &root.join("fixtures/adapters")) {
+        if rel.contains("/expected/") {
+            let report: Value = serde_json::from_slice(&read(&rel)).expect("report is JSON");
+            for o in report["outcomes"].as_array().expect("outcomes") {
+                if o["outcome"] == "accepted" {
+                    let bytes = serde_json::to_vec(&o["envelope"]).expect("serializes");
+                    let Outcome::Accepted { envelope, .. } = admit(&bytes, &registry()) else { panic!("{rel}") };
+                    admitted.push(*envelope);
+                }
+            }
+        }
     }
-    assert_js_round_trip(&accepted("spec/v0/examples/envelope.valid.json"));
-    assert!(checked > 0);
+    let reg = registry();
+    let mut released = vec![];
+    for (partner, scheme) in [("RUR", "RURITANIA"), ("SYL", "SYLDAVIA")] {
+        let egress = Egress::new(partner, scheme, &reg).expect("example registry has the table");
+        for env in &admitted {
+            if let Release::Released { envelope, .. } = release(env, &reg, &egress) {
+                released.push(*envelope);
+            }
+        }
+    }
+    admitted.extend(released);
+    for env in &admitted {
+        assert_js_round_trip(env);
+    }
+    // Pinned so a loader that silently finds nothing in one category fails here.
+    assert_eq!(admitted.len(), 90, "valid fixtures and example, adapter outputs, and their releases");
 }
 
 #[test]
