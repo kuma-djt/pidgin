@@ -5,6 +5,7 @@
 
 use serde_json::{Map, Value};
 
+use crate::envelope::MAX_SAFE_INTEGER;
 use crate::reason::{ReasonCode, Reasons};
 use crate::tri::{Tri, UNKNOWN_KEY};
 
@@ -157,8 +158,18 @@ pub(crate) fn one_of(allowed: &'static [&'static str]) -> impl Fn(&mut Reasons, 
     }
 }
 
+/// An integer in `[min, 2^53 - 1]`: larger integers are not exact for consumers that read
+/// JSON numbers as doubles, so the spec never uses them.
 pub(crate) fn u64_at_least(min: u64) -> impl Fn(&mut Reasons, &Value, &str) -> Option<u64> {
     move |r, v, path| match v.as_u64() {
+        Some(n) if n > MAX_SAFE_INTEGER => {
+            r.push(
+                ReasonCode::OutOfRange,
+                path,
+                format!("{n} is above 2^53 - 1, the largest integer every reader keeps exact"),
+            );
+            None
+        }
         Some(n) if n >= min => Some(n),
         Some(n) => {
             r.push(ReasonCode::OutOfRange, path, format!("{n} is below the minimum {min}"));

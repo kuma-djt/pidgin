@@ -1,0 +1,97 @@
+{
+  "adapter": "cot",
+  "input_sha256": "1923c57f8f6047fb8da39fe4b7889955bd1dc008206d27217f75f72c40deb9b1",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "ce4218efbb22ab1058e71ad59748e440611298effd0f153de18e969cb707a742",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7318-b121-1263bc4e12ab",
+        "source": {
+          "system": "cot",
+          "schema_hash": "sha256:63faf4e874608ed40c08bc543de7272eeca85a5ff39252273b60fe9a3aa373c6"
+        },
+        "mapping": {
+          "id": "cot-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cot:RUR-OP-7",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "cot",
+              "native_id": "RUR-OP-7"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "valid_until": {
+            "s": 1797379320,
+            "ns": 0
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -12.5,
+            "lon_deg": 130.0
+          },
+          "altitude": {
+            "value_m": 0.0,
+            "reference": "HAE"
+          }
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "decode:cot",
+              "mapping_hash": "sha256:e821195d82dde690c8609e03050ff8af7c2ce74d074d72445b7f22d55e7751ad"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/xml",
+          "raw_b64": "PGV2ZW50IHZlcnNpb249JzIuMCcgdWlkPSdSVVItT1AtNycgdHlwZT0nYS1uLUcnIHRpbWU9JzIwMjYtMTItMTZUMDA6MDA6MDBaJyBzdGFydD0nMjAyNi0xMi0xNlQwMDowMDowMFonIHN0YWxlPScyMDI2LTEyLTE2VDAwOjAyOjAwWic+PHBvaW50IGxhdD0nLTEyLjUnIGxvbj0nMTMwLjAnIGhhZT0nMC4wJyBjZT0nMjUuMCcgbGU9JzMwLjAnIC8+PC9ldmVudD4=",
+          "extensions": {
+            "/event/@stale/digits": 0,
+            "/event/@start": "2026-12-16T00:00:00Z",
+            "/event/@time/digits": 0,
+            "/event/@type": "a-n-G",
+            "/event/@version": "2.0",
+            "/event/point/@ce": "25.0",
+            "/event/point/@hae/digits": 1,
+            "/event/point/@lat/digits": 1,
+            "/event/point/@le": "30.0",
+            "/event/point/@lon/digits": 1
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 16,
+    "fields_recovered": 16,
+    "differences": []
+  }
+}

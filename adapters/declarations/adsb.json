@@ -1,0 +1,161 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {"id": "adsb-to-pidgin", "version": 1},
+  "source": {
+    "system": "adsb",
+    "format": "readsb / tar1090 aircraft.json: one document per source unit, one envelope per aircraft entry",
+    "public_spec": {
+      "title": "readsb, README-json.md: aircraft.json field definitions",
+      "url": "https://github.com/wiedehopf/readsb/blob/dev/README-json.md"
+    },
+    "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+  },
+  "target": {"spec_version": "0.2.0"},
+  "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": ["/aircraft/*/hex"],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "time.observed_at",
+      "source": ["/now", "/aircraft/*/seen_pos"],
+      "declared": {"epoch_unit": "s", "zone": "UTC"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "epoch_ms",
+          "reading": {"epoch_unit": "ms", "zone": "UTC"},
+          "basis": "confusion class: epoch s/ms; README gives now in seconds since the Unix epoch and seen_pos in seconds before now. observed_at = now - seen_pos is an exact decimal subtraction that the closed transform set cannot express; flagged for review",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": ["/aircraft/*/lat", "/aircraft/*/lon"],
+      "declared": {"datum": "WGS84", "axis_order": "lat_lon", "angle_unit": "deg"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {"datum": "WGS84", "axis_order": "lon_lat", "angle_unit": "deg"},
+          "basis": "confusion class: lat/lon swap. README gives lat and lon in decimal degrees and names no datum for them; WGS84 is declared from the same document's alt_geom reference and needs a reviewer's confirmation",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": ["/aircraft/*/alt_geom"],
+      "declared": {"unit": "ft", "reference": "HAE"},
+      "transforms": [{"op": "unit_convert", "from": "ft", "to": "m"}],
+      "hypotheses": [
+        {
+          "id": "msl",
+          "reading": {"unit": "ft", "reference": "MSL"},
+          "basis": "confusion class: HAE vs MSL; README references alt_geom to the WGS84 ellipsoid",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": ["/aircraft/*/gs"],
+      "declared": {"unit": "kn"},
+      "transforms": [{"op": "unit_convert", "from": "kn", "to": "m/s"}],
+      "hypotheses": [
+        {
+          "id": "mps",
+          "reading": {"unit": "m/s"},
+          "basis": "confusion class: knots vs m/s; README gives gs in knots",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": ["/aircraft/*/track"],
+      "declared": {"angle_unit": "deg", "reference": "true"},
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {"angle_unit": "deg", "reference": "magnetic"},
+          "basis": "confusion class: true vs magnetic; README defines track as true track over ground",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/messages",
+    "/aircraft/*/type",
+    "/aircraft/*/flight",
+    "/aircraft/*/alt_baro",
+    "/aircraft/*/ias",
+    "/aircraft/*/tas",
+    "/aircraft/*/mach",
+    "/aircraft/*/track_rate",
+    "/aircraft/*/roll",
+    "/aircraft/*/mag_heading",
+    "/aircraft/*/true_heading",
+    "/aircraft/*/baro_rate",
+    "/aircraft/*/geom_rate",
+    "/aircraft/*/squawk",
+    "/aircraft/*/emergency",
+    "/aircraft/*/category",
+    "/aircraft/*/nav_qnh",
+    "/aircraft/*/nav_altitude_mcp",
+    "/aircraft/*/nav_altitude_fms",
+    "/aircraft/*/nav_heading",
+    "/aircraft/*/nav_modes",
+    "/aircraft/*/nic",
+    "/aircraft/*/rc",
+    "/aircraft/*/version",
+    "/aircraft/*/nic_baro",
+    "/aircraft/*/nac_p",
+    "/aircraft/*/nac_v",
+    "/aircraft/*/sil",
+    "/aircraft/*/sil_type",
+    "/aircraft/*/gva",
+    "/aircraft/*/sda",
+    "/aircraft/*/mlat",
+    "/aircraft/*/tisb",
+    "/aircraft/*/messages",
+    "/aircraft/*/seen",
+    "/aircraft/*/rssi",
+    "/aircraft/*/alert",
+    "/aircraft/*/spi",
+    "/aircraft/*/wd",
+    "/aircraft/*/ws",
+    "/aircraft/*/oat",
+    "/aircraft/*/tat",
+    "/aircraft/*/acas_ra",
+    "/aircraft/*/gpsOkBefore",
+    "/aircraft/*/r",
+    "/aircraft/*/t",
+    "/aircraft/*/desc",
+    "/aircraft/*/dbFlags",
+    "/aircraft/*/lastPosition",
+    "/aircraft/*/rr_lat",
+    "/aircraft/*/rr_lon",
+    "/aircraft/*/*",
+    "/*"
+  ]
+}

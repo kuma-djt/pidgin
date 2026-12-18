@@ -1,0 +1,95 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "dbf2fca8fc749039fe790e76158d01a66d5a293e2bb7f55cb7d924866ab8ccd3",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "fdb25504b752fd5835579ce256b7c4dcf3e3be137880b75c06d57727e2a88127",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-70af-80a9-f5deae6aebf8",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:c0ffee",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "c0ffee"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379199,
+            "ns": 500000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 47.4321,
+            "lon_deg": 19.2611
+          },
+          "course": {
+            "value_deg": 270.0,
+            "reference": "true"
+          },
+          "speed_mps": 6.379111111111111
+        },
+        "provenance": {
+          "originator": "adsb:c0ffee",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJjMGZmZWUiLCJ0eXBlIjoiYWRzYl9pY2FvIiwiZmxpZ2h0IjoiUlVSNzcgICAiLCJhbHRfYmFybyI6Imdyb3VuZCIsImdzIjoxMi40LCJ0cmFjayI6MjcwLCJ0cnVlX2hlYWRpbmciOjI2OS41LCJzcXVhd2siOiIyMDAwIiwiY2F0ZWdvcnkiOiJBMSIsImxhdCI6NDcuNDMyMSwibG9uIjoxOS4yNjExLCJuaWMiOjksInJjIjo3NSwic2Vlbl9wb3MiOjEsIm1lc3NhZ2VzIjo3Nywic2VlbiI6MC41LCJyc3NpIjotOC4zfQ==",
+          "extensions": {
+            "/aircraft/0/alt_baro": "ground",
+            "/aircraft/0/category": "A1",
+            "/aircraft/0/flight": "RUR77   ",
+            "/aircraft/0/messages": 77,
+            "/aircraft/0/nic": 9,
+            "/aircraft/0/rc": 75,
+            "/aircraft/0/rssi": -8.3,
+            "/aircraft/0/seen": 0.5,
+            "/aircraft/0/squawk": "2000",
+            "/aircraft/0/true_heading": 269.5,
+            "/aircraft/0/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 19,
+    "fields_recovered": 19,
+    "differences": []
+  }
+}

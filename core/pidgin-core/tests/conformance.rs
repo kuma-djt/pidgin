@@ -42,6 +42,11 @@ fn fixtures_produce_their_expected_outcomes() {
     let reg = registry();
     for e in manifest()["fixtures"].as_array().expect("fixtures array") {
         let path = e["path"].as_str().expect("path");
+        // Adapter inputs, their expected reports and the adapter context are checked by the
+        // adapters crate's tests; only envelope fixtures are admitted here.
+        if e.get("adapter").is_some() || e.get("role").is_some() {
+            continue;
+        }
         let outcome = admit(&read(&format!("fixtures/{path}")), &reg);
         match (&e["expect"], &outcome) {
             (Value::String(s), Outcome::Accepted { .. }) if s == "accepted" => {}

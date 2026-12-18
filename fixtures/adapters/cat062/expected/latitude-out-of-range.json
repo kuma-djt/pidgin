@@ -1,0 +1,18 @@
+{
+  "adapter": "cat062",
+  "input_sha256": "3e5aed50177d4c7d207c72be3f13a009d937523e0a7e6e23de8b8281920caaa6",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "aacd606635f635b95e36454bb9313ebc80b1a15b8265edaa6202a319082cee5f",
+      "raw_b64": "mQz6EVh4QAEAAAEAAAAAEAsA",
+      "reasons": [
+        {
+          "path": "/records/0/I105/LAT",
+          "code": "out_of_range",
+          "detail": "16777217 is beyond 90 degrees"
+        }
+      ]
+    }
+  ]
+}

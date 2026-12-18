@@ -1,0 +1,201 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "e970822f0ee221204912be150470074c23846238c591120c836b6242e51a8e65",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "f61ba155fefa1189cac22f4a111c875990e02f174e60ce915ff564897a658f52",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-77da-8ea7-c3aa86aba63e",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:abc001",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "abc001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "adsb:abc001",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJhYmMwMDEiLCJ0eXBlIjoiYWRzYl9pY2FvIiwiZmxpZ2h0IjoiUlVSNDUgICAiLCJtZXNzYWdlcyI6NSwic2VlbiI6MX0=",
+          "extensions": {
+            "/aircraft/0/flight": "RUR45   ",
+            "/aircraft/0/messages": 5,
+            "/aircraft/0/seen": 1,
+            "/aircraft/0/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "bf8c763847dd1504e95b73a4f7bae5f58e607d3d07ab9e238543fd9d46b139e1",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7092-a84f-a6aad8290bda",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:abc002",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "abc002"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "adsb:abc002",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJhYmMwMDIiLCJ0eXBlIjoiYWRzYl9pY2FvIiwiZmxpZ2h0IjoiICAgICAgICAiLCJtZXNzYWdlcyI6Niwic2VlbiI6Mn0=",
+          "extensions": {
+            "/aircraft/1/flight": "        ",
+            "/aircraft/1/messages": 6,
+            "/aircraft/1/seen": 2,
+            "/aircraft/1/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "820d7a5682785ec44d556b6a3cab87c419e99982a331881628222291b57968ac",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-725e-ac1f-b73be4d1ce0f",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:abc003",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "abc003"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "adsb:abc003",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJhYmMwMDMiLCJ0eXBlIjoiYWRzYl9pY2FvIiwiZmxpZ2h0IjoiIiwibWVzc2FnZXMiOjcsInNlZW4iOjN9",
+          "extensions": {
+            "/aircraft/2/flight": "",
+            "/aircraft/2/messages": 7,
+            "/aircraft/2/seen": 3,
+            "/aircraft/2/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 17,
+    "fields_recovered": 17,
+    "differences": []
+  }
+}

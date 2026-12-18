@@ -1,0 +1,18 @@
+{
+  "adapter": "cat062",
+  "input_sha256": "eb3328fe5b146c7f29bc0523d38a6564be10b2de041a8527b000ef8ff22900f9",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "eb3328fe5b146c7f29bc0523d38a6564be10b2de041a8527b000ef8ff22900f9",
+      "raw_b64": "PgAXmQz6EVh4QACHHHIAF3d3EAUA",
+      "reasons": [
+        {
+          "path": "/len",
+          "code": "bad_format",
+          "detail": "LEN says 23 octets, the data block has 21"
+        }
+      ]
+    }
+  ]
+}

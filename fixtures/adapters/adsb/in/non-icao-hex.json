@@ -1,0 +1,3 @@
+{"now":1797379200.5,"messages":48213,"aircraft":[
+{"hex":"~1a2b3c","type":"tisb_other","alt_baro":4500,"gs":110.5,"track":45.5,"lat":46.5,"lon":18.75,"nic":6,"rc":555,"seen_pos":5.8,"tisb":["altitude","gs","track","lat","lon"],"messages":9,"seen":5.8,"rssi":-29.9}
+]}

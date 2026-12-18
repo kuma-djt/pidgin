@@ -256,7 +256,7 @@ mod engine {
         "/space",
         "/space/position",
         "/space/position/lat_deg",
-        "/time/observed_at_ns",
+        "/time/observed_at",
         "/uncertainty/cep_m",
         "/identity/crosswalk/0",
     ];

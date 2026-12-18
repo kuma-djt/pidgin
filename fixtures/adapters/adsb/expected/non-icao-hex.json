@@ -1,0 +1,98 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "097a9e78e8d3e0d6cf737915017ff397f1852ecf6026563c6c33757d20d952d2",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "c643507137fa47e3d426278369f81d1a6d03fdf1b801a5ead57999ca9112f8a0",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7e7a-a8b6-a1e81c21f30b",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:~1a2b3c",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "~1a2b3c"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379194,
+            "ns": 700000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 46.5,
+            "lon_deg": 18.75
+          },
+          "course": {
+            "value_deg": 45.5,
+            "reference": "true"
+          },
+          "speed_mps": 56.846111111111114
+        },
+        "provenance": {
+          "originator": "adsb:~1a2b3c",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJ+MWEyYjNjIiwidHlwZSI6InRpc2Jfb3RoZXIiLCJhbHRfYmFybyI6NDUwMCwiZ3MiOjExMC41LCJ0cmFjayI6NDUuNSwibGF0Ijo0Ni41LCJsb24iOjE4Ljc1LCJuaWMiOjYsInJjIjo1NTUsInNlZW5fcG9zIjo1LjgsInRpc2IiOlsiYWx0aXR1ZGUiLCJncyIsInRyYWNrIiwibGF0IiwibG9uIl0sIm1lc3NhZ2VzIjo5LCJzZWVuIjo1LjgsInJzc2kiOi0yOS45fQ==",
+          "extensions": {
+            "/aircraft/0/alt_baro": 4500,
+            "/aircraft/0/messages": 9,
+            "/aircraft/0/nic": 6,
+            "/aircraft/0/rc": 555,
+            "/aircraft/0/rssi": -29.9,
+            "/aircraft/0/seen": 5.8,
+            "/aircraft/0/tisb": [
+              "altitude",
+              "gs",
+              "track",
+              "lat",
+              "lon"
+            ],
+            "/aircraft/0/type": "tisb_other",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 16,
+    "fields_recovered": 16,
+    "differences": []
+  }
+}

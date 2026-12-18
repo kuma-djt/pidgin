@@ -1,0 +1,84 @@
+{
+  "adapter": "cat062",
+  "input_sha256": "a6a4f59d96084269a95a41df2fd74efa0e163241d138a7079b56089cb10ad369",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "e4d0669814324e17b402fca3af27f6a1b27dd063dd76b65c6af4768d0d368260",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-779a-987e-daaa93b82ade",
+        "source": {
+          "system": "cat062",
+          "schema_hash": "sha256:4a7fbef53b8de8ca9b14b718d6a11ae5130dbbf88d8932cffe55172fecf36c5a"
+        },
+        "mapping": {
+          "id": "cat062-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat062:250/17/4104",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "cat062",
+              "native_id": "4104"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 47.500001192092896,
+            "lon_deg": 8.24999749660492
+          }
+        },
+        "provenance": {
+          "originator": "cat062:250/17",
+          "chain": [
+            {
+              "step": "decode:cat062",
+              "mapping_hash": "sha256:626670e4cba94e8ddc94ec0ddf4d624c8e33f036c18c7b05b55af10efb74c961"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "mQ0BAQb6EVh4QACHHHIAF3d3EAgABIABAgRSVVI=",
+          "extensions": {
+            "/records/0/I070/TOD": 5797952,
+            "/records/0/I080/CNF": 0,
+            "/records/0/I080/MON": 0,
+            "/records/0/I080/MRH": 0,
+            "/records/0/I080/SPI": 0,
+            "/records/0/I080/SRC": 0,
+            "/records/0/RE/data": "800102",
+            "/records/0/SP/data": "525552"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 13,
+    "fields_recovered": 13,
+    "differences": []
+  }
+}

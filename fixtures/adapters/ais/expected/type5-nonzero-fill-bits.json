@@ -1,0 +1,110 @@
+{
+  "adapter": "ais",
+  "input_sha256": "05f6b00785bff765c2f1475424cf5ba43f338ee9a15ee43bcc396cae8c263823",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "68cfc5a228ec691bf698096607fb3a1a41bdf04464df7c067e8ecf031fb9877b",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7ae1-aced-5e308535b660",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:6d8cbf19394802468f49667407c1dcc3b216b87823a3a35fd0b14660e06c9d52"
+        },
+        "mapping": {
+          "id": "ais-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "ais:999000010",
+          "kind": "platform",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000010"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "ais:999000010",
+          "chain": [
+            {
+              "step": "decode:ais",
+              "mapping_hash": "sha256:8b2284669841aa8bebc13f6c12287b8c746d1782a33e6b7a477f18347a2edc73"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "IUFJVkRNLDIsMSw1LEEsNT5wZjdqUDAwMDAxPVRzMzMzOT1UcUBQRUBUPjFBTHQwMDAwMDAxNj8wTjo8Nzw2TkJDU21qMURRQDAwLDAqMEMNCiFBSVZETSwyLDIsNSxBLDAwMDAwMDAwMDAzLDIqMjINCg==",
+          "extensions": {
+            "/msg/ais_version": 0,
+            "/msg/callsign": "SYN0002",
+            "/msg/day": 24,
+            "/msg/destination": "NOWHERE@@@@@@@@@@@@@",
+            "/msg/draught": 73,
+            "/msg/dte": 0,
+            "/msg/epfd": 1,
+            "/msg/hour": 6,
+            "/msg/imo": 0,
+            "/msg/minute": 30,
+            "/msg/month": 12,
+            "/msg/repeat": 0,
+            "/msg/shipname": "SYNTHETIC TWO@@@@@@@",
+            "/msg/shiptype": 70,
+            "/msg/spare": 0,
+            "/msg/to_bow": 120,
+            "/msg/to_port": 10,
+            "/msg/to_starboard": 12,
+            "/msg/to_stern": 30,
+            "/msg/type": 5,
+            "/sentences/0/channel": "A",
+            "/sentences/0/end": "\r\n",
+            "/sentences/0/payload_chars": 60,
+            "/sentences/0/seq_id": "5",
+            "/sentences/0/talker": "AIVDM",
+            "/sentences/1/channel": "A",
+            "/sentences/1/end": "\r\n",
+            "/sentences/1/payload_chars": 11,
+            "/sentences/1/seq_id": "5",
+            "/sentences/1/talker": "AIVDM"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": false,
+    "fields_total": 31,
+    "fields_recovered": 31,
+    "differences": [
+      {
+        "pointer": "/sentences/1/checksum",
+        "source": "22",
+        "round_trip": "21"
+      },
+      {
+        "pointer": "/padding",
+        "source": "3",
+        "round_trip": "0"
+      }
+    ]
+  }
+}

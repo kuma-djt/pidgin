@@ -1,0 +1,97 @@
+{
+  "adapter": "ais",
+  "input_sha256": "2dfe6c21c4e8967bb7c0908f94481530bcf0f7c01813421642dc17bb8c52cb98",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "90e558f516e497875395251f2247a283c60dcf00df0c5744299027843648a325",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-747e-802f-5ceeb759256e",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:6d8cbf19394802468f49667407c1dcc3b216b87823a3a35fd0b14660e06c9d52"
+        },
+        "mapping": {
+          "id": "ais-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "ais:999000005",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000005"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "$unknown": true
+          },
+          "course": {
+            "value_deg": 271.5,
+            "reference": "true"
+          },
+          "speed_mps": 6.379111111111111
+        },
+        "provenance": {
+          "originator": "ais:999000005",
+          "chain": [
+            {
+              "step": "decode:ais",
+              "mapping_hash": "sha256:8b2284669841aa8bebc13f6c12287b8c746d1782a33e6b7a477f18347a2edc73"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "IUFJVkRNLDEsMSwsQSwyPnBmN2lAMDF0bGU8PzBsNFFAOlZwTnQwMDAwLDAqMDINCg==",
+          "extensions": {
+            "/msg/accuracy": 1,
+            "/msg/heading": 271,
+            "/msg/lat": 54600000,
+            "/msg/lon": -94740000,
+            "/msg/maneuver": 0,
+            "/msg/radio": 0,
+            "/msg/raim": 0,
+            "/msg/repeat": 0,
+            "/msg/second": 30,
+            "/msg/spare": 0,
+            "/msg/status": 0,
+            "/msg/turn": 0,
+            "/msg/type": 2,
+            "/sentences/0/channel": "A",
+            "/sentences/0/end": "\r\n",
+            "/sentences/0/payload_chars": 28,
+            "/sentences/0/talker": "AIVDM"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 21,
+    "fields_recovered": 21,
+    "differences": []
+  }
+}

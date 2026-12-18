@@ -19,8 +19,8 @@ PROPTEST_CASES=20000 cargo test --release --test fuzz
 | Job | Fails when |
 |---|---|
 | test (Linux, Windows) | Formatting, a clippy warning, or any test fails. Tests include every fixture's expected outcome and every spec example. |
-| fuzz | Any input makes the core panic, or a quarantine has no reason. |
-| double-run hash | Two runs of `pidgin-admit` over the same inputs produce different output hashes. |
+| fuzz | Any input makes the core or an adapter panic, or a quarantine has no reason. |
+| double-run hash | Two runs of `pidgin-admit`, or of `pidgin-adapt` over an adapter's fixtures, produce different output hashes. |
 | pure Rust | A dependency compiles or links native code. |
 | conformance tests | A file under `fixtures/` has no manifest entry, an entry has no file, or an origin is neither `synthetic` nor a public https source with a license. A registry file holds a scheme not marked `fictional`. |
 

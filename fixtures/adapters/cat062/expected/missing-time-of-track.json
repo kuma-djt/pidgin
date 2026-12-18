@@ -1,0 +1,18 @@
+{
+  "adapter": "cat062",
+  "input_sha256": "47f401b66c2e43c3056ab59d13f335c63b2d9bb2ce8c3f544a4f01b9e7f71de8",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "cf7e1a28e36789bb24ace639c1fb29c88fb87c414dd75ab97a8327ee0b4a3c7b",
+      "raw_b64": "iQz6EQCHHHIAF3d3EAUA",
+      "reasons": [
+        {
+          "path": "/records/0/I070",
+          "code": "missing_required",
+          "detail": "I062/070 shall be present in every record"
+        }
+      ]
+    }
+  ]
+}

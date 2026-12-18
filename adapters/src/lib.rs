@@ -1,0 +1,122 @@
+//! Adapters from public formats into the Pidgin envelope, and back.
+//!
+//! Each adapter decodes one source unit (an NMEA message, a CoT event, a readsb
+//! `aircraft.json` document, an ASTERIX data block) into envelope JSON, which then passes the
+//! same boundary validation as any other input ([`pidgin_core::Envelope::from_value`]). Its
+//! encoder rebuilds the source unit from validated envelopes alone: never from
+//! `payload.raw_b64`. [`roundtrip::run`] compares the two and names every difference.
+//!
+//! Every adapter declares, field by field, what a missing, null, empty or sentinel source
+//! value means ([`fields::FieldRule`]). Nothing defaults silently.
+//!
+//! Deterministic like the core: no clock, no randomness, ordered maps only.
+
+#![forbid(unsafe_code)]
+
+pub mod adsb;
+pub mod ais;
+pub mod bits;
+pub mod build;
+pub mod cat062;
+pub mod cot;
+pub mod fields;
+pub mod roundtrip;
+pub mod time;
+
+use pidgin_core::{Envelope, Instant, Reason, Tri};
+use serde_json::Value;
+
+pub use fields::{FieldRule, Means, Special, Target};
+pub use roundtrip::{Difference, Report, RoundTrip, run};
+
+/// A public document an adapter is built from.
+#[derive(Debug, Clone, Copy)]
+pub struct PublicSpec {
+    pub title: &'static str,
+    pub url: &'static str,
+}
+
+/// What the ingest layer knows that the source unit does not carry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Context {
+    /// When this node received the source unit. The transport knows this; the adapter never
+    /// reads a clock. Unknown when the transport cannot say.
+    pub received_at: Tri<Instant>,
+    /// The releasability marking the ingest layer applies. Checked against the registry like
+    /// any other marking.
+    pub marking: Value,
+}
+
+impl Context {
+    /// `{"received_at": {"s": .., "ns": ..} | {"$unknown": true}, "marking": {...}}`.
+    pub fn from_json(bytes: &[u8]) -> Result<Context, String> {
+        let v: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let obj = v.as_object().ok_or("context must be an object")?;
+        if let Some(k) = obj.keys().find(|k| !matches!(k.as_str(), "received_at" | "marking")) {
+            return Err(format!("context key {k:?} is not defined"));
+        }
+        let received_at = match obj.get("received_at") {
+            None => return Err("received_at is required (it may be {\"$unknown\": true})".into()),
+            Some(t) if t == &serde_json::json!({"$unknown": true}) => Tri::Unknown,
+            Some(t) => {
+                let s = t.get("s").and_then(Value::as_u64);
+                let ns = t.get("ns").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok());
+                match (s, ns, t.as_object().map(|o| o.len())) {
+                    (Some(s), Some(ns), Some(2)) => {
+                        Tri::Present(Instant::new(s, ns).ok_or("received_at is out of range")?)
+                    }
+                    _ => return Err("received_at must be {\"s\": int, \"ns\": int}".into()),
+                }
+            }
+        };
+        let marking = obj.get("marking").cloned().ok_or("marking is required")?;
+        Ok(Context { received_at, marking })
+    }
+}
+
+/// One unit decoded from a source document: an envelope to admit, or a part of the document
+/// quarantined on its own (one bad aircraft in an `aircraft.json` document, one bad record in
+/// an ASTERIX data block). The rest of the document still goes on.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Decoded {
+    Envelope(Value),
+    /// `raw` is the unit's exact bytes as they appear in the document, so triage can fix them
+    /// in place and run the document again. Every reason's path is under the unit's pointer.
+    Quarantined {
+        raw: Vec<u8>,
+        reasons: Vec<Reason>,
+    },
+}
+
+/// One public format.
+pub trait Adapter: Sync {
+    /// Short name: the envelope's `source.system` and the fixture folder name.
+    fn id(&self) -> &'static str;
+    /// Media type of the source unit, carried in `payload.content_type`.
+    fn content_type(&self) -> &'static str;
+    /// The public documents this adapter follows.
+    fn public_specs(&self) -> &'static [PublicSpec];
+    /// The mapping declaration in the spec format, as committed in `adapters/declarations/`.
+    fn declaration(&self) -> &'static [u8];
+    /// Every source field and what its missing, null, empty and sentinel values mean.
+    fn fields(&self) -> &'static [FieldRule];
+    /// Decode one source unit into envelope JSON values, not yet validated, one per record.
+    /// A record that is bad on its own is [`Decoded::Quarantined`] and the others still
+    /// decode. `Err` quarantines the whole unit: only when no record can be read safely (not
+    /// the format at all, framing broken, a document-level field bad). Never a panic.
+    fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>>;
+    /// Rebuild the source unit from validated envelopes only.
+    fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>>;
+    /// Every field of a source unit as `(source pointer, value text)`, in source order.
+    /// The round trip compares these to count and name differences.
+    fn source_fields(&self, src: &[u8]) -> Result<Vec<(String, String)>, Vec<Reason>>;
+}
+
+/// Every adapter this crate ships, sorted by id.
+pub fn all() -> &'static [&'static dyn Adapter] {
+    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot]
+}
+
+pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {
+    all().iter().copied().find(|a| a.id() == id)
+}

@@ -1,0 +1,18 @@
+{
+  "adapter": "ais",
+  "input_sha256": "33199c70ed84fbc62d319e9f8495d83367e382e4e6eb78347297797462d470b4",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "33199c70ed84fbc62d319e9f8495d83367e382e4e6eb78347297797462d470b4",
+      "raw_b64": "IUFJVkRNLDEsMSwsQSw0PnBmN2pAMDAwMDAwMDAwMDAwMDAwMDAwMDAwLDAqMTcNCg==",
+      "reasons": [
+        {
+          "path": "/msg/type",
+          "code": "not_allowed_value",
+          "detail": "message type 4 is not supported (1, 2, 3, 5, 18)"
+        }
+      ]
+    }
+  ]
+}

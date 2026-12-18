@@ -1,0 +1,132 @@
+{
+  "adapter": "cot",
+  "input_sha256": "1b127a3060f34a7cf8a5bb8dbb68bf47c087e31192b8092e3b0ac672964b71d3",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "4d1e5060c17fff3ff07db601172d834523426b9fb79a1610df20ddc29713b186",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7247-8748-78a7c1591e7e",
+        "source": {
+          "system": "cot",
+          "schema_hash": "sha256:63faf4e874608ed40c08bc543de7272eeca85a5ff39252273b60fe9a3aa373c6"
+        },
+        "mapping": {
+          "id": "cot-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cot:RUR-AIR-3",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "cot",
+              "native_id": "RUR-AIR-3"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379800,
+            "ns": 70000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "valid_until": {
+            "s": 1797379920,
+            "ns": 70000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 44.5,
+            "lon_deg": -20.25
+          },
+          "altitude": {
+            "value_m": -42.6,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 90.0,
+            "reference": "true"
+          },
+          "speed_mps": 120.5
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "decode:cot",
+              "mapping_hash": "sha256:e821195d82dde690c8609e03050ff8af7c2ce74d074d72445b7f22d55e7751ad"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/xml",
+          "raw_b64": "PD94bWwgdmVyc2lvbj0nMS4wJyBzdGFuZGFsb25lPSd5ZXMnPz4KPGV2ZW50IHZlcnNpb249IjIuMCIKICAgIHVpZD0iUlVSLUFJUi0zIgogICAgdHlwZT0iYS1oLUEtTS1GIgogICAgdGltZT0iMjAyNi0xMi0xNlQwMDoxMDowMC4wN1oiCiAgICBzdGFydD0iMjAyNi0xMi0xNlQwMDoxMDowMC4wN1oiCiAgICBzdGFsZT0iMjAyNi0xMi0xNlQwMDoxMjowMC4wN1oiID4KICA8ZGV0YWlsPgogICAgPHRyYWNrIGNvdXJzZT0iMDkwLjAiIHNwZWVkPSIrMTIwLjUwIiAvPgogIDwvZGV0YWlsPgogIDxwb2ludCBsYXQ9Iis0NC41MDAwMDAwIiBsb249Ii0wMjAuMjUiIGNlPSI0NS4zIgogICAgICAgICBoYWU9Ii00Mi42IiBsZT0iOTkuNSIgIC8+CjwvZXZlbnQ+Cg==",
+          "extensions": {
+            "/event/@stale/digits": 2,
+            "/event/@start": "2026-12-16T00:10:00.07Z",
+            "/event/@time/digits": 2,
+            "/event/@type": "a-h-A-M-F",
+            "/event/@version": "2.0",
+            "/event/detail": "<detail>\n    <track course=\"\" speed=\"\" />\n  </detail>",
+            "/event/detail/track/@course/digits": 1,
+            "/event/detail/track/@speed/digits": 2,
+            "/event/point/@ce": "45.3",
+            "/event/point/@hae/digits": 1,
+            "/event/point/@lat/digits": 7,
+            "/event/point/@le": "99.5",
+            "/event/point/@lon/digits": 2,
+            "/xml_decl": "<?xml version='1.0' standalone='yes'?>"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": false,
+    "fields_total": 22,
+    "fields_recovered": 22,
+    "differences": [
+      {
+        "pointer": "/layout/prolog",
+        "source": "\"\\n\"",
+        "round_trip": "\"\""
+      },
+      {
+        "pointer": "/layout/event_tag",
+        "source": "<event version=\"2.0\"\n    uid=\"RUR-AIR-3\"\n    type=\"a-h-A-M-F\"\n    time=\"2026-12-16T00:10:00.07Z\"\n    start=\"2026-12-16T00:10:00.07Z\"\n    stale=\"2026-12-16T00:12:00.07Z\" >",
+        "round_trip": "<event version='2.0' uid='RUR-AIR-3' type='a-h-A-M-F' time='2026-12-16T00:10:00.07Z' start='2026-12-16T00:10:00.07Z' stale='2026-12-16T00:12:00.07Z'>"
+      },
+      {
+        "pointer": "/layout/point_tag",
+        "source": "<point lat=\"+44.5000000\" lon=\"-020.25\" ce=\"45.3\"\n         hae=\"-42.6\" le=\"99.5\"  />",
+        "round_trip": "<point lat='44.5000000' lon='-20.25' hae='-42.6' ce='45.3' le='99.5' />"
+      },
+      {
+        "pointer": "/layout/content",
+        "source": "\"\\n  \" detail \"\\n  \" point \"\\n\"",
+        "round_trip": "point detail"
+      },
+      {
+        "pointer": "/layout/epilog",
+        "source": "\"\\n\"",
+        "round_trip": "\"\""
+      }
+    ]
+  }
+}

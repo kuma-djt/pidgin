@@ -6,14 +6,14 @@ Pidgin is an open, government-ownable spec of thin data primitives, plus a confo
 
 ## Status
 
-Phase 1, round 1: early and not yet fit for operational use.
+Phase 1, round 2: early and not yet fit for operational use.
 
 | Piece | State |
 |---|---|
-| Spec v0.1.0: envelope, marking registry, mapping declaration, quarantine codes | Draft, in [spec/](spec/) |
+| Spec: envelope 0.2.0; marking registry, mapping declaration, quarantine codes 0.1.0 | Draft, in [spec/](spec/) |
 | Core (Rust): envelope type, tri-state values, boundary validation, quarantine with reasons | Working, in [core/](core/) |
 | Fuzz test and double-run hash check | In CI |
-| Adapters for public formats | Not started ([adapters/](adapters/)) |
+| Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
 | Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
 | Semantic checks, harness CLI and full evidence report | Planned |
 

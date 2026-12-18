@@ -1,0 +1,18 @@
+{
+  "adapter": "cot",
+  "input_sha256": "c8cff5f04d02ac6643291f8f4492808d230039d63ae130e0cd8ea1b9aeda84bc",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "c8cff5f04d02ac6643291f8f4492808d230039d63ae130e0cd8ea1b9aeda84bc",
+      "raw_b64": "PD94bWwgdmVyc2lvbj0nMS4wJyBlbmNvZGluZz0nVVRGLTgnIHN0YW5kYWxvbmU9J3llcyc/PjxldmVudCB2ZXJzaW9uPScyLjAnIHVpZD0nUlVSLVBBVFJPTC0xJyB0eXBlPSdhLWYtRycgdGltZT0nMjAyNi0xMi0xNlQwMDowMDowMFonIHN0YXJ0PScyMDI2LTEyLTE2VDAwOjAwOjAwWicgc3RhbGU9JzIwMjYtMTItMTZUMDA6MDE6MDBaJyBob3c9J20tZyc+PHBvaW50IGxhdD0nNDUuMCcgbG9uPScxOS4wJyBoYWU9JzEwMC4wJyBjZT0nMTAuMCcgbGU9JzEwLjAnIC8+PGRldGFpbD48dHJhY2sgY291cnNlPScxMC4wJyBzcGVlZD0nMS4wJz48L2RldGFpbD48L2V2ZW50Pg==",
+      "reasons": [
+        {
+          "path": "/event/detail",
+          "code": "bad_format",
+          "detail": "</detail> does not close the open element"
+        }
+      ]
+    }
+  ]
+}

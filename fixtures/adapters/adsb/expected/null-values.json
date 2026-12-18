@@ -1,0 +1,94 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "57c693f281ef478ab814fd741c7dd59cae2d96ad2c3c5add3307c487519812c2",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "43bb92b684eaf41371e6cebf212ce4afb75d34055624aa10a65d8545b48e96f2",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7545-bbca-0d96e8dd6a1c",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:bad0a1",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "bad0a1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "$unknown": true
+          },
+          "altitude": {
+            "$unknown": true
+          },
+          "course": {
+            "$unknown": true
+          },
+          "speed_mps": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": "adsb:bad0a1",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJiYWQwYTEiLCJ0eXBlIjoiYWRzYl9pY2FvIiwiZmxpZ2h0IjpudWxsLCJhbHRfZ2VvbSI6bnVsbCwiZ3MiOm51bGwsInRyYWNrIjpudWxsLCJzcXVhd2siOm51bGwsImxhdCI6bnVsbCwibG9uIjoxOS41LCJzZWVuX3BvcyI6bnVsbCwibWVzc2FnZXMiOjMsInNlZW4iOjAuOX0=",
+          "extensions": {
+            "/aircraft/0/flight": null,
+            "/aircraft/0/lat": null,
+            "/aircraft/0/lon": 19.5,
+            "/aircraft/0/messages": 3,
+            "/aircraft/0/seen": 0.9,
+            "/aircraft/0/seen_pos": null,
+            "/aircraft/0/squawk": null,
+            "/aircraft/0/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 14,
+    "fields_recovered": 14,
+    "differences": []
+  }
+}

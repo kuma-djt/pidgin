@@ -129,7 +129,7 @@ fn a_missing_equivalence_fails_closed() {
 #[test]
 fn holding_a_required_field_holds_the_record() {
     let env = envelope(|v| {
-        v["field_markings"]["/time/observed_at_ns"] =
+        v["field_markings"]["/time/observed_at"] =
             json!({"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR", "SYL", "LEAGUE"]});
     });
     let r = release(&env, &registry(), &egress("SYL", "SYLDAVIA"));

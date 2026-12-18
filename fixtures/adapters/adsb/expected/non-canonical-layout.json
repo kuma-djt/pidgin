@@ -1,0 +1,104 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "e1cc566c31f0cef48d85271afa2c0ad87ed15851ee70ad01840a71ec18a678e5",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "27d6f2476fd4c90a8ac44291c69300de4dd85b4179af865502f3534b8fe8585f",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7ecc-a7fa-9886a7f9a811",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:a1b2c3",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "a1b2c3"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 100000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 47.123456,
+            "lon_deg": 19.654321
+          },
+          "altitude": {
+            "value_m": 10866.12,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 87.4,
+            "reference": "true"
+          },
+          "speed_mps": 232.1687777777778
+        },
+        "provenance": {
+          "originator": "adsb:a1b2c3",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "ewogICAgICAidHlwZSI6ICJhZHNiX2ljYW8iLAogICAgICAiaGV4IjogImExYjJjMyIsCiAgICAgICJmbGlnaHQiOiAiXHUwMDUyVVIxMjMgICIsCiAgICAgICJhbHRfZ2VvbSI6IDM1NjUwLjAsCiAgICAgICJhbHRfYmFybyI6IDM1MDAwLAogICAgICAiZ3MiOiA0NTEuMzAsCiAgICAgICJ0cmFjayI6IDg3LjQsCiAgICAgICJsYXQiOiA0Ny4xMjM0NTYsCiAgICAgICJsb24iOiAxOS42NTQzMjEsCiAgICAgICJzZWVuX3BvcyI6IDRlLTEsCiAgICAgICJyYyI6IDEuODZFMiwKICAgICAgIm1lc3NhZ2VzIjogMTUyMAogICAgfQ==",
+          "extensions": {
+            "/aircraft/0/alt_baro": 35000,
+            "/aircraft/0/flight": "RUR123  ",
+            "/aircraft/0/messages": 1520,
+            "/aircraft/0/rc": 186,
+            "/aircraft/0/type": "adsb_icao",
+            "/messages": 48213,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": false,
+    "fields_total": 14,
+    "fields_recovered": 14,
+    "differences": [
+      {
+        "pointer": "",
+        "source": "keys messages,now,aircraft; whitespace [\"\\n  \", \" \", \"\\n  \", \" \", \"\\n  \", \" \", \"\\n    \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n      \", \" \", \"\\n    \", \"\\n  \", \"\\n\", \"\\n\"]; spelled [\"/now=1797379200.50\"]",
+        "round_trip": "keys now,messages,aircraft; whitespace [\"\\n\", \"\\n\", \"\\n\"]; spelled []"
+      },
+      {
+        "pointer": "/aircraft/0",
+        "source": "keys {type,hex,flight,alt_geom,alt_baro,gs,track,lat,lon,seen_pos,rc,messages}; spelled [\"/flight=\\\"\\\\u0052UR123  \\\"\", \"/alt_geom=35650.0\", \"/gs=451.30\", \"/seen_pos=4e-1\", \"/rc=1.86E2\"]",
+        "round_trip": "keys {hex,type,flight,alt_baro,alt_geom,gs,track,lat,lon,rc,seen_pos,messages}; spelled []"
+      }
+    ]
+  }
+}

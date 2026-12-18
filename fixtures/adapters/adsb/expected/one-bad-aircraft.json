@@ -1,0 +1,174 @@
+{
+  "adapter": "adsb",
+  "input_sha256": "4ccf86c14e1a2ab721b12c8180403da1a90e61991f0beb9c9e96edb9caa9b4c3",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "24314ff69d7bc2b737edcea8306e3f04e518a9b8a393248ebc4332f66fec5c14",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7280-b282-28b3f6ad8ddb",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:a1b2c3",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "a1b2c3"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 100000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 47.123456,
+            "lon_deg": 19.654321
+          },
+          "altitude": {
+            "value_m": 10866.12,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 87.4,
+            "reference": "true"
+          },
+          "speed_mps": 232.1687777777778
+        },
+        "provenance": {
+          "originator": "adsb:a1b2c3",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJhMWIyYzMiLCJmbGlnaHQiOiJSVVIxMjMgICIsImFsdF9nZW9tIjozNTY1MCwiZ3MiOjQ1MS4zLCJ0cmFjayI6ODcuNCwibGF0Ijo0Ny4xMjM0NTYsImxvbiI6MTkuNjU0MzIxLCJzZWVuX3BvcyI6MC40LCJtZXNzYWdlcyI6MTUyMCwic2VlbiI6MC4yLCJyc3NpIjotMTIuNX0=",
+          "extensions": {
+            "/aircraft/0/flight": "RUR123  ",
+            "/aircraft/0/messages": 1520,
+            "/aircraft/0/rssi": -12.5,
+            "/aircraft/0/seen": 0.2,
+            "/messages": 48230,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    },
+    {
+      "outcome": "quarantined",
+      "input_sha256": "1b6f7bd135e757d8db190efbda42b33681238fca3518ca1bc851f6a234353bd3",
+      "raw_b64": "eyJoZXgiOiJhMGJhZDEiLCJmbGlnaHQiOiJSVVI5MDAgICIsImdzIjozMTAuMiwidHJhY2siOjM2MCwibGF0Ijo0Ni41LCJsb24iOjE5LjI1LCJzZWVuX3BvcyI6MS41LCJtZXNzYWdlcyI6ODgsInNlZW4iOjAuOSwicnNzaSI6LTIwLjF9",
+      "reasons": [
+        {
+          "path": "/aircraft/1/track",
+          "code": "out_of_range",
+          "detail": "360 is outside [0, 360)"
+        }
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "5e4b81fc6cc6d0cf8bd10e5a5680d268ca3247b4f6570ba863f4af10693d7ddd",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7430-a7e4-8e3b4663e12c",
+        "source": {
+          "system": "adsb",
+          "schema_hash": "sha256:57726f083d32542211fc6fe07b33863d6861ca593caf589e593f070b4587b5f6"
+        },
+        "mapping": {
+          "id": "adsb-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "adsb:d4e5f6",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "adsb",
+              "native_id": "d4e5f6"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379198,
+            "ns": 250000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 46.98765,
+            "lon_deg": 20.01234
+          },
+          "course": {
+            "value_deg": 301.25,
+            "reference": "true"
+          },
+          "speed_mps": 148.623
+        },
+        "provenance": {
+          "originator": "adsb:d4e5f6",
+          "chain": [
+            {
+              "step": "decode:adsb",
+              "mapping_hash": "sha256:8a59b1c06bd0697a729f522ad6c4a8405fd54103bbcfeb636b66fec2c936d2f7"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJoZXgiOiJkNGU1ZjYiLCJmbGlnaHQiOiJSVVI0NTY3ICIsImdzIjoyODguOSwidHJhY2siOjMwMS4yNSwibGF0Ijo0Ni45ODc2NSwibG9uIjoyMC4wMTIzNCwic2Vlbl9wb3MiOjIuMjUsIm1lc3NhZ2VzIjozMTEsInNlZW4iOjEuMSwicnNzaSI6LTI0Ljh9",
+          "extensions": {
+            "/aircraft/2/flight": "RUR4567 ",
+            "/aircraft/2/messages": 311,
+            "/aircraft/2/rssi": -24.8,
+            "/aircraft/2/seen": 1.1,
+            "/messages": 48230,
+            "/now": 1797379200.5
+          }
+        }
+      }
+    }
+  ]
+}

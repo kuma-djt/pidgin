@@ -1,0 +1,99 @@
+{
+  "adapter": "ais",
+  "input_sha256": "e8b77cc370bd51052fa2d1c82007495357e9e88a99d58a6d1d63ae3d0f5f173b",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "e985caf2bc43ccb8e7af715afc73d7e795159b131d1085e8edc981f240f135bb",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7ad1-b3d2-db979690f7c7",
+        "source": {
+          "system": "ais",
+          "schema_hash": "sha256:6d8cbf19394802468f49667407c1dcc3b216b87823a3a35fd0b14660e06c9d52"
+        },
+        "mapping": {
+          "id": "ais-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "ais:999000007",
+          "kind": "platform",
+          "crosswalk": [
+            {
+              "system": "ais",
+              "native_id": "999000007"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "ais:999000007",
+          "chain": [
+            {
+              "step": "decode:ais",
+              "mapping_hash": "sha256:8b2284669841aa8bebc13f6c12287b8c746d1782a33e6b7a477f18347a2edc73"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "IUFJVkRNLDIsMSw0LEIsNT5wZjdpaDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAxNj8wTjo8NDBIdDAwMDAwMDAwMDAwLDAqNDENCiFBSVZETSwyLDIsNCxCLDAwMDAwMDAwMDAwLDIqMjMNCg==",
+          "extensions": {
+            "/msg/ais_version": 0,
+            "/msg/callsign": "@@@@@@@",
+            "/msg/day": 0,
+            "/msg/destination": "@@@@@@@@@@@@@@@@@@@@",
+            "/msg/draught": 0,
+            "/msg/dte": 0,
+            "/msg/epfd": 1,
+            "/msg/hour": 24,
+            "/msg/imo": 0,
+            "/msg/minute": 60,
+            "/msg/month": 0,
+            "/msg/repeat": 0,
+            "/msg/shipname": "@@@@@@@@@@@@@@@@@@@@",
+            "/msg/shiptype": 70,
+            "/msg/spare": 0,
+            "/msg/to_bow": 120,
+            "/msg/to_port": 10,
+            "/msg/to_starboard": 12,
+            "/msg/to_stern": 30,
+            "/msg/type": 5,
+            "/sentences/0/channel": "B",
+            "/sentences/0/end": "\r\n",
+            "/sentences/0/payload_chars": 60,
+            "/sentences/0/seq_id": "4",
+            "/sentences/0/talker": "AIVDM",
+            "/sentences/1/channel": "B",
+            "/sentences/1/end": "\r\n",
+            "/sentences/1/payload_chars": 11,
+            "/sentences/1/seq_id": "4",
+            "/sentences/1/talker": "AIVDM"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 31,
+    "fields_recovered": 31,
+    "differences": []
+  }
+}
