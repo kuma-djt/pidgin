@@ -259,6 +259,31 @@ fn a_quarantined_unit_goes_through_triage_on_its_own() {
     assert_eq!(checked, 2, "one partial fixture each for adsb and cat062");
 }
 
+/// A unit that decodes but fails at the core boundary goes to triage with its own source
+/// bytes and the core's reasons, never with the envelope the adapter generated. A marking the
+/// registry does not know makes every decoded unit fail there.
+#[test]
+fn a_unit_the_core_rejects_goes_to_triage_with_its_source_bytes() {
+    let ctx =
+        pidgin_adapters::Context { marking: serde_json::json!({"scheme": "NOWHERE", "level": "OPEN"}), ..context() };
+    let mut units = 0;
+    for (id, path, _) in adapter_fixtures() {
+        let src = read(&format!("fixtures/{path}"));
+        let a = by_id(&id).expect("adapter");
+        let Ok(decoded) = a.decode(&src, &ctx) else { continue };
+        let report = run(a, &src, &ctx, &registry());
+        for (o, d) in report.outcomes.iter().zip(&decoded) {
+            let pidgin_adapters::Decoded::Envelope(_) = d else { continue };
+            let Outcome::Quarantined { raw_b64, reasons, .. } = o else { panic!("{path}: accepted") };
+            let raw = BASE64.decode(raw_b64).expect("base64");
+            assert_eq!(find(&src, &raw).len(), 1, "{path}: quarantined bytes are a unit of the document");
+            assert!(reasons.iter().any(|r| r.path.starts_with("/releasability")), "{path}: {reasons:?}");
+            units += 1;
+        }
+    }
+    assert!(units > 30, "{units} units");
+}
+
 /// Across every adapter fixture, two records share a record_id only when they are the same
 /// record: an ID never stands for two different envelopes.
 #[test]
@@ -330,3 +355,4 @@ fn ais_encode_refuses_values_its_fields_cannot_hold() {
     }
     assert_eq!(written, 1022);
 }
+
