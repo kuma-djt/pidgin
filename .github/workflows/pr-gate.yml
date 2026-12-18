@@ -1,0 +1,29 @@
+name: PR gate
+
+# Separate from ci.yml so a review comment or a body edit reruns only this job.
+# Resolving a review thread sends no event: rerun this job after resolving.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  pull_request_review:
+  pull_request_review_comment:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-gate:
+    name: pr gate (claims anchored, threads resolved, no shortcuts)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python ci/pr_gate.py
