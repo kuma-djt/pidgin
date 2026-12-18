@@ -993,6 +993,17 @@
       }
     },
     {
+      "path": "conformance/malformed/field-marking-control-missing-on-record.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_above_record"
+        ]
+      }
+    },
+    {
       "path": "conformance/malformed/field-marking-cross-scheme.json",
       "origin": {
         "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
@@ -1000,6 +1011,17 @@
       "expect": {
         "quarantined": [
           "marking_cross_scheme"
+        ]
+      }
+    },
+    {
+      "path": "conformance/malformed/field-marking-rel-to-wider-on-record.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
+      },
+      "expect": {
+        "quarantined": [
+          "marking_above_record"
         ]
       }
     },

@@ -106,6 +106,10 @@
       "propertyNames": {"pattern": "^/"},
       "additionalProperties": {"$ref": "#/$defs/marking"}
     },
+    "withheld": {
+      "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^/(identity|time|space|uncertainty|provenance)(/|$)"}
+    },
     "payload": {
       "type": "object", "additionalProperties": false, "required": ["content_type", "raw_b64"],
       "properties": {

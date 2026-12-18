@@ -7,89 +7,47 @@
 //! Exit codes: 0 when every input was processed (accepted or quarantined), 2 on usage or
 //! I/O errors.
 
-use std::fs;
+#[path = "common/inputs.rs"]
+mod inputs;
+
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use pidgin_core::{Outcome, Registry, admit, canonical_json};
+use pidgin_core::{Outcome, admit, canonical_json};
 
-fn usage() -> ExitCode {
-    eprintln!("usage: pidgin-admit --registry <registry.json> <file-or-dir>...");
+fn fail(msg: impl std::fmt::Display) -> ExitCode {
+    eprintln!("{msg}");
     ExitCode::from(2)
-}
-
-/// Files under `path`, recursively, sorted. Directories are read in sorted order so the
-/// result never depends on the file system's listing order.
-fn collect(path: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
-    if path.is_dir() {
-        let mut entries: Vec<PathBuf> = fs::read_dir(path)?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
-        entries.sort();
-        for e in entries {
-            collect(&e, out)?;
-        }
-    } else {
-        out.push(path.to_path_buf());
-    }
-    Ok(())
-}
-
-/// The name written to output: forward slashes on every platform.
-fn display_name(p: &Path) -> String {
-    p.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (Some(flag), Some(reg_path)) = (args.first(), args.get(1)) else {
-        return usage();
+    let [flag, reg_path, paths @ ..] = args.as_slice() else {
+        return fail("usage: pidgin-admit --registry <registry.json> <file-or-dir>...");
     };
-    if flag != "--registry" || args.len() < 3 {
-        return usage();
+    if flag != "--registry" || paths.is_empty() {
+        return fail("usage: pidgin-admit --registry <registry.json> <file-or-dir>...");
     }
-    let reg = match fs::read(reg_path) {
-        Ok(bytes) => match Registry::from_json(&bytes) {
-            Ok(reg) => reg,
-            Err(reasons) => {
-                for r in reasons {
-                    eprintln!("registry: {} {} {}", r.code.as_str(), r.path, r.detail);
-                }
-                return ExitCode::from(2);
-            }
-        },
-        Err(e) => {
-            eprintln!("cannot read registry {reg_path}: {e}");
-            return ExitCode::from(2);
-        }
+    let reg = match inputs::registry(reg_path) {
+        Ok(reg) => reg,
+        Err(e) => return fail(e),
     };
-
-    let mut files = Vec::new();
-    for a in &args[2..] {
-        if let Err(e) = collect(Path::new(a), &mut files) {
-            eprintln!("cannot read {a}: {e}");
-            return ExitCode::from(2);
-        }
-    }
-    files.sort_by_key(|p| display_name(p));
+    let files = match inputs::read_all(paths) {
+        Ok(f) => f,
+        Err(e) => return fail(e),
+    };
 
     let stdout = io::stdout();
     let mut out = stdout.lock();
     let (mut accepted, mut quarantined) = (0usize, 0usize);
-    for f in &files {
-        let bytes = match fs::read(f) {
-            Ok(b) => b,
-            Err(e) => {
-                eprintln!("cannot read {}: {e}", f.display());
-                return ExitCode::from(2);
-            }
-        };
-        let outcome = admit(&bytes, &reg);
+    for (name, bytes) in &files {
+        let outcome = admit(bytes, &reg);
         match &outcome {
             Outcome::Accepted { .. } => accepted += 1,
             Outcome::Quarantined { .. } => quarantined += 1,
         }
         let line = canonical_json(&outcome).and_then(|body| {
-            let name = serde_json::to_string(&display_name(f))?;
+            let name = serde_json::to_string(name)?;
             // Splice the input name in as the first key: {"input":..., <outcome fields>}.
             let mut line = format!("{{\"input\":{name},").into_bytes();
             line.extend_from_slice(body.get(1..).unwrap_or_default());
@@ -98,14 +56,10 @@ fn main() -> ExitCode {
         });
         let written = match line {
             Ok(line) => out.write_all(&line),
-            Err(e) => {
-                eprintln!("cannot serialize outcome for {}: {e}", f.display());
-                return ExitCode::from(2);
-            }
+            Err(e) => return fail(format!("cannot serialize outcome for {name}: {e}")),
         };
         if let Err(e) = written {
-            eprintln!("write failed: {e}");
-            return ExitCode::from(2);
+            return fail(format!("write failed: {e}"));
         }
     }
     eprintln!("{} inputs: {accepted} accepted, {quarantined} quarantined", files.len());

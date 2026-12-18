@@ -79,7 +79,11 @@
     },
     "/space/heading": {
       "scheme": "RURITANIA",
-      "level": "OPEN"
+      "level": "OPEN",
+      "rel_to": [
+        "RUR",
+        "SYL"
+      ]
     }
   },
   "payload": {

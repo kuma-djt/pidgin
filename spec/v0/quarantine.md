@@ -48,7 +48,7 @@ A quarantine entry keeps the original bytes so nothing is lost and the record ca
 | `marking_control_unknown` | A dissemination control is not in the scheme. |
 | `marking_rel_to_unknown` | A REL TO code is not in the scheme. |
 | `marking_cross_scheme` | A field marking uses a different scheme from the record. |
-| `marking_above_record` | A field marking is higher than the record marking. |
+| `marking_above_record` | A field marking is above the record marking: a higher level, a REL TO code the record has and the field lacks, or a control the field has and the record lacks. |
 | `field_marking_target_missing` | A field marking points at a primitive the record does not carry. |
 | `reading_missing` | A declaration field lacks a required reading. |
 | `reading_unexpected` | A declaration field has a reading its target does not take. |
@@ -56,5 +56,9 @@ A quarantine entry keeps the original bytes so nothing is lost and the record ca
 | `evidence_dangling` | Evidence names a hypothesis that does not exist. |
 | `approval_without_evidence` | A field is `tested` or `approved` without the evidence that requires. |
 | `not_fictional` | A registry file in this repo holds a scheme not marked fictional. |
+| `equivalence_missing` | Egress: no signed equivalence from the record's scheme to the partner's. The record is held. |
+| `marking_not_representable` | Egress: the partner's scheme cannot represent a level, control or REL TO code. A field inside a held field carries its parent's code. |
+| `rel_to_excludes_partner` | Egress: the partner is not on the REL TO list, or there is no list. |
+| `release_invalid` | Egress: after holds and translation the record would fail validation (for example a held field the envelope requires). The record is held. |
 
 New codes may be added in a minor version. Consumers must treat an unrecognized code as a failure.
