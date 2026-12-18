@@ -46,6 +46,7 @@ jobs:
       - name: Fuzz
         env:
           PROPTEST_CASES: "100000"
+          PIDGIN_FUZZ_CASES: "100000"
         run: cargo test --locked --release --workspace --test fuzz
 
   determinism:
