@@ -46,6 +46,7 @@ jobs:
       - name: Fuzz
         env:
           PROPTEST_CASES: "100000"
+          PIDGIN_FUZZ_CASES: "100000"
         run: cargo test --locked --release --workspace --test fuzz
 
   determinism:
@@ -123,3 +124,8 @@ jobs:
             echo "A dependency builds native code. Ask before adding it."
             exit 1
           fi
+      - name: No crate outside ci/deps.allow
+        working-directory: .
+        run: |
+          # A new crate, direct or transitive, needs an edit to ci/deps.allow that review sees.
+          diff <(grep -oP '^name = "\K[^"]+' core/Cargo.lock | sort -u) ci/deps.allow

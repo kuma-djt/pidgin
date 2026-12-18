@@ -131,6 +131,15 @@ proptest! {
     }
 }
 
+/// CI's fuzz job claims a case count per property. Proptest falls back to 256 when
+/// PROPTEST_CASES does not parse, so check the count it actually runs.
+#[test]
+fn fuzz_runs_the_case_count_ci_claims() {
+    if let Ok(claimed) = std::env::var("PIDGIN_FUZZ_CASES") {
+        assert_eq!(ProptestConfig::default().cases.to_string(), claimed);
+    }
+}
+
 #[test]
 fn oversized_input_is_quarantined_unparsed() {
     let big = vec![b' '; MAX_RECORD_BYTES + 1];
@@ -247,7 +256,7 @@ mod engine {
                 }
             }
         }
-        assert!(cases > 4000 && released > 100, "{cases} cases, {released} released");
+        assert_eq!((cases, released), (4564, 1184), "{cases} cases, {released} released");
         let rules = ["equivalence_missing", "marking_not_representable", "rel_to_excludes_partner"];
         assert_eq!(codes_seen, rules.into_iter().collect(), "every hold rule is reached, and nothing else");
     }

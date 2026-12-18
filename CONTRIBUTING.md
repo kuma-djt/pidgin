@@ -21,7 +21,9 @@ PROPTEST_CASES=20000 cargo test --release --test fuzz
 | test (Linux, Windows) | Formatting, a clippy warning, or any test fails. Tests include every fixture's expected outcome and every spec example. |
 | fuzz | Any input makes the core or an adapter panic, or a quarantine has no reason. |
 | double-run hash | Two runs of `pidgin-admit`, or of `pidgin-adapt` over an adapter's fixtures, produce different output hashes. |
-| pure Rust | A dependency compiles or links native code. |
+| pure Rust | A dependency compiles or links native code, or `core/Cargo.lock` names a crate missing from `ci/deps.allow`. |
+| schemas | A committed document or a released envelope fails its published `spec/v0/*.schema.json`. |
+| PR gate | A claim in the PR body names no existing check, a review thread is unresolved, or the diff adds a shortcut. See [docs/pr-gate.md](docs/pr-gate.md). |
 | conformance tests | A file under `fixtures/` has no manifest entry, an entry has no file, or an origin is neither `synthetic` nor a public https source with a license. A registry file holds a scheme not marked `fictional`. |
 
 ## Content rules

@@ -1,0 +1,49 @@
+# PR gate
+
+Every pull request passes the same gate. Whatever a machine can check lives in CI and blocks the merge. The rest is a short list of review rules that a person or an agent applies in the same order every time.
+
+When a review misses something, add a row to the ledger below and close it with a check. Prefer a test or a CI step. A review rule is the fallback for what code cannot see.
+
+## What CI checks on every PR
+
+| Check | Where | Fails when |
+|---|---|---|
+| Claims are anchored | `pr-gate` job, `ci/pr_gate.py` | The PR body has no `## Claims` section, a claim has no `Anchor:`, or an anchor names no test function, CI job or file in the tree. |
+| Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Resolving sends no event, so rerun the job after resolving. |
+| No shortcuts | `pr-gate` job | An added line holds `todo!`, `unimplemented!`, `dbg!`, `#[allow(...)]`, TODO/FIXME/XXX, or a proptest case override. A line can keep one with `gate: allow <reason>` on it. |
+| Published schemas match | `schemas` job | Any example, fixture, declaration, adapter output or released envelope fails `spec/v0/*.schema.json`. |
+| Sweep size pinned | `record_markings_match_the_oracle_exhaustively` | The release sweep stops covering exactly 4,564 cases with 1,184 released. Changing the rules means changing these numbers on purpose. |
+| Fuzz case count is real | `fuzz_runs_the_case_count_ci_claims` | The fuzz job's proptest runs a different number of cases than it claims. |
+| No new crates | `pure-rust` job, `ci/deps.allow` | `core/Cargo.lock` names a crate that `ci/deps.allow` does not. |
+
+## Writing the PR body
+
+```markdown
+## Claims
+- One bad ADS-B aircraft is quarantined alone. Anchor: `a_quarantined_unit_goes_through_triage_on_its_own`
+- Declarations pass the published schema. Anchor: `schemas`
+
+## Not anchored yet
+- Adapter goldens come from the adapters themselves (G10).
+```
+
+Write the claims section again on each push. A claim with no check goes under `## Not anchored yet`, never under `## Claims`.
+
+## Review rules (what CI cannot see)
+
+1. Read every PR comment and review, bot findings first, before reading the diff.
+2. An anchor counts only if it checks against something outside the code: the published schemas, a spec's own test vectors, or values worked out by hand. A golden the code wrote for itself proves stability, not correctness.
+3. Code is written simple from the start. Fail the PR on a helper that duplicates one already in the tree, a path nothing reaches, or a layer with one caller. There is no separate cleanup pass.
+4. When a change was promised for review, post the diff and wait for a go before pushing.
+
+## Ledger of misses
+
+| Date | Miss | Now held by |
+|---|---|---|
+| 2026-12-17 | Pushed before the promised diff was shown. | Review rule 4 |
+| 2026-12-17 | A status message promised a test that did not exist. | Claims are anchored |
+| 2026-12-17 | Two false claims passed green CI: tests compared the code with itself, never with the published schemas. | `schemas` job, review rule 2 |
+| 2026-12-17 | Codex's two findings on PR 2 went unread; one was a real AIS truncation bug. | Review threads resolved, review rule 1 |
+| 2026-12-17 | PR descriptions kept numbers from before the fixes. | Claims are anchored, rewritten on each push |
+| 2026-12-18 | Sweep size, fuzz case count and "no new dependencies" were stated but not checked. | Sweep size pinned, fuzz case count, no new crates |
+| 2026-12-18 | The gate itself accepted any path on disk as an anchor and read only the first 100 review threads (Codex on PR 3). | Anchors must be tracked files; threads are read page by page |
