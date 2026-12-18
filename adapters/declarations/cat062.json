@@ -8,7 +8,7 @@
       "title": "EUROCONTROL Specification for Surveillance Data Exchange, ASTERIX Part 9, Category 062: SDPS System Track Data, edition 1.21",
       "url": "https://www.eurocontrol.int/publication/cat062-eurocontrol-specification-surveillance-data-exchange-asterix-part-9-category-062"
     },
-    "schema_hash": "sha256:4a7fbef53b8de8ca9b14b718d6a11ae5130dbbf88d8932cffe55172fecf36c5a"
+    "schema_hash": "sha256:41fd1b1a5c0ae12ea07184537c84f9dc98b992f92e2406e4a6c8d199a2fca6ff"
   },
   "target": {"spec_version": "0.2.0"},
   "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},

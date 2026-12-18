@@ -101,6 +101,57 @@ pub fn run(adapter: &dyn Adapter, src: &[u8], ctx: &Context, reg: &Registry) -> 
     report
 }
 
+/// A primitive the source format holds at a coarser step than the envelope gave it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Rounded {
+    /// Index of the record in the envelopes given.
+    pub record: usize,
+    /// Envelope pointer of the primitive.
+    pub pointer: &'static str,
+    pub value: f64,
+    /// What a reader of the encoded unit gets back. `None`: the format does not carry it.
+    pub written: Option<f64>,
+}
+
+/// The primitives an encoder writes at its field's step.
+const STEPPED: [&str; 5] = [
+    "/space/position/lat_deg",
+    "/space/position/lon_deg",
+    "/space/altitude/value_m",
+    "/space/speed_mps",
+    "/space/course/value_deg",
+];
+
+/// Encode `envelopes` and name every primitive that does not come back as given: decode the
+/// encoded unit and compare. Encoders round to the nearest step of the field; a value the
+/// format cannot hold at all is an encode error, as from [`Adapter::encode`].
+pub fn encode_reporting(
+    adapter: &dyn Adapter,
+    envelopes: &[Envelope],
+    ctx: &Context,
+) -> Result<(Vec<u8>, Vec<Rounded>), Vec<Reason>> {
+    let bytes = adapter.encode(envelopes)?;
+    let back = adapter.decode(&bytes, ctx)?;
+    let unread = |what: String| vec![crate::build::reason(pidgin_core::ReasonCode::BadFormat, "", what)];
+    if back.len() != envelopes.len() {
+        return Err(unread(format!("{} records encoded, {} read back", envelopes.len(), back.len())));
+    }
+    let mut rounded = Vec::new();
+    for (record, (env, unit)) in envelopes.iter().zip(&back).enumerate() {
+        let (Ok(given), Decoded::Envelope(read)) = (serde_json::to_value(env), unit) else {
+            return Err(unread(format!("record {record} does not read back")));
+        };
+        for pointer in STEPPED {
+            let Some(value) = given.pointer(pointer).and_then(serde_json::Value::as_f64) else { continue };
+            let written = read.pointer(pointer).and_then(serde_json::Value::as_f64);
+            if written != Some(value) {
+                rounded.push(Rounded { record, pointer, value, written });
+            }
+        }
+    }
+    Ok((bytes, rounded))
+}
+
 fn quarantine(raw: &[u8], mut reasons: Vec<Reason>) -> Outcome {
     reasons.sort();
     reasons.dedup();

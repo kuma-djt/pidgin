@@ -893,8 +893,10 @@ impl Adapter for Ais {
                 "course" => match &space.ok_or_else(need_space)?.course {
                     Tri::Present(c) if c.reference == Tri::Present("true".into()) => {
                         let deg = c.value_deg;
+                        // 359.95 and up round to 360.0, which is 0.0.
+                        let tenths = (deg * 10.0).round() as i64;
                         fit(
-                            (deg * 10.0).round() as i64,
+                            if tenths == 3600 { 0 } else { tenths },
                             0,
                             COURSE_NA - 1,
                             "/space/course/value_deg",

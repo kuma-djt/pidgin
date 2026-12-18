@@ -4,13 +4,13 @@
   "outcomes": [
     {
       "outcome": "accepted",
-      "input_sha256": "d1d3362f364c23361519cdb6436e8cd584ad3b177ef30de67f8658c39edafeb8",
+      "input_sha256": "dc8d83de2542119c41787a164588fb38b135718ae8ad45b476630906e18a68ff",
       "envelope": {
         "spec_version": "0.2.0",
-        "record_id": "01a27c26-19dc-7334-a2a6-8c962b1638ea",
+        "record_id": "01a27c26-19dc-7267-8ae4-6116fc78631d",
         "source": {
           "system": "cat062",
-          "schema_hash": "sha256:4a7fbef53b8de8ca9b14b718d6a11ae5130dbbf88d8932cffe55172fecf36c5a"
+          "schema_hash": "sha256:41fd1b1a5c0ae12ea07184537c84f9dc98b992f92e2406e4a6c8d199a2fca6ff"
         },
         "mapping": {
           "id": "cat062-to-pidgin",
@@ -52,7 +52,7 @@
           "chain": [
             {
               "step": "decode:cat062",
-              "mapping_hash": "sha256:626670e4cba94e8ddc94ec0ddf4d624c8e33f036c18c7b05b55af10efb74c961"
+              "mapping_hash": "sha256:81e1a97e907a04d838f141197dbfe8533f35b4b71101a373c4af51788b801d5d"
             }
           ]
         },
@@ -93,13 +93,13 @@
     },
     {
       "outcome": "accepted",
-      "input_sha256": "0ffca9075e4fb23b48d3c97e53ccbe857a2d20943d30dc9f1bcf3fd4111c3018",
+      "input_sha256": "32aa9175dbd022140b98be14c1ba25a63a2fd7dee2c610f51ca214150c2d93ba",
       "envelope": {
         "spec_version": "0.2.0",
-        "record_id": "01a27c26-19dc-7dd5-8b96-ce478172a765",
+        "record_id": "01a27c26-19dc-7f48-9c87-7eb4b84b876e",
         "source": {
           "system": "cat062",
-          "schema_hash": "sha256:4a7fbef53b8de8ca9b14b718d6a11ae5130dbbf88d8932cffe55172fecf36c5a"
+          "schema_hash": "sha256:41fd1b1a5c0ae12ea07184537c84f9dc98b992f92e2406e4a6c8d199a2fca6ff"
         },
         "mapping": {
           "id": "cat062-to-pidgin",
@@ -140,7 +140,7 @@
           "chain": [
             {
               "step": "decode:cat062",
-              "mapping_hash": "sha256:626670e4cba94e8ddc94ec0ddf4d624c8e33f036c18c7b05b55af10efb74c961"
+              "mapping_hash": "sha256:81e1a97e907a04d838f141197dbfe8533f35b4b71101a373c4af51788b801d5d"
             }
           ]
         },

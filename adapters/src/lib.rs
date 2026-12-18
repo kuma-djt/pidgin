@@ -27,7 +27,7 @@ use pidgin_core::{Envelope, Instant, Reason, Tri};
 use serde_json::Value;
 
 pub use fields::{FieldRule, Means, Special, Target};
-pub use roundtrip::{Difference, Report, RoundTrip, run};
+pub use roundtrip::{Difference, Report, RoundTrip, Rounded, encode_reporting, run};
 
 /// A public document an adapter is built from.
 #[derive(Debug, Clone, Copy)]

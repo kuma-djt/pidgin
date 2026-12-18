@@ -400,7 +400,7 @@ const FIELDS: &[FieldRule] = &[
     rule!(
         "/records/*/I185/derived_speed",
         Target::Primitive("space.speed"),
-        "Not a source field: speed derived from I062/185 as 0.25 * sqrt(Vx^2 + Vy^2) m/s. Not exactly invertible, so the encoder rebuilds I062/185 from Vx and Vy and checks that the speed agrees",
+        "Not a source field: speed derived from I062/185 as 0.25 * sqrt(Vx^2 + Vy^2) m/s. Not exactly invertible: the encoder keeps the source's Vx and Vy when speed and course agree with them, and otherwise rebuilds each from speed and course to the nearest 0.25 m/s",
         [special("missing", Means::Absent, "I062/185 not sent")]
     ),
     rule!(
@@ -715,6 +715,29 @@ fn atan(t: f64) -> f64 {
     if neg { -r } else { r }
 }
 
+/// Sine and cosine of `deg` degrees from IEEE basic operations only, for the reason given at
+/// [`atan`].
+fn sin_cos(deg: f64) -> (f64, f64) {
+    let d = deg.rem_euclid(360.0);
+    let quadrant = (d / 90.0).floor();
+    let x = (d - 90.0 * quadrant) * (std::f64::consts::PI / 180.0);
+    // Taylor series on [0, pi/2]; the 13th terms are far below the last place.
+    let (mut sin, mut cos, mut ts, mut tc) = (0.0, 0.0, x, 1.0);
+    for n in 0..13 {
+        sin += ts;
+        cos += tc;
+        let k = f64::from(2 * n + 1);
+        ts *= -x * x / ((k + 1.0) * (k + 2.0));
+        tc *= -x * x / (k * (k + 1.0));
+    }
+    match quadrant as u8 {
+        0 => (sin, cos),
+        1 => (cos, -sin),
+        2 => (-sin, -cos),
+        _ => (-cos, sin),
+    }
+}
+
 /// Speed (m/s) and, when moving, course (degrees from true north) for raw Vx (east) and Vy
 /// (north).
 fn speed_course(vx: i64, vy: i64) -> (f64, Option<f64>) {
@@ -934,39 +957,42 @@ fn encode_record(env: &Envelope, k: usize) -> Result<Vec<u8>, Reason> {
         }
     };
 
-    // I062/185 is rebuilt from Vx and Vy; speed and course must agree with them.
-    let velocity = match (ext("I185/VX"), ext("I185/VY")) {
-        (None, None) => None,
-        _ => Some((ext_int("I185/VX")?, ext_int("I185/VY")?)),
-    };
-    let (want_speed, want_course) = match velocity {
-        Some((vx, vy)) => {
-            let (s, c) = speed_course(vx, vy);
-            (Some(s), c)
-        }
-        None => (None, None),
-    };
-    let got_speed = match space.map(|s| &s.speed_mps) {
+    let speed = match space.map(|s| &s.speed_mps) {
         Some(Tri::Present(s)) => Some(*s),
         _ => None,
     };
-    let got_course = match space.map(|s| &s.course) {
+    let course = match space.map(|s| &s.course) {
         Some(Tri::Present(c)) if c.reference == Tri::Present("true".into()) => Some(c.value_deg),
         Some(Tri::Absent) | None => None,
         Some(_) => return Err(reason(ReasonCode::NotAllowedValue, "/space/course", "I062/185 gives a true course")),
     };
-    let agree = |a: Option<f64>, b: Option<f64>| match (a, b) {
-        (None, None) => true,
-        (Some(a), Some(b)) => close(a, b),
-        _ => false,
+    // I062/185 holds Vx and Vy, 0.25 m/s each. The source's own are kept when speed and course
+    // agree with them; otherwise each is rebuilt from speed and course to the nearest step.
+    let source = match (ext("I185/VX"), ext("I185/VY")) {
+        (None, None) => None,
+        _ => Some((ext_int("I185/VX")?, ext_int("I185/VY")?)),
     };
-    if !agree(want_speed, got_speed) || !agree(want_course, got_course) {
-        return Err(reason(
-            ReasonCode::NotAllowedValue,
-            "/space",
-            format!("speed and course do not agree with I062/185 Vx and Vy in {p}/I185"),
-        ));
-    }
+    let agrees = |(vx, vy): (i64, i64)| {
+        let (s, c) = speed_course(vx, vy);
+        let same = |a: Option<f64>, b: Option<f64>| a.zip(b).map_or(a == b, |(a, b)| close(a, b));
+        same(Some(s), speed) && same(c, course)
+    };
+    let velocity = match (speed, course) {
+        (None, None) => None,
+        _ if source.is_some_and(agrees) => source,
+        (Some(s), Some(c)) => {
+            let (sin, cos) = sin_cos(c);
+            Some(((s * sin / VEL_LSB_MPS).round() as i64, (s * cos / VEL_LSB_MPS).round() as i64))
+        }
+        (Some(0.0), None) => Some((0, 0)),
+        _ => {
+            return Err(reason(
+                ReasonCode::MissingRequired,
+                "/space",
+                "I062/185 Vx and Vy need both speed and a true course, or a speed of 0",
+            ));
+        }
+    };
 
     let mut present: Vec<usize> = Vec::new();
     let mut items: Vec<u8> = Vec::new();
@@ -997,6 +1023,8 @@ fn encode_record(env: &Envelope, k: usize) -> Result<Vec<u8>, Reason> {
                                 Raw::Int((position.map_or(0.0, |q| q.lon_deg) / LATLON_LSB_DEG).round() as i64)
                             }
                             "I130/ALT" => Raw::Int((altitude.unwrap_or(0.0) / ALT_LSB_M).round() as i64),
+                            "I185/VX" => Raw::Int(velocity.map_or(0, |v| v.0)),
+                            "I185/VY" => Raw::Int(velocity.map_or(0, |v| v.1)),
                             _ => match kind {
                                 Spare(_) => Raw::Int(0),
                                 Octal => Raw::Text(
