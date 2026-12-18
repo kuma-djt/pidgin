@@ -9,6 +9,17 @@ pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Compare `got` with the committed file at `rel`, or write it there when PIDGIN_BLESS=1.
+pub fn golden(rel: &str, got: &[u8]) {
+    let p = repo_root().join(rel);
+    if std::env::var_os("PIDGIN_BLESS").is_some_and(|v| v == "1") {
+        fs::write(&p, got).expect("write");
+        return;
+    }
+    let want = fs::read(&p).unwrap_or_default();
+    assert!(want == got, "{rel} is out of date; rerun with PIDGIN_BLESS=1 and review the diff");
+}
+
 pub fn read(rel: &str) -> Vec<u8> {
     let p = repo_root().join(rel);
     fs::read(&p).unwrap_or_else(|e| panic!("cannot read {}: {e}", p.display()))

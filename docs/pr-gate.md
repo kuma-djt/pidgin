@@ -49,3 +49,5 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-18 | The gate itself accepted any path on disk as an anchor and read only the first 100 review threads (Codex on PR 3). | Anchors must be tracked files; threads are read page by page |
 | 2026-12-18 | PR 3 merged before its CI finished. | Ruleset on `main`: required checks, resolved conversations, up-to-date branch |
 | 2026-12-18 | The CoT encoder wrote a known hae of 9,999,999 m as CoT's unknown marker, the same class as the AIS truncation. No review had checked the other encoders. | `cot_encode_never_writes_a_known_hae_as_unknown`, `adsb_encode_never_truncates_a_large_value` |
+| 2026-12-18 | Admit's JSON parse moved some decoded numbers by one place in the last digit, and the expected outputs, written by the code itself, recorded the moved value. | `an_off_grid_value_rounds_to_within_half_a_step`, serde_json `float_roundtrip` |
+| 2026-12-18 | Encoders rounded off-grid values with nothing reporting it, and CAT062 refused any velocity not from its own source. | `encode_reporting`, `an_off_grid_value_rounds_to_within_half_a_step` |

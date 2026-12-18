@@ -1,0 +1,82 @@
+{
+  "spec_version": "0.2.0",
+  "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607184",
+  "source": {
+    "system": "ais",
+    "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+  },
+  "mapping": {
+    "id": "ais-position-to-pidgin",
+    "version": 1
+  },
+  "identity": {
+    "entity_id": "track-999000001",
+    "kind": "track",
+    "crosswalk": [
+      {
+        "system": "ais",
+        "native_id": "999000001"
+      }
+    ]
+  },
+  "time": {
+    "observed_at": {
+      "s": 1797379200,
+      "ns": 0
+    },
+    "received_at": {
+      "s": 1797379201,
+      "ns": 500000000
+    },
+    "source_clock": "gps",
+    "valid_until": {
+      "$unknown": true
+    }
+  },
+  "space": {
+    "datum": "WGS84",
+    "position": {
+      "lat_deg": 21.3,
+      "lon_deg": -157.9
+    },
+    "altitude": {
+      "value_m": 0.0,
+      "reference": "MSL"
+    },
+    "course": {
+      "value_deg": 271.5,
+      "reference": "true"
+    },
+    "speed_mps": 6.2
+  },
+  "uncertainty": {
+    "cep_m": 10.0,
+    "confidence": 0.9
+  },
+  "provenance": {
+    "originator": {
+      "$unknown": true
+    },
+    "chain": [
+      {
+        "step": "ingest",
+        "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+      }
+    ]
+  },
+  "releasability": {
+    "scheme": "RURITANIA",
+    "level": "GUARDED",
+    "dissem": [],
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "payload": {
+    "content_type": "text/plain",
+    "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+    "extensions": {
+      "/nav_status": "under way using engine"
+    }
+  }
+}

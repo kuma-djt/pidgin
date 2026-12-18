@@ -396,3 +396,26 @@ fn adsb_encode_never_truncates_a_large_value() {
         assert_eq!(v["space"]["altitude"]["value_m"].as_f64(), Some(m), "{m} m");
     }
 }
+
+/// pidgin-adapt's exact output over each adapter's fixtures, summary line included, checked on
+/// every OS CI runs. The double-run hash job shows two runs agree; this shows they agree with
+/// a reviewed answer.
+#[test]
+fn pidgin_adapt_output_matches_the_committed_answer_for_each_adapter() {
+    for a in all() {
+        let id = a.id();
+        let dir = format!("fixtures/adapters/{id}/in");
+        let args = ["--adapter", id, "--registry", "spec/v0/examples/registry.fictional.json"];
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"))
+            .args(args)
+            .args(["--context", "fixtures/adapters/context.json", &dir])
+            .current_dir(repo_root())
+            .output()
+            .expect("runs");
+        assert!(out.status.success(), "{id}: {}", String::from_utf8_lossy(&out.stderr));
+        golden(
+            &format!("fixtures/cli/pidgin-adapt-{id}.out"),
+            &[out.stdout, b"--- stderr ---\n".to_vec(), out.stderr].concat(),
+        );
+    }
+}
