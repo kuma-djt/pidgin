@@ -849,14 +849,27 @@ impl Adapter for Ais {
             _ => None,
         };
         let need_space = || vec![reason(ReasonCode::MissingRequired, "/space", "a position report needs space")];
+        // A present value must encode to a real value of its field: not past the field's width
+        // and not onto a sentinel, which a reader would take for "not available".
+        let fit = |raw: i64, min: i64, max: i64, p: &str, what: &str| -> Result<Raw, Vec<Reason>> {
+            if (min..=max).contains(&raw) {
+                Ok(Raw::Int(raw))
+            } else {
+                Err(vec![reason(ReasonCode::OutOfRange, p, format!("{what} cannot be encoded as an AIS value"))])
+            }
+        };
         let mut w = BitWriter::new();
         for (name, kind) in layout {
             let v: Raw = match *name {
                 "mmsi" => Raw::Int(mmsi),
                 "lat" | "lon" => match &space.ok_or_else(need_space)?.position {
                     Tri::Present(p) => {
-                        let deg = if *name == "lat" { p.lat_deg } else { p.lon_deg };
-                        Raw::Int((deg * LATLON_PER_DEG).round() as i64)
+                        let (deg, max, ptr) = if *name == "lat" {
+                            (p.lat_deg, 90 * 600_000, "/space/position/lat_deg")
+                        } else {
+                            (p.lon_deg, 180 * 600_000, "/space/position/lon_deg")
+                        };
+                        fit((deg * LATLON_PER_DEG).round() as i64, -max, max, ptr, &format!("{deg} degrees"))?
                     }
                     Tri::Unknown => Raw::Int(ext_int(&format!("/msg/{name}")).unwrap_or(if *name == "lat" {
                         LAT_NA
@@ -866,13 +879,27 @@ impl Adapter for Ais {
                     Tri::Absent => return Err(need_space()),
                 },
                 "speed" => match &space.ok_or_else(need_space)?.speed_mps {
-                    Tri::Present(mps) => Raw::Int((mps / MPS_PER_KN * 10.0).round() as i64),
+                    // 1022 means "102.2 knots or more" and 1023 "not available": a value stops at 1021.
+                    Tri::Present(mps) => fit(
+                        (mps / MPS_PER_KN * 10.0).round() as i64,
+                        0,
+                        SPEED_NA - 2,
+                        "/space/speed_mps",
+                        &format!("{mps} m/s"),
+                    )?,
                     Tri::Unknown => Raw::Int(ext_int("/msg/speed").unwrap_or(SPEED_NA)),
                     Tri::Absent => return Err(need_space()),
                 },
                 "course" => match &space.ok_or_else(need_space)?.course {
                     Tri::Present(c) if c.reference == Tri::Present("true".into()) => {
-                        Raw::Int((c.value_deg * 10.0).round() as i64)
+                        let deg = c.value_deg;
+                        fit(
+                            (deg * 10.0).round() as i64,
+                            0,
+                            COURSE_NA - 1,
+                            "/space/course/value_deg",
+                            &format!("{deg} degrees"),
+                        )?
                     }
                     Tri::Present(_) => {
                         return Err(vec![reason(
@@ -900,8 +927,16 @@ impl Adapter for Ais {
                 }
             };
             match (kind, v) {
-                (U(n), Raw::Int(i)) => w.u(i as u64, *n),
-                (I(n), Raw::Int(i)) => w.i(i, *n),
+                // Never write only the low bits of a value too wide for its field.
+                (U(n), Raw::Int(i)) if i >= 0 && (*n >= 64 || (i as u64) >> n == 0) => w.u(i as u64, *n),
+                (I(n), Raw::Int(i)) if *n >= 64 || (-(1i64 << (n - 1))..(1i64 << (n - 1))).contains(&i) => w.i(i, *n),
+                (U(n) | I(n), Raw::Int(i)) => {
+                    return Err(vec![reason(
+                        ReasonCode::OutOfRange,
+                        &format!("/msg/{name}"),
+                        format!("{i} does not fit in {n} bits"),
+                    )]);
+                }
                 (T(n), Raw::Text(s)) => {
                     let chars: Vec<u8> = s.bytes().collect();
                     if chars.len() * 6 != *n {

@@ -290,3 +290,43 @@ fn a_record_id_never_names_two_different_records() {
     // in the same place: the same record. Its record 1 sits at index 2 there, so it differs.
     assert_eq!(shared, 1, "only the deliberate repeat shares an ID");
 }
+
+/// The AIS encoder never writes a value it cannot represent: a speed or course past its field,
+/// or one that would land on a sentinel, is an encode error, never the low bits of the value
+/// or "not available". Every speed it does write decodes back to the same tenth of a knot.
+#[test]
+fn ais_encode_refuses_values_its_fields_cannot_hold() {
+    let a = by_id("ais").expect("ais");
+    let src = read("fixtures/adapters/ais/in/type1-under-way.nmea");
+    let decoded = a.decode(&src, &context()).expect("decodes");
+    let pidgin_adapters::Decoded::Envelope(v) = &decoded[0] else { panic!("envelope") };
+    let base = match pidgin_core::admit(&serde_json::to_vec(v).unwrap(), &registry()) {
+        Outcome::Accepted { envelope, .. } => *envelope,
+        other => panic!("{:?}", other.reasons()),
+    };
+    let with_speed = |mps: f64| {
+        let mut e = base.clone();
+        let pidgin_core::Tri::Present(s) = &mut e.space else { panic!("space") };
+        s.speed_mps = pidgin_core::Tri::Present(mps);
+        e
+    };
+    let kn = 1852.0 / 3600.0;
+    for (mps, ok) in [(100.0, false), (102.2 * kn, false), (102.3 * kn, false), (102.1 * kn, true), (0.0, true)] {
+        let out = a.encode(&[with_speed(mps)]);
+        assert_eq!(out.is_ok(), ok, "{mps} m/s: {out:?}");
+        if let Err(r) = &out {
+            assert!(r.iter().any(|r| r.code.as_str() == "out_of_range" && r.path == "/space/speed_mps"), "{r:?}");
+        }
+    }
+    let mut written = 0;
+    for tenth in 0..=1021 {
+        let mps = f64::from(tenth) / 10.0 * kn;
+        let bytes = a.encode(&[with_speed(mps)]).expect("in range");
+        let back = a.decode(&bytes, &context()).expect("decodes");
+        let pidgin_adapters::Decoded::Envelope(v) = &back[0] else { panic!("envelope") };
+        let got = v["space"]["speed_mps"].as_f64().expect("speed");
+        assert_eq!((got / kn * 10.0).round() as i64, i64::from(tenth), "{tenth} tenths of a knot");
+        written += 1;
+    }
+    assert_eq!(written, 1022);
+}
