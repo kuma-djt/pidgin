@@ -46,8 +46,9 @@ def claims_section(body):
 
 
 def known_anchors():
-    """Test and function names in Rust code, CI job ids and job names."""
-    names = set()
+    """Test and function names in Rust code, CI job ids and job names, and tracked files."""
+    tracked = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
+    names = set(tracked.splitlines())
     for path in glob.glob("core/**/*.rs", recursive=True) + glob.glob("adapters/**/*.rs", recursive=True):
         with open(path, encoding="utf-8") as f:
             names.update(re.findall(r"\bfn\s+([A-Za-z0-9_]+)", f.read()))
@@ -73,26 +74,35 @@ def check_claims(body):
             errors.append(f"claim names no anchor: {claim}")
             continue
         for name in NAME.findall(m.group(1)):
-            if name not in known and not os.path.exists(name):
+            if name not in known:
                 errors.append(f"anchor `{name}` is not a test, CI job or file in this tree: {claim}")
     return errors
 
 
 def check_threads(repo, number, token):
     owner, name = repo.split("/")
-    query = """query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){
-      reviewThreads(first:100){nodes{isResolved path comments(first:1){nodes{author{login} body}}}}}}}"""
-    req = urllib.request.Request(
-        "https://api.github.com/graphql",
-        data=json.dumps({"query": query, "variables": {"o": owner, "n": name, "p": number}}).encode(),
-        headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req) as resp:
-        data = json.load(resp)
-    if "errors" in data:
-        return [f"could not read review threads: {data['errors']}"]
+    query = """query($o:String!,$n:String!,$p:Int!,$after:String){repository(owner:$o,name:$n){
+      pullRequest(number:$p){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}
+      nodes{isResolved path comments(first:1){nodes{author{login} body}}}}}}}"""
+    threads, after = [], None
+    while True:
+        variables = {"o": owner, "n": name, "p": number, "after": after}
+        req = urllib.request.Request(
+            "https://api.github.com/graphql",
+            data=json.dumps({"query": query, "variables": variables}).encode(),
+            headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req) as resp:
+            data = json.load(resp)
+        if "errors" in data:
+            return [f"could not read review threads: {data['errors']}"]
+        page = data["data"]["repository"]["pullRequest"]["reviewThreads"]
+        threads += page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            break
+        after = page["pageInfo"]["endCursor"]
     errors = []
-    for t in data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]:
+    for t in threads:
         if not t["isResolved"]:
             first = t["comments"]["nodes"][0]
             who = (first["author"] or {}).get("login", "?")

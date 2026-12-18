@@ -46,3 +46,4 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-17 | Codex's two findings on PR 2 went unread; one was a real AIS truncation bug. | Review threads resolved, review rule 1 |
 | 2026-12-17 | PR descriptions kept numbers from before the fixes. | Claims are anchored, rewritten on each push |
 | 2026-12-18 | Sweep size, fuzz case count and "no new dependencies" were stated but not checked. | Sweep size pinned, fuzz case count, no new crates |
+| 2026-12-18 | The gate itself accepted any path on disk as an anchor and read only the first 100 review threads (Codex on PR 3). | Anchors must be tracked files; threads are read page by page |
