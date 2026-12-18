@@ -20,6 +20,7 @@ from referencing import Registry, Resource
 SCHEMA_MUST_REJECT = [
     "fixtures/conformance/malformed/extension-integer-above-2-53.json",
     "fixtures/conformance/malformed/extension-key-not-pointer.json",
+    "fixtures/conformance/malformed/spec-version-0.1.0.json",
     "fixtures/conformance/malformed/spec-version-wrong.json",
 ]
 

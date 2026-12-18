@@ -1240,6 +1240,18 @@
       }
     },
     {
+      "path": "conformance/malformed/spec-version-0.1.0.json",
+      "origin": {
+        "synthetic": "synthetic: written for this repo; conformance/valid/ais-track.json as a 0.1.0 record, with 0.1.0 integer-nanosecond times"
+      },
+      "expect": {
+        "quarantined": [
+          "unsupported_version",
+          "not_object"
+        ]
+      }
+    },
+    {
       "path": "conformance/malformed/spec-version-wrong.json",
       "origin": {
         "synthetic": "synthetic: written for this repo; mutation of conformance/valid/ais-track.json"
