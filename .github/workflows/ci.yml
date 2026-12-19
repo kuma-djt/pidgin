@@ -125,7 +125,8 @@ jobs:
       - name: Install the outside decoders and ZMeta's validator (CI only; not a dependency of any crate)
         run: |
           python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
-            "jsonschema==4.26.0" "referencing==0.37.0" "pyyaml==6.0.5" "cbor2==6.3.0"
+            "jsonschema==4.26.0" "referencing==0.37.0" "pyyaml==6.0.5" "cbor2==6.3.0" \
+            "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511"
       - name: Fetch ZMeta at the pinned release
         run: ci/zmeta/fetch.sh "$RUNNER_TEMP/zmeta"
       - name: Build pidgin-zmeta
