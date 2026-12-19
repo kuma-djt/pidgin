@@ -110,6 +110,56 @@ jobs:
           core/target/release/pidgin-release --registry $reg --partner RUR --scheme RURITANIA $inputs > release-rur.json
           python ci/check_schemas.py release-syl.json release-rur.json
 
+  tak:
+    name: TAK Server reads Pidgin output
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: .
+    env:
+      # The official TAK Server (GPL-3.0): built here, never committed. Bump on purpose.
+      TAK_REPO: https://github.com/TAK-Product-Center/Server
+      TAK_COMMIT: 5187abd46d827d37cfc5708805eced197a837e49
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install the outside decoders (CI only; MIT; not a dependency of any crate)
+        run: python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0"
+      - name: Fetch TAK Server source
+        run: |
+          git init -q tak-server && cd tak-server
+          git fetch -q --depth 1 "$TAK_REPO" "$TAK_COMMIT" && git checkout -q FETCH_HEAD
+      - uses: actions/cache@v4
+        id: takbuild
+        with:
+          path: |
+            tak-server/src/takserver-core/build/libs
+            tak-server/src/takserver-schemamanager/build/libs
+          key: tak-server-${{ env.TAK_COMMIT }}
+      - name: Build TAK Server
+        if: steps.takbuild.outputs.cache-hit != 'true'
+        working-directory: tak-server/src
+        env:
+          DISABLE_ESLINT_PLUGIN: "true"
+        run: ./gradlew --no-daemon -q :takserver-core:bootWar :takserver-schemamanager:shadowJar
+      - name: Build pidgin-tak
+        run: cargo build --manifest-path core/Cargo.toml --locked --release --bin pidgin-tak
+      - name: Start TAK Server
+        run: ci/tak/serve.sh tak-server "$RUNNER_TEMP/takrun"
+      - name: Every feed through TAK over TLS, read back and checked
+        run: ci/tak/prove.sh core/target/release/pidgin-tak "$RUNNER_TEMP/takrun/certs/files" "$RUNNER_TEMP/prove"
+      - name: TAK logs
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP"/takrun/*.log || true
+
   pure-rust:
     name: dependencies are pure Rust
     runs-on: ubuntu-latest

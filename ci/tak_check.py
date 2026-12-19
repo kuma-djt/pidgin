@@ -1,0 +1,310 @@
+"""Read back what a real TAK Server relayed and check it against the sources.
+
+CI only, like ci/check_schemas.py: the decoders here are not dependencies of any crate, and
+none of them is Pidgin's. Each source is decoded by an outside decoder (pyais for AIS,
+libasterix for ASTERIX CAT062, takproto for CoT, the JSON parser for readsb's already-decoded
+JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
+look up which source record an event claims to be (its record ID).
+
+    tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
+    tak_check.py check --readback FILE --context FILE --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
+
+The check fails (exit 1) unless, for every feed:
+  C1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
+     refused, and every record sent is relayed by TAK exactly once;
+  C2 TAK shows what the source said: identity, position, altitude, course, speed and time match
+     the outside decode within the field's resolution, and what the source did not know or did
+     not send is named in <__pidgin>, never shown as a value;
+  C3 markings hold: every event carries the record's marking, no held record reaches TAK, and
+     no event or detail element appears that was not sent.
+"""
+
+import argparse
+import json
+import math
+import re
+import socket
+import ssl
+import sys
+import time
+import xml.etree.ElementTree as ET
+from decimal import Decimal
+
+import takproto
+from pyais import decode as ais_decode
+from asterix.base import Bits, RawDatablock
+import asterix.generated as asterix_gen
+
+UNKNOWN = 9999999.0
+KNOT = 1852 / 3600
+FOOT = 0.3048
+# Detail elements a TAK Server adds to what it relays.
+SERVER_DETAIL = {"_flow-tags_"}
+
+
+def listen(a):
+    ctx = ssl.create_default_context(cafile=a.ca)
+    ctx.load_cert_chain(a.cert, a.key)
+    end = time.monotonic() + a.seconds
+    with socket.create_connection((a.host, a.port)) as raw, ctx.wrap_socket(raw, server_hostname=a.server_name) as s:
+        s.settimeout(1)
+        with open(a.out, "wb") as out:
+            print("listening", flush=True)
+            while time.monotonic() < end:
+                try:
+                    chunk = s.recv(65536)
+                except socket.timeout:
+                    continue
+                if not chunk:
+                    break
+                out.write(chunk)
+                out.flush()
+
+
+# --- outside decoders: one list of expected records per source unit, or None if unreadable
+
+
+def expect(lat, lon, pos_tol, uid, hae=None, alt_state="absent", alt_tol=0.0, course=None, speed=None,
+           tol=1e-9, time_ms=None, observed="present"):
+    return dict(uid=uid, lat=lat, lon=lon, pos_tol=pos_tol, hae=hae, alt_state=alt_state, alt_tol=alt_tol,
+                course=course, speed=speed, tol=tol, time_ms=time_ms, observed=observed)
+
+
+def decode_ais(raw):
+    lines = [l for l in raw.decode("ascii").splitlines() if l.strip()]
+    msg = ais_decode(*lines, error_if_checksum_invalid=True).asdict()
+    lat, lon = msg.get("lat"), msg.get("lon")
+    speed = msg.get("speed")
+    course = msg.get("course")
+    return [expect(lat, lon, 1 / 600000, f"ais:{msg['mmsi']}",
+                   course=None if course in (None, 360.0) else course,
+                   speed=None if speed in (None, 102.3, 102.2) else speed * KNOT,
+                   tol=0.05 * KNOT, observed="unknown")]
+
+
+def decode_adsb(raw):
+    # Decimals, so now - seen_pos is exact. readsb's README gives both in seconds; an
+    # observation time finer than a nanosecond cannot be held, so it is unknown.
+    doc = json.loads(raw, parse_float=Decimal)
+    now = doc.get("now")
+    out = []
+    for a in doc["aircraft"]:
+        alt = a.get("alt_geom", "missing")
+        seen = a.get("seen_pos")
+        number = lambda v: isinstance(v, (int, Decimal)) and not isinstance(v, bool)
+        t = now - seen if number(now) and number(seen) else None
+        time_ms = int(t * 1000) if t is not None and t >= 0 and (t * 10**9) % 1 == 0 else None
+        out.append(expect(
+            float(a["lat"]) if number(a.get("lat")) else None, float(a["lon"]) if number(a.get("lon")) else None,
+            1e-9, f"adsb:{a.get('hex')}",
+            hae=float(alt) * FOOT if number(alt) else None,
+            alt_state="present" if number(alt) else ("unknown" if alt is None else "absent"),
+            alt_tol=1e-6,
+            course=float(a["track"]) if number(a.get("track")) else None,
+            speed=float(a["gs"]) * KNOT if number(a.get("gs")) else None,
+            time_ms=time_ms,
+            observed="present" if time_ms is not None else "unknown",
+        ))
+    return out
+
+
+CAT062 = asterix_gen.Cat_062_1_21
+
+
+def decode_cat062(raw):
+    blocks = RawDatablock.parse(Bits.from_bytes(raw))
+    if isinstance(blocks, ValueError) or len(blocks) != 1 or blocks[0].get_category() != 62:
+        return None
+    records = CAT062.cv_uap.parse(blocks[0].get_raw_records())
+    if isinstance(records, ValueError):
+        return None
+    out = []
+    for r in records:
+        sid = r.get_item("010").variation
+        trk = r.get_item("040")
+        pos = r.get_item("105")
+        alt = r.get_item("130")
+        vel = r.get_item("185")
+        q = lambda item, name, unit: item.variation.get_item(name).variation.content.as_quantity(unit)
+        course = speed = None
+        if vel is not None:
+            vx, vy = q(vel, "VX", "m/s"), q(vel, "VY", "m/s")
+            speed = math.hypot(vx, vy)
+            course = math.degrees(math.atan2(vx, vy)) % 360 if (vx, vy) != (0, 0) else None
+        out.append(expect(
+            q(pos, "LAT", "°") if pos else None, q(pos, "LON", "°") if pos else None, 180 / 2**25,
+            f"cat062:{sid.get_item('SAC').as_uint()}/{sid.get_item('SIC').as_uint()}/{trk.as_uint() if trk else None}",
+            hae=alt.variation.content.as_quantity("ft") * FOOT if alt else None,
+            alt_state="present" if alt else "absent", alt_tol=6.25 * FOOT / 2,
+            course=course, speed=speed, tol=1e-6, observed="unknown",
+        ))
+    return out
+
+
+def decode_cot(raw):
+    ev = takproto.functions.xml2message(raw).cotEvent
+    xml = ET.fromstring(raw)
+    track = xml.find("detail/track")
+    attr = lambda name: float(track.get(name)) if track is not None and track.get(name) else None
+    hae = ev.hae if ev.hae != UNKNOWN else None
+    detail = xml.find("detail")
+    out = expect(ev.lat, ev.lon, 1e-9, ev.uid, hae=hae, alt_state="present" if hae is not None else "unknown",
+                 alt_tol=1e-9, course=attr("course"), speed=attr("speed"), time_ms=ev.startTime)
+    out["detail"] = sorted(c.tag for c in detail) if detail is not None else []
+    return [out]
+
+
+DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot}
+
+
+def outside(adapter, path):
+    try:
+        with open(path, "rb") as f:
+            return DECODERS[adapter](f.read())
+    except Exception:  # the outside decoder cannot read the unit: Pidgin must quarantine it whole
+        return None
+
+
+# --- the check
+
+
+def ms(t):
+    return t["s"] * 1000 + t["ns"] // 1_000_000
+
+
+def check(a):
+    fail = []
+    with open(a.context) as f:
+        ctx = json.load(f)
+    marking = ctx["marking"]
+
+    events = {}
+    with open(a.readback, "rb") as f:
+        stream = f.read()
+    for xml in re.findall(rb"<event\b.*?</event>", stream, re.S):
+        msg = takproto.functions.xml2message(xml)
+        ev = msg.cotEvent
+        if ev.type.startswith("t-x-"):
+            continue  # TAK protocol control (ping, version), not data
+        tags = ET.fromstring("<d>" + ev.detail.xmlDetail + "</d>")
+        tag = tags.find("__pidgin")
+        if tag is None:
+            fail.append(f"C3 TAK relayed an event Pidgin did not send: uid {ev.uid}")
+            continue
+        # The same record in two source units has one record ID, and is sent once per unit.
+        events.setdefault(tag.get("record_id"), []).append((ev, tag, ET.fromstring(xml)))
+
+    counts = {}
+    for kind, specs in (("sent", a.sent), ("held", a.held)):
+        for spec in specs:
+            adapter, path = spec.split("=", 1)
+            c = counts.setdefault(f"{kind} {adapter}", {"in": 0, "sent": 0, "quarantined": 0, "held": 0, "refused": 0})
+            with open(path) as f:
+                for line in f:
+                    unit = json.loads(line)
+                    recs = unit["records"]
+                    expected = outside(adapter, unit["input"])
+                    n = len(expected) if expected is not None else 1
+                    c["in"] += n
+                    whole = len(recs) == 1 and recs[0]["result"] == "quarantined"
+                    if not whole and len(recs) != n:
+                        fail.append(f"C1 {unit['input']}: outside decoder reads {n} records, Pidgin accounts for {len(recs)}")
+                        continue
+                    for i, r in enumerate(recs):
+                        c[r["result"]] += n if whole else 1
+                        if r["result"] != "quarantined" and not whole and expected is None:
+                            fail.append(f"C1 {unit['input']}: Pidgin {r['result']} a record the outside decoder cannot read")
+                        if r["result"] in ("quarantined", "held", "refused") and not r.get("reasons"):
+                            fail.append(f"C1 {unit['input']}#{i}: {r['result']} with no reason")
+                        rid = r.get("record_id")
+                        if r["result"] != "sent":
+                            if rid in events:
+                                fail.append(f"C3 {unit['input']}#{i}: {r['result']} record {rid} reached TAK")
+                            continue
+                        if kind == "held":
+                            fail.append(f"C3 {unit['input']}#{i}: the held run sent a record")
+                        if not events.get(rid):
+                            fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send")
+                            continue
+                        fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, ctx)
+    for rid, left in events.items():
+        if left:
+            fail.append(f"C3 TAK relayed record {rid} {len(left)} more time(s) than it was sent")
+
+    print(json.dumps({"counts": counts, "failures": len(fail)}, indent=2))
+    for f in fail:
+        print("FAIL", f)
+    return 1 if fail else 0
+
+
+def compare(where, adapter, exp, relayed, marking, ctx):
+    ev, tag, xml = relayed
+    out = []
+
+    def near(name, got, want, tol):
+        if want is None or got is None or abs(got - want) > tol:
+            out.append(f"C2 {where}: {name} at TAK {got}, source {want} (tolerance {tol})")
+
+    names = lambda attr: (tag.get(attr) or "").split()
+    if ev.uid != exp["uid"]:
+        out.append(f"C2 {where}: uid at TAK {ev.uid!r}, source {exp['uid']!r}")
+    near("lat", ev.lat, exp["lat"], exp["pos_tol"])
+    near("lon", ev.lon, exp["lon"], exp["pos_tol"])
+    if exp["alt_state"] == "present":
+        near("hae", ev.hae, exp["hae"], exp["alt_tol"])
+    elif ev.hae != UNKNOWN or (adapter != "cot" and "/space/altitude" not in names(exp["alt_state"])):
+        out.append(f"C2 {where}: altitude {exp['alt_state']} at the source, TAK shows hae {ev.hae} "
+                   f"and <__pidgin> {exp['alt_state']}={tag.get(exp['alt_state'])!r}")
+    track = xml.find("detail/track")
+    for name in ("course", "speed"):
+        got = track.get(name) if track is not None else None
+        if exp[name] is None:
+            if got is not None:
+                out.append(f"C2 {where}: TAK shows {name} {got}; the source sent none")
+        else:
+            near(name, float(got) if got is not None else None, exp[name], exp["tol"])
+    if exp["observed"] == "unknown":
+        want = ms(ctx["received_at"])
+        if "/time/observed_at" not in names("unknown"):
+            out.append(f"C2 {where}: source time is unknown but <__pidgin> does not say so")
+    else:
+        want = exp["time_ms"]
+    # TAK Server rewrites time to when it took the event and keeps start. Pidgin writes start
+    # equal to time; a CoT source's own start goes back out as written.
+    if want is not None and abs(ev.startTime - want) > 1:
+        out.append(f"C2 {where}: start at TAK {ev.startTime} ms, source {want} ms")
+
+    m = tag.find("marking")
+    got = None if m is None else {k: m.get(k) for k in ("scheme", "level", "rel_to")}
+    want = {"scheme": marking["scheme"], "level": marking["level"], "rel_to": " ".join(marking.get("rel_to", [])) or None}
+    if got != want:
+        out.append(f"C3 {where}: marking at TAK {got}, record marking {want}")
+    allowed = SERVER_DETAIL | {"__pidgin"} | (set(exp["detail"]) if adapter == "cot" else {"track"})
+    extra = {c.tag for c in xml.find("detail")} - allowed
+    if extra:
+        out.append(f"C3 {where}: detail elements at TAK that were not sent: {sorted(extra)}")
+    return out
+
+
+def main():
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(dest="cmd", required=True)
+    l = sub.add_parser("listen")
+    for name in ("out", "host", "server-name", "ca", "cert", "key"):
+        l.add_argument(f"--{name}", required=True)
+    l.add_argument("--port", type=int, required=True)
+    l.add_argument("--seconds", type=float, required=True)
+    c = sub.add_parser("check")
+    c.add_argument("--readback", required=True)
+    c.add_argument("--context", required=True)
+    c.add_argument("--sent", nargs="+", required=True)
+    c.add_argument("--held", nargs="+", default=[])
+    a = p.parse_args()
+    if a.cmd == "listen":
+        listen(a)
+        return 0
+    return check(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
