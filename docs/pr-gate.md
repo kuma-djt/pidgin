@@ -10,12 +10,37 @@ When a review misses something, add a row to the ledger below and close it with 
 |---|---|---|
 | Claims are anchored | `pr-gate` job, `ci/pr_gate.py` | The PR body has no `## Claims` section, a claim has no `Anchor:`, or an anchor names no test function, CI job or file in the tree. |
 | Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Resolving sends no event, so rerun the job after resolving. |
+| Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the PR has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. If Codex never starts, comment `@codex review`. |
 | No shortcuts | `pr-gate` job | An added line holds `todo!`, `unimplemented!`, `dbg!`, `#[allow(...)]`, TODO/FIXME/XXX, or a proptest case override. A line can keep one with `gate: allow <reason>` on it. |
 | Published schemas match | `schemas` job | Any example, fixture, declaration, adapter output or released envelope fails `spec/v0/*.schema.json`. |
 | Sweep size pinned | `record_markings_match_the_oracle_exhaustively` | The release sweep stops covering exactly 4,564 cases with 1,184 released. Changing the rules means changing these numbers on purpose. |
+| The gate does what it says | `pr-gate` job, `ci/test_pr_gate.py` | Hard stops, Codex's status, newest-run selection or the shortcut check stop matching hand-written diffs, comments and check runs. |
 | Fuzz case count is real | `fuzz_runs_the_case_count_ci_claims` | The fuzz job's proptest runs a different number of cases than it claims. |
 | No new crates | `pure-rust` job, `ci/deps.allow` | `core/Cargo.lock` names a crate that `ci/deps.allow` does not. |
 | TAK reads what was sent | `tak` job, `ci/tak_check.py` | On the official TAK Server, over TLS, a record is missing, duplicated or unaccounted for, an event carries anything the record did not hold, a position, altitude, course, speed, time or marking differs from what outside decoders (pyais, libasterix, takproto, pymavlink, JSON) read in the source, an MSL altitude shows as hae, or a held record reaches TAK. The MAVLink feed is a fresh ArduPilot SITL flight, every frame kept. |
+
+## Ready to merge means GitHub says so
+
+A PR is ready only when GitHub shows it, never on local results:
+
+```sh
+python3 ci/pr_gate.py --ready N
+```
+
+It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the newest run of every check on the head commit is green (an older red run doesn't count, a newer one does), and Codex's review has finished. Exit 0: ready, no hard stops. Exit 2: ready, and a maintainer merges it. Exit 1: not ready, with the reasons.
+
+## Hard stops
+
+However green the checks, these always wait for a maintainer to merge by hand. The gate lists them on every run and `--ready` exits 2 for them. They never fail the gate.
+
+| Hard stop | Found by |
+|---|---|
+| A dependency | A change to `ci/deps.allow` or any `Cargo.toml`, or an added `pip install` in a workflow. |
+| A `gate: allow` exception | An added line holding `gate: allow`. |
+| A standing rule or rule exception | A change to `docs/standing-rules.md`. |
+| The spec or its version | A change under `spec/`, or a changed line naming `SPEC_VERSION`. |
+| Markings code | A change to `release.rs` or `registry.rs` in `pidgin-core`, or a changed Rust line that mentions a marking. |
+| The gate itself | A change to `ci/pr_gate.py` or `.github/workflows/pr-gate.yml`. |
 
 ## Writing the PR body
 
@@ -57,3 +82,5 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-19 | TAK egress put a second `<detail>` after a CoT detail closed with white space (`</detail >`), and appended a second `<__pidgin>` to a source that already had one (Codex on PR 6). | `the_tag_goes_inside_a_detail_closed_with_white_space`, `a_source_already_carrying_pidgin_metadata_is_refused` |
 | 2026-12-19 | ArduPilot sends GLOBAL_POSITION_INT as 0, 0 before its first fix, and MAVLink defines no unknown value; read as a point, it would have put the drone at 0, 0 in ATAK. Found by the first local SITL flight, not a fixture. | `/payload/lat` field rule (0 with lon 0 is unknown), fixture `v2-no-position-yet.bin`, `tak` job flies SITL on every run |
 | 2026-12-19 | The MAVLink encoder refused alt = -2147483648 mm, a value decode accepts, by checking it as symmetric (Codex on PR 7). | `mavlink_encode_keeps_the_full_altitude_range` |
+| 2026-12-19 | PR 6 was called ready while GitHub showed it unable to merge: a stale red `pr gate` run, checked locally, not on GitHub. | `--ready`: `mergeable_state` clean and the newest run of every check green |
+| 2026-12-19 | Codex found real bugs on PR 6 and PR 7, and nothing made a merge wait for its review. | Codex has reviewed |
