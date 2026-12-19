@@ -23,6 +23,8 @@ PROPTEST_CASES=20000 cargo test --release --test fuzz
 | double-run hash | Two runs of `pidgin-admit`, or of `pidgin-adapt` over an adapter's fixtures, produce different output hashes. |
 | pure Rust | A dependency compiles or links native code (outside the one TLS exception, rule 24a), or `core/Cargo.lock` names a crate missing from `ci/deps.allow`. |
 | TAK | Pidgin's output for any feed, sent over TLS to the official TAK Server and read back by a second client, loses, adds or changes anything outside decoders read in the source. Builds TAK and ArduPilot's SITL copter from source (cached) and flies the copter for the MAVLink feed; the GPL code and the GPL CAT062 sample are fetched, never committed. |
+| release binaries | A release binary (static Linux x86-64 and ARM64, macOS ARM64, Windows x86-64) fails to build or package, the test suite fails on ARM64 Linux or macOS, or a packaged `pidgin-tak` cannot send over TLS, from files or live over UDP, to a stand-in that answers TAK's ping (`ci/release/smoke.sh`). |
+| same bytes on every platform | The packaged binaries' outputs over the fixtures hash differently on any of the four platforms. |
 | schemas | A committed document or a released envelope fails its published `spec/v0/*.schema.json`. |
 | PR gate | A claim in the PR body names no existing check, a review thread is unresolved, Codex's review hasn't finished, or the diff adds a shortcut. It also lists hard stops, which a maintainer merges by hand. See [docs/pr-gate.md](docs/pr-gate.md). |
 | conformance tests | A file under `fixtures/` has no manifest entry, an entry has no file, or an origin is neither `synthetic` nor a public https source with a license. A registry file holds a scheme not marked `fictional`. |

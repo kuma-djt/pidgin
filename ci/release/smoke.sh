@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Check one packaged release folder on the machine it was built for. CI only; runs from the
+# repo root (it reads the fixtures, which are not packaged), with `python` on the PATH.
+#
+#   ci/release/smoke.sh <package dir> <work dir, relative>
+#
+# 1. Every binary runs over the fixtures; the sha256 of each output goes to
+#    <work dir>/outputs.sha256. The `same-bytes` job compares that file across platforms:
+#    the same input must give the same bytes on every machine (standing rule 14).
+# 2. pidgin-tak sends over TLS with a client certificate to ci/tak/stand_in.py, from files and
+#    live over UDP (--listen), and the stand-in counts every event sent. The real TAK Server
+#    proof is the `tak` job; this proves TLS and the ping wait work in each build.
+set -euo pipefail
+pkg=$1
+work=$2  # relative, so Git Bash on Windows hands native programs paths they can read
+mkdir -p "$work"
+ext=""; [[ -f $pkg/pidgin-tak.exe ]] && ext=.exe
+bin() { "$pkg/$1$ext" "${@:2}"; }
+reg=spec/v0/examples/registry.fictional.json
+ctx=fixtures/adapters/context.json
+feeds="adsb ais cat062 cot mavlink"
+
+: > "$work/outputs.sha256"
+sum=sha256sum; command -v sha256sum > /dev/null || sum="shasum -a 256"
+hash() { echo "$($sum | cut -d' ' -f1)  $1" >> "$work/outputs.sha256"; }
+inputs="fixtures/conformance spec/v0/examples/envelope.valid.json"
+bin pidgin-admit --registry $reg $inputs | hash admit
+bin pidgin-release --registry $reg --partner SYL --scheme SYLDAVIA $inputs | hash release-syl
+for f in $feeds; do
+  bin pidgin-adapt --adapter $f --registry $reg --context $ctx "fixtures/adapters/$f/in" | hash "adapt-$f"
+  bin pidgin-tak --adapter $f --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
+    "fixtures/adapters/$f/in" | hash "tak-$f"
+done
+cat "$work/outputs.sha256"
+
+# MSYS (Git Bash on Windows) would rewrite openssl's -subj /CN=... as a path.
+MSYS_NO_PATHCONV=1 ci/tak/test_certs.sh "$work/certs"
+certs="$work/certs"
+send="--send 127.0.0.1:18089 --server-name takserver --ca $certs/ca.pem --cert $certs/sender.pem --key $certs/sender.key"
+stand_in() {
+  python ci/tak/stand_in.py --port 18089 --ca "$certs/ca.pem" --cert "$certs/takserver.pem" \
+    --key "$certs/takserver.key" > "$work/stand-in.log" 2>&1 &
+  for _ in $(seq 30); do grep -q listening "$work/stand-in.log" && break; sleep 1; done
+}
+sent() { grep -o '"result":"sent"' "$1" | wc -l | tr -d ' '; }
+
+stand_in
+bin pidgin-tak --adapter mavlink --registry $reg --context $ctx --partner RUR --scheme RURITANIA \
+  --stale-after 60 $send fixtures/adapters/mavlink/in > "$work/files.jsonl"
+for _ in $(seq 30); do grep -q events "$work/stand-in.log" && break; sleep 1; done
+echo "files: $(sent "$work/files.jsonl") sent, stand-in got $(tail -n 1 "$work/stand-in.log")"
+grep -qx "$(sent "$work/files.jsonl") events" "$work/stand-in.log"
+
+stand_in
+bin pidgin-tak --config "$pkg/examples/mavlink-to-tak/dry-run.json" $send \
+  > "$work/live.jsonl" 2> "$work/live.log" &
+pid=$!
+for _ in $(seq 30); do grep -q listening "$work/live.log" && break; sleep 1; done
+python - <<'PY'
+import glob, socket
+frames = [open(f, "rb").read() for f in sorted(glob.glob("fixtures/adapters/mavlink/in/v*.bin"))]
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.sendto(b"".join(frames), ("127.0.0.1", 14550))
+PY
+for _ in $(seq 30); do [ "$(grep -c . "$work/live.jsonl")" -ge 4 ] && break; sleep 1; done
+want=$(sent "$work/live.jsonl")
+for _ in $(seq 30); do grep -qx "confirmed $want events" "$work/live.log" && break; sleep 1; done
+kill $pid
+echo "live: $(grep -c . "$work/live.jsonl") units, $want sent; $(tail -n 1 "$work/live.log")"
+test "$want" -gt 0
+grep -qx "confirmed $want events" "$work/live.log"
