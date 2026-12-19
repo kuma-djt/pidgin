@@ -55,6 +55,7 @@ Pidgin is an open spec of thin data primitives plus a conformance harness. Any f
 
 23. **Rust for the core.** One static binary, no garbage collector, memory safe.
 24. **Pure Rust dependencies only.** Stop and ask before adding any dependency that is not pure Rust (C, C++ or system-library bindings, build scripts that compile native code). Prefer no new dependency over a convenient one.
+    - **24a. One written exception: TLS in `pidgin-tak`.** Real TAK setups take CoT over TLS with client certificates, and no pure-Rust TLS backend exists: rustls needs `ring` or `aws-lc-rs`, and both compile C and assembly. `pidgin-tak` uses rustls with `ring` (no cmake; `aws-lc-rs` needs cmake and a full C toolchain). Dugan approved this on 2026-12-19 for the TAK proving phase. Every other crate stays pure Rust, and the `pure-rust` job checks both: no native crate outside `pidgin-tak`, and nothing native in `pidgin-tak` but `ring` and `cc`.
 25. **Apache 2.0** for everything in the repo.
 
 ## Working in this repo

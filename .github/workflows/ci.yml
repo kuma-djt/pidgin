@@ -113,15 +113,24 @@ jobs:
   pure-rust:
     name: dependencies are pure Rust
     runs-on: ubuntu-latest
+    env:
+      # Crates that compile or link C/C++ code. See docs/standing-rules.md rule 24.
+      NATIVE: '^(cc|cmake|bindgen|pkg-config|vcpkg|openssl-sys|libz-sys|ring|aws-lc-sys) v'
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: No native build dependencies
         run: |
-          # Crates that compile or link C/C++ code. See docs/standing-rules.md rule 24.
-          if cargo tree --locked -e normal,build,dev --prefix none \
-              | grep -E '^(cc|cmake|bindgen|pkg-config|vcpkg|openssl-sys|libz-sys|ring|aws-lc-sys) v'; then
+          # The one exception (rule 24a) is TLS in pidgin-tak, so every other crate is checked without it.
+          if cargo tree --locked --workspace --exclude pidgin-tak -e normal,build,dev --prefix none | grep -E "$NATIVE"; then
             echo "A dependency builds native code. Ask before adding it."
+            exit 1
+          fi
+      - name: pidgin-tak builds no native code but ring
+        run: |
+          # rustls with ring, and cc to build it. aws-lc-rs or OpenSSL would be a second exception.
+          if cargo tree --locked -p pidgin-tak -e normal,build --prefix none | grep -E "$NATIVE" | grep -vE '^(ring|cc) v'; then
+            echo "pidgin-tak builds native code beyond ring. Ask before adding it."
             exit 1
           fi
       - name: No crate outside ci/deps.allow
