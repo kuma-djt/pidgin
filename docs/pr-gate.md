@@ -10,7 +10,7 @@ When a review misses something, add a row to the ledger below and close it with 
 |---|---|---|
 | Claims are anchored | `pr-gate` job, `ci/pr_gate.py` | The PR body has no `## Claims` section, a claim has no `Anchor:`, or an anchor names no test function, CI job or file in the tree. |
 | Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Resolving sends no event, so rerun the job after resolving. |
-| Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the head commit has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. Codex reviews only the commit a PR opens with, so after every push comment `@codex review`. |
+| Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the head commit has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. A review of an earlier commit still counts when the PR's own change is the same at both (`same_change`, by `git patch-id`), as after merging main into the branch. Codex reviews only the commit a PR opens with, so after any other push comment `@codex review`. |
 | No shortcuts | `pr-gate` job | An added line holds `todo!`, `unimplemented!`, `dbg!`, `#[allow(...)]`, TODO/FIXME/XXX, or a proptest case override. A line can keep one with `gate: allow <reason>` on it. |
 | Markings unchanged | `markings` job, `ci/markings_check.py` | Built from main and from the PR, every feed runs through `pidgin-admit`, `pidgin-release`, `pidgin-adapt`, `pidgin-tak` and `pidgin-zmeta` under three contexts (releasable, held, ST 0102 table loaded), and a record both builds send or hold differs in result, marking, held reason or withheld fields, while the PR changes no marking-logic file. With a marking-logic file changed, the job passes and lists the differences for the maintainer. |
 | Published schemas match | `schemas` job | Any example, fixture, declaration, adapter output or released envelope fails `spec/v0/*.schema.json`. |
@@ -31,6 +31,8 @@ python3 ci/pr_gate.py --ready N
 ```
 
 It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the newest run of every check on the head commit is green (an older red run doesn't count, a newer one does), and Codex's review of the head commit has finished. Exit 0: ready, no hard stops. Exit 2: ready, and a maintainer merges it. Exit 1: not ready, with the reasons.
+
+`--ready N --update` first merges main into a PR that is behind it (the ruleset requires an up-to-date branch), then reports not ready while the checks rerun. Run it again when they finish: Codex's review carries over, because the PR's own change is the same.
 
 ## Hard stops
 
@@ -97,3 +99,4 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-19 | A KLV packet with no time stamp panicked the decoder: the field rule read it as absent, and the envelope has no absent time. Every fixture carried one, so no test sent a packet without it. Found while writing the ST 0102 tests, after PR 11 opened. | `no_rule_leaves_a_required_time_absent`, fixture `klv/in/no-time.bin` (time unknown), checked on the TAK Server by the `tak` job |
 | 2026-12-19 | The gate missed a new CI package: klvdata joined an existing `pip install` on a continuation line, and the apt `geographiclib-tools` install matched nothing. Found by running the gate on PR 11 after merging main. | `test_a_ci_package_on_a_continuation_line_is_a_hard_stop` |
 | 2026-12-19 | PR 14 waited for a hand merge only because it added a field next to `marking` in two struct literals: the gate matched the word, not a change in what is marked. | `markings` job, `MARKINGS`, `test_a_line_next_to_a_marking_is_not_a_hard_stop` |
+| 2026-12-19 | A green, reviewed PR could not merge once main moved: the ruleset wants an up-to-date branch, and the merge commit lost Codex's review. | `--ready N --update`, `test_a_review_carries_over_a_merge_of_main_but_not_a_new_change` |

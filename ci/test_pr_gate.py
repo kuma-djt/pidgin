@@ -46,6 +46,7 @@ class HardStops(unittest.TestCase):
             ("fixtures/conformance/malformed/marking-unknown.json", "+x"): (
                 "markings code: fixtures/conformance/malformed/marking-unknown.json"
             ),
+            ("ci/markings/context.st0102.json", "+x"): "markings code: ci/markings/context.st0102.json",
             ("core/pidgin-core/src/lib.rs", "+pub use envelope::SPEC_VERSION;"): (
                 "the spec version: core/pidgin-core/src/lib.rs"
             ),
@@ -55,7 +56,6 @@ class HardStops(unittest.TestCase):
             (".github/workflows/ci.yml", "+  pip install foo==1"): "a CI dependency: .github/workflows/ci.yml",
             (".github/workflows/pr-gate.yml", "+x"): "the gate itself: .github/workflows/pr-gate.yml",
             ("ci/markings_check.py", "+x"): "the gate itself: ci/markings_check.py",
-            ("ci/markings/context.st0102.json", "+x"): "markings code: ci/markings/context.st0102.json",
         }
         for (path, line), stop in cases.items():
             self.assertEqual(stops(path, line), [stop], path)
@@ -87,18 +87,18 @@ class HardStops(unittest.TestCase):
 class Codex(unittest.TestCase):
     def test_status_comes_from_codex_s_latest_summary(self):
         comments = [comment(state("completed")), comment("thanks"), comment(state("in_progress"))]
-        self.assertEqual(pr_gate.codex_status(comments, HEAD), "in_progress")
-        self.assertEqual(pr_gate.codex_status(comments[:2], HEAD), "completed")
+        self.assertEqual(pr_gate.codex_status(comments, HEAD, "main"), "in_progress")
+        self.assertEqual(pr_gate.codex_status(comments[:2], HEAD, "main"), "completed")
 
     def test_no_summary_is_none(self):
-        self.assertIsNone(pr_gate.codex_status([comment("hello")], HEAD))
+        self.assertIsNone(pr_gate.codex_status([comment("hello")], HEAD, "main"))
 
     def test_a_review_of_an_older_commit_does_not_count(self):
-        self.assertIsNone(pr_gate.codex_status([comment(state("completed", sha="075f4e8"))], HEAD))
+        self.assertIsNone(pr_gate.codex_status([comment(state("completed", sha="075f4e8"))], HEAD, "main"))
 
     def test_a_copied_state_block_does_not_count(self):
-        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), login="someone", kind="User")], HEAD))
-        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), kind="User")], HEAD))
+        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), login="someone", kind="User")], HEAD, "main"))
+        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), kind="User")], HEAD, "main"))
 
 
 class RedChecks(unittest.TestCase):
@@ -115,28 +115,56 @@ class RedChecks(unittest.TestCase):
 
 
 class ReadsGit(unittest.TestCase):
-    """changed_paths and changed_lines on a real git repository, with names git quotes."""
+    """The gate's git reads on a real repository."""
 
-    def test_unusual_file_names_keep_their_hard_stops(self):
+    def in_repo(self, work):
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as repo:
             os.chdir(repo)
             try:
-                commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]
-                pr_gate.git("init", "-q")
-                pr_gate.git(*commit)
-                os.makedirs(".github/workflows")
-                os.makedirs("spec")
-                with open(".github/workflows/vérification.yml", "w", encoding="utf-8") as f:
-                    f.write("run: pip install requests\n")
-                open("spec/new schema.json", "w").close()
-                pr_gate.git("add", ".")
-                pr_gate.git(*commit)
-                paths = pr_gate.changed_paths("HEAD~1")
-                found = pr_gate.hard_stops(paths, pr_gate.changed_lines(paths, "HEAD~1"))
+                pr_gate.git("init", "-q", "-b", "main")
+                return work()
             finally:
                 os.chdir(cwd)
-        self.assertEqual(found, ["a CI dependency: .github/workflows/vérification.yml", "the spec: spec/new schema.json"])
+
+    def test_a_review_carries_over_a_merge_of_main_but_not_a_new_change(self):
+        def commit(path, text):
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(text)
+            pr_gate.git("add", path)
+            pr_gate.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", path)
+            return pr_gate.git("rev-parse", "HEAD").strip()
+
+        def work():
+            commit("main.txt", "1\n")
+            pr_gate.git("checkout", "-q", "-b", "pr")
+            reviewed = commit("pr.txt", "a\n")
+            pr_gate.git("checkout", "-q", "main")
+            main = commit("main.txt", "2\n")
+            pr_gate.git("checkout", "-q", "pr")
+            pr_gate.git("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-edit", "main")
+            updated = pr_gate.git("rev-parse", "HEAD").strip()
+            pushed = commit("pr.txt", "b\n")
+            review = [comment(state("completed", sha=reviewed))]
+            return (pr_gate.codex_status(review, updated, main), pr_gate.codex_status(review, pushed, main))
+
+        self.assertEqual(self.in_repo(work), ("completed", None))
+
+    def test_unusual_file_names_keep_their_hard_stops(self):
+        def work():
+            commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]
+            pr_gate.git(*commit)
+            os.makedirs(".github/workflows")
+            os.makedirs("spec")
+            with open(".github/workflows/vérification.yml", "w", encoding="utf-8") as f:
+                f.write("run: pip install requests\n")
+            open("spec/new schema.json", "w").close()
+            pr_gate.git("add", ".")
+            pr_gate.git(*commit)
+            paths = pr_gate.changed_paths("HEAD~1")
+            return pr_gate.hard_stops(paths, pr_gate.changed_lines(paths, "HEAD~1"))
+
+        self.assertEqual(self.in_repo(work), ["a CI dependency: .github/workflows/vérification.yml", "the spec: spec/new schema.json"])
 
 
 class Hygiene(unittest.TestCase):
