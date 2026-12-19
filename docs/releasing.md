@@ -16,7 +16,7 @@ Every pull request runs `build.yml`, so by the time a commit is on `main`:
 
 1. Pick the commit on `main` with every check green.
 2. Make sure `version` in `core/Cargo.toml` is the version you are releasing and `CHANGELOG.md` has a `## v<version>` section. Both land by pull request like any change.
-3. Run the [Pi test](quickstart.md#testing-on-a-pi) on a real Raspberry Pi with that commit's `linux-arm64` archive (from the commit's CI run, under the `release-build` job's artifacts).
+3. Run steps 1 to 4 of the [quickstart](quickstart.md) on a real Raspberry Pi with that commit's `linux-arm64` archive (from the commit's CI run, under the `release-build` job's artifacts).
 4. Tag and push:
 
    ```sh
@@ -25,5 +25,7 @@ Every pull request runs `build.yml`, so by the time a commit is on `main`:
    ```
 
 5. The release workflow fails unless the tag matches the crate version and the changelog has its section. When it passes, open the draft on the releases page, read the notes, check the four archives and `SHA256SUMS` are attached, and publish it. It is marked pre-release.
+
+6. Once it is published, add `ci/release/expected/v<version>.sha256` by pull request: the hashes the `same bytes on every platform` job printed for the tag. The `pi-check` job then runs [ci/release/pi_check.sh](../ci/release/pi_check.sh) on the published release on every PR, and anyone can run the [Pi test](pi-test.md) on it.
 
 To undo before publishing, delete the draft and the tag (`git push origin :refs/tags/v0.1.0`).

@@ -30,7 +30,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 
 ## The release
 
-- **Built and tested in CI, not yet on a Pi.** The ARM64 binary is tested on an ARM64 server. See [Testing on a Pi](quickstart.md#testing-on-a-pi).
+- **Built and tested in CI, not yet on a Pi.** The ARM64 binary is tested on an ARM64 server. The steps for a real Pi are in [pi-test.md](https://github.com/kuma-djt/pidgin/blob/main/docs/pi-test.md).
 - **64-bit only.** No build for 32-bit Raspberry Pi OS, Intel Macs or ARM Windows; build from source there.
 - **The official TAK Server proof runs on Linux x86-64.** The other platforms send over TLS to a stand-in that answers TAK's ping ([ci/tak/stand_in.py](../ci/tak/stand_in.py)), not to TAK itself.
 
