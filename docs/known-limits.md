@@ -5,7 +5,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 ## The MAVLink-to-TAK feed
 
 - **Altitude assumes the EGM96 geoid.** MAVLink gives altitude above mean sea level; CoT's `hae` is height above the ellipsoid. The example configs declare `"msl-geoid": "egm96"`, so Pidgin adds the EGM96 geoid height (GeographicLib's 15-minute grid, within 1.2 m of EGM96 itself) and ATAK shows the altitude. If your autopilot's GPS measures MSL against another geoid, altitude can be off by metres: remove that line, and `hae` is sent as unknown with the MSL altitude in `<__pidgin>`, where ATAK does not show it.
-- **Time is when the frame arrived.** MAVLink positions carry time since boot, not a clock time, so the event time is when Pidgin received the frame (and the event says the observation time is unknown).
+- **Time comes from the drone's SYSTEM_TIME.** A MAVLink position carries only time since boot. Pidgin dates it from the same autopilot's latest SYSTEM_TIME message earlier in the feed (ArduPilot sends it in its EXTRA3 stream, set from GPS). Until one arrives, while it reports no time (0), or after a reboot, the event time is when Pidgin received the frame and the event says the observation time is unknown. ArduPilot stamps a position with when it sent it, not when the GPS measured it, and the boot clock is read to the millisecond.
 - **Positions only.** GLOBAL_POSITION_INT is the only message mapped. Every other message (heartbeat, attitude, battery, GPS status) is quarantined with its message ID named, not sent.
 - **Unknown affiliation.** Every track is `a-u-A` (unknown air). Pidgin never guesses friend or hostile.
 - **Signed MAVLink frames are quarantined**, not verified.

@@ -2,6 +2,10 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
+## Unreleased
+
+- **MAVLink positions carry the drone's own time.** Each GLOBAL_POSITION_INT is dated from the same autopilot's latest SYSTEM_TIME earlier in the feed, from files as live, so ATAK shows when the drone reported the position, not when Pidgin received it. With no SYSTEM_TIME, a time of 0 or a reboot, the time stays unknown and the receive time is used, as before. Every MAVLink record ID changes with the field table.
+
 ## v0.1.0
 
 First alpha. Not fit for operational use: read [docs/known-limits.md](docs/known-limits.md) first.
