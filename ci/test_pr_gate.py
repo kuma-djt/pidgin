@@ -53,6 +53,12 @@ class HardStops(unittest.TestCase):
         for (path, line), stop in cases.items():
             self.assertEqual(stops(path, line), [stop], path)
 
+    def test_a_ci_package_on_a_continuation_line_is_a_hard_stop(self):
+        for line in ['+    "klvdata @ git+https://github.com/paretech/klvdata@79028b4a"', '+    "pyais==3.3.1" \\',
+                     "+  run: sudo apt-get install -y geographiclib-tools"]:
+            self.assertEqual(stops(".github/workflows/ci.yml", line), ["a CI dependency: .github/workflows/ci.yml"], line)
+        self.assertEqual(stops(".github/workflows/ci.yml", '+  python-version: "3.13"'), [])
+
     def test_a_deleted_file_is_still_a_hard_stop(self):
         self.assertEqual(stops("spec/v0/quarantine.md", "-x"), ["the spec: spec/v0/quarantine.md"])
 
