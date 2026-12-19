@@ -237,6 +237,22 @@ jobs:
     # Every platform's release binary built, packaged and run, with the full test suite on ARM64.
     uses: ./.github/workflows/build.yml
 
+  pi-check:
+    # The Pi test script, run on an ARM64 server against the published release, so the script
+    # and its expected hashes work before anyone runs them on a Pi (docs/pi-test.md).
+    name: Pi test script passes on ARM64
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: ci/release/pi_check.sh on every release with expected hashes
+        working-directory: .
+        run: |
+          for f in ci/release/expected/*.sha256; do
+            ci/release/pi_check.sh "$(basename "$f" .sha256)"
+          done
+
   pure-rust:
     name: dependencies are pure Rust
     runs-on: ubuntu-latest

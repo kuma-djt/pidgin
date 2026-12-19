@@ -83,4 +83,4 @@ Every key in the config file is a `pidgin-tak` flag without its dashes. File pat
 
 ## Testing on a Pi
 
-CI builds and tests the ARM64 binary on an ARM64 server, not on a Pi. Before calling a release Pi-ready, run steps 1 to 4 on a real Pi against the ArduPilot simulator or a drone, and check the track moves on an ATAK or WinTAK client.
+CI builds and tests the ARM64 binary on an ARM64 server, not on a Pi. [pi-test.md](https://github.com/kuma-djt/pidgin/blob/main/docs/pi-test.md) checks a release on a real Pi, from a blank SD card to a simulated drone on ATAK, and says what to send back.
