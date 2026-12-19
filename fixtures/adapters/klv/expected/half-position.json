@@ -1,0 +1,18 @@
+{
+  "adapter": "klv",
+  "input_sha256": "32533ed65b73f2ad7245ec4a5224bc168fa93a888e70286eb8457c608fda180f",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "32533ed65b73f2ad7245ec4a5224bc168fa93a888e70286eb8457c608fda180f",
+      "raw_b64": "Bg4rNAILAQEOAQMBAQAAAB4CCAAGYvFORiJABAhQSURHSU4tMQ0EDjjjjgECzzE=",
+      "reasons": [
+        {
+          "path": "/13",
+          "code": "missing_required",
+          "detail": "tags 13 and 14 come together"
+        }
+      ]
+    }
+  ]
+}

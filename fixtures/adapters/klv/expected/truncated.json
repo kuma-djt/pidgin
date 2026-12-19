@@ -1,0 +1,18 @@
+{
+  "adapter": "klv",
+  "input_sha256": "0ba3153dc61883a19bae5731dc318523183f124945b290f8ee7c8648d8e36370",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "0ba3153dc61883a19bae5731dc318523183f124945b290f8ee7c8648d8e36370",
+      "raw_b64": "Bg4rNAILAQEOAQMBAQAAADACCAAGYvFORiJABAhQSURHSU4tMQ0EST6T6Q4E/+onmA8CDYJPAgAAUAL7",
+      "reasons": [
+        {
+          "path": "/length",
+          "code": "bad_format",
+          "detail": "the packet is 65 bytes, the unit 60"
+        }
+      ]
+    }
+  ]
+}

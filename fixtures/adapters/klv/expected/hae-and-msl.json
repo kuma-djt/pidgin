@@ -1,0 +1,90 @@
+{
+  "adapter": "klv",
+  "input_sha256": "9400adb6f18bca250d00ebbece695046aec6c98cabf7ee5b0c51ca72430f630e",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "9100eaff2fd6f84e307d319d7685a85ad395a1bf61d009168f3f739d8989633a",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7d91-b4bc-7aaa0a6ce65f",
+        "source": {
+          "system": "klv",
+          "schema_hash": "sha256:a8a92f55c9d396190fa998d664abf19bca6be20a80717dd9a20afa42db8d96a8"
+        },
+        "mapping": {
+          "id": "klv-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "klv:tail:PIDGIN-1",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "klv",
+              "native_id": "PIDGIN-1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638400,
+            "ns": 123456000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -35.363260980398984,
+            "lon_deg": 149.16523001583536
+          },
+          "altitude": {
+            "value_m": 620.0946059357593,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 45.0,
+            "reference": "true"
+          },
+          "speed_mps": 7.070722534345442
+        },
+        "provenance": {
+          "originator": "klv:tail:PIDGIN-1",
+          "chain": [
+            {
+              "step": "decode:klv",
+              "mapping_hash": "sha256:6c2d4ad5209133f0cafb43e4e53500ecc7a29f05dd338bdc6d0e33b42a81d4f5"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "Bg4rNAILAQEOAQMBAQAAAEMCCAAGYvFORiJAAwZERU1PIDcECFBJREdJTi0xBQIgAA0EzbShLg4EahKzkA8CE0xBARBLAhOOTwIB9VACAfUBAtuk",
+          "extensions": {
+            "/15": "134c",
+            "/3": "44454d4f2037",
+            "/5": "2000",
+            "/65": "10"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 11,
+    "fields_recovered": 11,
+    "differences": []
+  }
+}

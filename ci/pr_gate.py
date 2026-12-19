@@ -57,7 +57,8 @@ HARD_STOP_LINES = [
     (r"gate: allow", r"", "+", "a `gate: allow` exception"),
     (r"\bSPEC_VERSION\b", r"", "+-", "the spec version"),
     (r"(?i)marking", r"\.rs$", "+-", "markings code"),
-    (r"pip install", r"^\.github/workflows/", "+", "a CI dependency"),
+    # A package can join an install on a continuation line, so a pinned package spec counts too.
+    (r"pip install|apt-get install|\"[\w.\[\]-]+ ?(==|@ )", r"^\.github/workflows/", "+", "a CI dependency"),
 ]
 
 CODEX = "chatgpt-codex-connector[bot]"

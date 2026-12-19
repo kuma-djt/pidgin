@@ -2,17 +2,19 @@
 # Prove Pidgin's output on a real TAK Server: every feed through pidgin-tak over TLS, read back
 # by a second client, checked by ci/tak_check.py against outside decoders. CI only.
 #
-#   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir>
+#   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir> <geoid dir>
 #
 # The flight dir holds one MAVLink frame per file from a fresh ArduPilot SITL flight
-# (ci/mavlink/fly.py). Runs from the repo root. The TAK Server must be listening on
-# 127.0.0.1:8089 (ci/tak/serve.sh).
+# (ci/mavlink/fly.py). The geoid dir holds GeographicLib's egm96-15.pgm, fetched and checked
+# against the committed copy; GeoidEval reads it to check every hae made from an MSL altitude.
+# Runs from the repo root. The TAK Server must be listening on 127.0.0.1:8089 (ci/tak/serve.sh).
 set -euo pipefail
 bin=$(realpath "$1")
 certs=$(realpath "$2")
 mkdir -p "$3"
 work=$(realpath "$3")
 flight=$(realpath "$4")
+geoid=$(realpath "$5")
 reg=spec/v0/examples/registry.fictional.json
 ctx=fixtures/adapters/context.json
 
@@ -32,17 +34,21 @@ while at < len(data):
     at, n = at + size, n + 1
 PY
 
+# The SITL flight's positions again, as the KLV a video drone sends beside its video.
+python3 ci/klv/from_mavlink.py "$flight" "$work/klv-flight"
+
 inputs() {
   case $1 in
     ais | cot) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     cat062) echo "fixtures/adapters/cat062/in $gpl" ;;
+    klv) echo "fixtures/adapters/klv/in fixtures/public/klv $work/klv-flight" ;;
     mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
     *) echo "fixtures/adapters/$1/in" ;;
   esac
 }
 tak() {
   "$bin" --adapter "$1" --registry $reg --context "$2" --partner RUR --scheme RURITANIA --stale-after 60 \
-    --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
+    --msl-geoid egm96 --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
     --key "$certs/sender.nopass.key" $(inputs "$1")
 }
 
@@ -52,7 +58,7 @@ python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 60 --host 12
 listener=$!
 for _ in $(seq 30); do grep -q listening "$work/listen.log" && break; sleep 1; done
 
-feeds="adsb ais cat062 cot mavlink"
+feeds="adsb ais cat062 cot klv mavlink"
 for f in $feeds; do
   tak "$f" $ctx > "$work/sent-$f.jsonl"
   # Held toward RUR: the context marks every record releasable to SYL only.
@@ -62,10 +68,10 @@ done
 # C4: what was sent is the same as a dry run, byte for byte.
 for f in $feeds; do
   "$bin" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
-    $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
+    --msl-geoid egm96 $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
 done
 
 wait $listener
-python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx \
+python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx --geoid-dir "$geoid" \
   --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) \
   --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)

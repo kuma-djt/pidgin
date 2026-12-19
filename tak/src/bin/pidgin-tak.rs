@@ -1,11 +1,13 @@
 //! `pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id>
-//!  --stale-after <seconds> [--send <host:port> --server-name <name> --ca <pem> --cert <pem>
+//!  --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem> --cert <pem>
 //!  --key <pem>] <file-or-dir>...`
 //!
 //! Runs every input through ingest, release toward one partner, and the TAK mapping
 //! (`pidgin_adapters::tak`), and writes one JSON line per input to stdout, in sorted path
 //! order: `{"input": <name>, "records": [...]}`, every record sent, quarantined, held or
-//! refused, with reasons. With `--send`, each event also goes to a TAK Server's streaming port
+//! refused, with reasons. `--msl-geoid` declares the geoid the feed's MSL altitudes are
+//! measured from, so they reach TAK as height above the ellipsoid; without it they reach TAK
+//! with hae unknown and the MSL value in `<__pidgin>`. With `--send`, each event also goes to a TAK Server's streaming port
 //! over TLS with a client certificate, as real TAK setups require. Stdout is the same with or
 //! without `--send`, so two runs hash the same.
 //!
@@ -22,6 +24,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
+use pidgin_adapters::geoid::Geoid;
 use pidgin_adapters::tak::{self, Sent, Target};
 use pidgin_adapters::{Context, by_id};
 use pidgin_core::Egress;
@@ -29,7 +32,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 
-const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] <file-or-dir>...";
+const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] <file-or-dir>...";
 const FLAGS: &[&str] = &[
     "--adapter",
     "--registry",
@@ -37,6 +40,7 @@ const FLAGS: &[&str] = &[
     "--partner",
     "--scheme",
     "--stale-after",
+    "--msl-geoid",
     "--send",
     "--server-name",
     "--ca",
@@ -72,7 +76,11 @@ fn run() -> Result<(), String> {
             .join("\n")
     })?;
     let stale_after_s = need("--stale-after")?.parse().map_err(|_| "--stale-after must be whole seconds")?;
-    let target = Target { stale_after_s };
+    let msl_geoid = match flags.get("--msl-geoid") {
+        Some(name) => Some(Geoid::from_name(name).ok_or("--msl-geoid: the geoid Pidgin knows is egm96")?),
+        None => None,
+    };
+    let target = Target { stale_after_s, msl_geoid };
     let mut server = match flags.get("--send") {
         Some(addr) => Some(connect(addr, need("--server-name")?, need("--ca")?, need("--cert")?, need("--key")?)?),
         None => None,

@@ -2,13 +2,14 @@
 
 mod common;
 
+use pidgin_adapters::geoid::Geoid;
 use pidgin_adapters::tak::{self, Sent, Target};
 use pidgin_adapters::{Adapter, by_id, run};
 use pidgin_core::Egress;
 
 use common::{adapter_fixtures, context, read, registry};
 
-const TARGET: Target = Target { stale_after_s: 60 };
+const TARGET: Target = Target { stale_after_s: 60, msl_geoid: None };
 
 #[test]
 fn every_record_ends_in_exactly_one_result_and_every_event_is_one_well_formed_event() {
@@ -77,4 +78,34 @@ fn a_source_already_carrying_pidgin_metadata_is_refused() {
         assert!(matches!(results.as_slice(), [Sent::Refused { .. }]), "{detail}: {results:?}");
     }
     assert!(matches!(cot_with_detail("<detail><__pidgin_x/></detail>").as_slice(), [Sent::Sent { .. }]));
+}
+
+/// The value of `attr='...'` in the first element `elem` of `event`.
+fn attr(event: &str, elem: &str, attr: &str) -> f64 {
+    let at = event.find(&format!("<{elem} ")).unwrap_or_else(|| panic!("no <{elem}> in {event}"));
+    let rest = &event[at..];
+    let start = rest.find(&format!(" {attr}='")).unwrap_or_else(|| panic!("no {attr} in {event}")) + attr.len() + 3;
+    rest[start..start + rest[start..].find('\'').expect("closing quote")].parse().expect("a number")
+}
+
+#[test]
+fn an_msl_altitude_becomes_hae_only_with_a_declared_geoid() {
+    let reg = registry();
+    let egress = Egress::new("RUR", "RURITANIA", &reg).expect("fixture partner is valid");
+    let mavlink = by_id("mavlink").expect("mavlink adapter");
+    let src = read("fixtures/adapters/mavlink/in/v2-climbing-north-east.bin");
+    let event = |target| match tak::unit(mavlink, &src, &context(), &reg, &egress, target).as_slice() {
+        [Sent::Sent { event, .. }] => event.clone(),
+        other => panic!("one event sent: {other:?}"),
+    };
+    let undeclared = event(TARGET);
+    assert_eq!(attr(&undeclared, "point", "hae"), 9_999_999.0, "{undeclared}");
+    assert!(!undeclared.contains("geoid="), "{undeclared}");
+
+    let declared = event(Target { msl_geoid: Some(Geoid::Egm96), ..TARGET });
+    let (lat, lon) = (attr(&declared, "point", "lat"), attr(&declared, "point", "lon"));
+    let msl = attr(&declared, "altitude", "value_m");
+    assert_eq!(msl, attr(&undeclared, "altitude", "value_m"), "the MSL value is kept: {declared}");
+    assert_eq!(attr(&declared, "point", "hae"), msl + Geoid::Egm96.height(lat, lon), "{declared}");
+    assert!(declared.contains("reference='MSL' geoid='EGM96'/>"), "{declared}");
 }

@@ -1,0 +1,18 @@
+{
+  "adapter": "klv",
+  "input_sha256": "c058d66d30d9c66312b22fe2e7284bd8f895f3b94bd949ea40adfa3c918a827b",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "c058d66d30d9c66312b22fe2e7284bd8f895f3b94bd949ea40adfa3c918a827b",
+      "raw_b64": "Bg4rNAILAQEOAQMBAQAAAEICCAAGYvFORiJABAhQSURHSU4tMQ0EzbShLg4EahKzkDAcAQEBAgEHAwUvL1VTQQwBBw0GAFUAUwBBFgIACgECcvg=",
+      "reasons": [
+        {
+          "path": "/48",
+          "code": "not_allowed_value",
+          "detail": "the packet carries its own security markings (MISB ST 0102); with no ST 0102 table loaded, it is not released under another marking"
+        }
+      ]
+    }
+  ]
+}

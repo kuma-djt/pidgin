@@ -71,6 +71,9 @@ fn half_step(adapter: &str, env: &Envelope, pointer: &str) -> Option<f64> {
         ("ais", COURSE) => 0.1,
         ("cat062", LAT | LON) => 180.0 / f64::from(1 << 25),
         ("cat062", ALT) => 6.25 * 0.3048,
+        ("klv", LAT) => 180.0 / 4_294_967_294.0,
+        ("klv", LON) => 360.0 / 4_294_967_294.0,
+        ("klv", ALT) => 19_900.0 / 65_535.0,
         ("mavlink", LAT | LON) => 1e-7,
         ("mavlink", ALT) => 1e-3,
         ("cot", _) => {
@@ -127,11 +130,12 @@ proptest! {
         let velocity_step = match *adapter {
             "cat062" => Some(0.25),
             "mavlink" => Some(0.01),
+            "klv" => Some(654.0 / 65_534.0),
             _ => None,
         };
         if let Some(step) = velocity_step.filter(|_| matches!(pointer, SPEED | COURSE)) {
-            // CAT062's I062/185 and MAVLink's vx and vy hold two components, each comes back
-            // within half a step.
+            // CAT062's I062/185, MAVLink's vx and vy and KLV's north and east velocities hold two
+            // components, each comes back within half a step.
             for r in &rounded {
                 prop_assert!(r.record == k && matches!(r.pointer, SPEED | COURSE), "{r:?}");
             }
@@ -170,7 +174,7 @@ fn with(adapter: &str, pointer: &str) -> (Vec<Envelope>, usize) {
 /// The property above is not vacuous: each stepped adapter rounds and reports one value.
 #[test]
 fn each_stepped_adapter_reports_a_rounding() {
-    for adapter in ["ais", "cat062", "cot", "mavlink"] {
+    for adapter in ["ais", "cat062", "cot", "klv", "mavlink"] {
         let (mut envs, k) = with(adapter, LAT);
         let lat = slot(&mut envs[k], LAT).unwrap();
         *lat += 3e-11;
