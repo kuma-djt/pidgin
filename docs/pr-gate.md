@@ -10,7 +10,7 @@ When a review misses something, add a row to the ledger below and close it with 
 |---|---|---|
 | Claims are anchored | `pr-gate` job, `ci/pr_gate.py` | The PR body has no `## Claims` section, a claim has no `Anchor:`, or an anchor names no test function, CI job or file in the tree. |
 | Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Resolving sends no event, so rerun the job after resolving. |
-| Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the PR has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. If Codex never starts, comment `@codex review`. |
+| Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the head commit has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. Codex reviews only the commit a PR opens with, so after every push comment `@codex review`. |
 | No shortcuts | `pr-gate` job | An added line holds `todo!`, `unimplemented!`, `dbg!`, `#[allow(...)]`, TODO/FIXME/XXX, or a proptest case override. A line can keep one with `gate: allow <reason>` on it. |
 | Published schemas match | `schemas` job | Any example, fixture, declaration, adapter output or released envelope fails `spec/v0/*.schema.json`. |
 | Sweep size pinned | `record_markings_match_the_oracle_exhaustively` | The release sweep stops covering exactly 4,564 cases with 1,184 released. Changing the rules means changing these numbers on purpose. |
@@ -27,7 +27,7 @@ A PR is ready only when GitHub shows it, never on local results:
 python3 ci/pr_gate.py --ready N
 ```
 
-It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the newest run of every check on the head commit is green (an older red run doesn't count, a newer one does), and Codex's review has finished. Exit 0: ready, no hard stops. Exit 2: ready, and a maintainer merges it. Exit 1: not ready, with the reasons.
+It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the newest run of every check on the head commit is green (an older red run doesn't count, a newer one does), and Codex's review of the head commit has finished. Exit 0: ready, no hard stops. Exit 2: ready, and a maintainer merges it. Exit 1: not ready, with the reasons.
 
 ## Hard stops
 
@@ -84,3 +84,4 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-19 | The MAVLink encoder refused alt = -2147483648 mm, a value decode accepts, by checking it as symmetric (Codex on PR 7). | `mavlink_encode_keeps_the_full_altitude_range` |
 | 2026-12-19 | PR 6 was called ready while GitHub showed it unable to merge: a stale red `pr gate` run, checked locally, not on GitHub. | `--ready`: `mergeable_state` clean and the newest run of every check green |
 | 2026-12-19 | Codex found real bugs on PR 6 and PR 7, and nothing made a merge wait for its review. | Codex has reviewed |
+| 2026-12-19 | The first cut of this gate took any finished Codex review, even of an older commit, and missed hard-stop paths in a pure rename (Codex on PR 8). | `test_a_review_of_an_older_commit_does_not_count`, `test_a_file_with_no_changed_lines_is_still_a_hard_stop`, `--no-renames` |

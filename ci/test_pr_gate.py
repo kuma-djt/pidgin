@@ -11,17 +11,23 @@ import pr_gate  # noqa: E402
 
 
 def diff(path, *lines, old=None):
+    """A file's diff as git diff --no-renames writes it."""
+    name = path or old
     old = "/dev/null" if old is None else f"a/{old}"
     new = "/dev/null" if path is None else f"b/{path}"
-    return "\n".join([f"--- {old}", f"+++ {new}", "@@ -1 +1 @@", *lines]) + "\n"
+    header = [f"diff --git a/{name} b/{name}", f"--- {old}", f"+++ {new}"]
+    return "\n".join(header + (["@@ -1 +1 @@", *lines] if lines else [])) + "\n"
 
 
 def comment(body, login=pr_gate.CODEX, kind="Bot"):
     return {"body": body, "user": {"login": login, "type": kind}}
 
 
-def state(status):
-    return f'<!-- codex-review-state:v1 {{"code_review":{{"status":"{status}"}}}} -->'
+HEAD = "deec709ec94d5f4e2868a75f2cc6ce671f23846b"
+
+
+def state(status, sha=HEAD):
+    return f'<!-- codex-review-state:v1 {{"code_review":{{"commit_sha":"{sha}","status":"{status}"}}}} -->'
 
 
 def run(id, name, conclusion, status="completed"):
@@ -52,6 +58,9 @@ class HardStops(unittest.TestCase):
     def test_a_deleted_file_is_still_a_hard_stop(self):
         self.assertEqual(pr_gate.hard_stops(diff(None, "-x", old="spec/v0/quarantine.md")), ["the spec: spec/v0/quarantine.md"])
 
+    def test_a_file_with_no_changed_lines_is_still_a_hard_stop(self):
+        self.assertEqual(pr_gate.hard_stops(diff("spec/v0/empty.json")), ["the spec: spec/v0/empty.json"])
+
     def test_an_ordinary_change_has_none(self):
         text = diff("adapters/src/ais.rs", "+let speed = 1;") + diff("docs/pr-gate.md", "+gate: allow, marking")
         self.assertEqual(pr_gate.hard_stops(text), [])
@@ -63,15 +72,18 @@ class HardStops(unittest.TestCase):
 class Codex(unittest.TestCase):
     def test_status_comes_from_codex_s_latest_summary(self):
         comments = [comment(state("completed")), comment("thanks"), comment(state("in_progress"))]
-        self.assertEqual(pr_gate.codex_status(comments), "in_progress")
-        self.assertEqual(pr_gate.codex_status(comments[:2]), "completed")
+        self.assertEqual(pr_gate.codex_status(comments, HEAD), "in_progress")
+        self.assertEqual(pr_gate.codex_status(comments[:2], HEAD), "completed")
 
     def test_no_summary_is_none(self):
-        self.assertIsNone(pr_gate.codex_status([comment("hello")]))
+        self.assertIsNone(pr_gate.codex_status([comment("hello")], HEAD))
+
+    def test_a_review_of_an_older_commit_does_not_count(self):
+        self.assertIsNone(pr_gate.codex_status([comment(state("completed", sha="075f4e8"))], HEAD))
 
     def test_a_copied_state_block_does_not_count(self):
-        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), login="someone", kind="User")]))
-        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), kind="User")]))
+        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), login="someone", kind="User")], HEAD))
+        self.assertIsNone(pr_gate.codex_status([comment(state("completed"), kind="User")], HEAD))
 
 
 class RedChecks(unittest.TestCase):

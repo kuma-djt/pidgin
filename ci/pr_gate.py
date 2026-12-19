@@ -85,8 +85,13 @@ def gh_pages(path, key=None):
 
 def git_diff(base, head="HEAD"):
     return subprocess.run(
-        ["git", "diff", "-U0", f"{base}...{head}"], capture_output=True, text=True, check=True
+        ["git", "diff", "-U0", "--no-renames", f"{base}...{head}"], capture_output=True, text=True, check=True
     ).stdout
+
+
+def changed_paths(diff):
+    """Every path the diff touches, including files with no changed lines (an empty file)."""
+    return {p for m in re.finditer(r"^diff --git a/(\S+) b/(\S+)$", diff, re.M) for p in m.groups()}
 
 
 def changed_lines(diff):
@@ -168,29 +173,31 @@ def check_threads(repo, number):
     return errors
 
 
-def codex_status(comments):
-    """Status of Codex's latest code review, from the state block in its summary comment.
+def codex_status(comments, head):
+    """Status of Codex's review of commit `head`, from the state block in its summary comment.
 
-    None when Codex has posted no summary. Only Codex's own comment counts, so a pasted copy
-    of the block cannot pass for it.
+    None when Codex's latest review is of another commit, or it has posted no summary: Codex
+    reviews the commit a PR opens with, and a later push needs "@codex review". Only Codex's
+    own comment counts, so a pasted copy of the block cannot pass for it.
     """
     for c in reversed(comments):
         m = CODEX_STATE.search(c["body"] or "")
         if c["user"]["login"] == CODEX and c["user"]["type"] == "Bot" and m:
-            return json.loads(m.group(1))["code_review"]["status"]
+            review = json.loads(m.group(1))["code_review"]
+            return review["status"] if review["commit_sha"] == head else None
     return None
 
 
-def check_codex(repo, number, wait):
+def check_codex(repo, number, head, wait):
     deadline = time.monotonic() + wait
     while True:
-        status = codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments"))
+        status = codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments"), head)
         if status == "completed":
             return []
         if time.monotonic() >= deadline:
             if status is None:
-                return ['Codex has not started a review. Comment "@codex review" on the PR.']
-            return [f"Codex's review has not finished (status {status!r})."]
+                return [f'Codex has not reviewed {head[:7]}. Comment "@codex review" on the PR.']
+            return [f"Codex's review of {head[:7]} has not finished (status {status!r})."]
         time.sleep(30)
 
 
@@ -207,10 +214,11 @@ def check_hygiene(diff):
 def hard_stops(diff):
     """What in this diff needs a maintainer's merge, as sorted 'what: path' lines."""
     stops = set()
-    for path, sign, text in changed_lines(diff):
+    for path in changed_paths(diff):
         for pattern, what in HARD_STOP_PATHS.items():
             if re.search(pattern, path):
                 stops.add(f"{what}: {path}")
+    for path, sign, text in changed_lines(diff):
         if path in GATE_FILES:
             continue
         for pattern, where, signs, what in HARD_STOP_LINES:
@@ -245,8 +253,8 @@ def ready(repo, number):
     if not runs:
         errors.append(f"no checks have run on {head[:7]}.")
     errors += [f"check not green on {head[:7]}: {r}" for r in red_checks(runs)]
-    if codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments")) != "completed":
-        errors.append("Codex's review has not finished.")
+    if codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments"), head) != "completed":
+        errors.append(f"Codex's review of {head[:7]} has not finished.")
 
     base = pr["base"]["sha"]
     subprocess.run(["git", "fetch", "-q", "origin", base, f"pull/{number}/head"], check=True)
@@ -287,7 +295,7 @@ def main():
         body = pr["body"] or ""
         base = pr["base"]["sha"]
         failures["threads"] = check_threads(args.repo, pr["number"])
-        failures["codex"] = check_codex(args.repo, pr["number"], CODEX_WAIT_SECONDS)
+        failures["codex"] = check_codex(args.repo, pr["number"], pr["head"]["sha"], CODEX_WAIT_SECONDS)
     diff = git_diff(base)
     failures["claims"] = check_claims(body)
     failures["hygiene"] = check_hygiene(diff)
