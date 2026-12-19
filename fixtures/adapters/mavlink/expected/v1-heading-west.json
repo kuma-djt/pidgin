@@ -4,13 +4,13 @@
   "outcomes": [
     {
       "outcome": "accepted",
-      "input_sha256": "073a70a70818c0aa10f6028de18ee5f9cd16c2687d83fb9a63a43dd6792fee66",
+      "input_sha256": "0fd1a063a8b1d549e607fc59475353cc9c9cb9476edc27f191496f3ecd9830dc",
       "envelope": {
         "spec_version": "0.2.0",
-        "record_id": "01a27c26-19dc-7b03-863e-e5f0ff122271",
+        "record_id": "01a27c26-19dc-7193-b54d-452a592c5620",
         "source": {
           "system": "mavlink",
-          "schema_hash": "sha256:521293117f121670cb7eb6cb4c1c9bbcebf0b40295f4f0ce25edf26abaf1ad3d"
+          "schema_hash": "sha256:161bd7f5febecfc3f11397c0011f7d82358c75c0a13b9eb7eeddc252dae69957"
         },
         "mapping": {
           "id": "mavlink-to-pidgin",
@@ -56,7 +56,7 @@
           "chain": [
             {
               "step": "decode:mavlink",
-              "mapping_hash": "sha256:76c013edf8b2dce4850980148761ac6192ed101361beb42adc90c1a76dfd7c06"
+              "mapping_hash": "sha256:32b5872020525ddd7f9520e1df6104a9d1343868e6bfaa00d970277344e7ea42"
             }
           ]
         },

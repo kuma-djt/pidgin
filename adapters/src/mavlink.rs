@@ -8,6 +8,12 @@
 //! frame by frame accounts for every frame. A signed MAVLink 2 frame is quarantined too: the
 //! signature can be neither checked nor rebuilt without the link's key.
 //!
+//! GLOBAL_POSITION_INT stamps its position with the sender's boot clock (`time_boot_ms`), not
+//! a time of day. SYSTEM_TIME (#2) pairs the two: a UTC time and the boot clock's reading at
+//! that moment. The transport reads each frame into [`Clocks`] before decoding it, so a
+//! position's observation time is that pairing carried forward along the same sender's boot
+//! clock. A SYSTEM_TIME frame is still quarantined as unmapped: it is a clock, not a record.
+//!
 //! The payload is little-endian, fields in wire order (largest type first). MAVLink 2 drops
 //! trailing zero bytes from the payload; they read as zero. The checksum is CRC-16/MCRF4XX over
 //! the frame after the magic byte, then the message's CRC_EXTRA byte (104 for #33).
@@ -15,7 +21,7 @@
 use std::collections::BTreeMap;
 
 use pidgin_core::envelope::{Altitude, Course, Position, Space};
-use pidgin_core::{Envelope, Reason, ReasonCode, Tri};
+use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
 use crate::build::{self, Record, reason};
@@ -37,12 +43,18 @@ const SPECS: &[PublicSpec] = &[
         title: "ArduPilot Copter-4.6.3, GCS_MAVLINK::send_global_position_int: sends the last location, all zeros before the first fix",
         url: "https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/GCS_MAVLink/GCS_Common.cpp#L5866-L5889",
     },
+    PublicSpec {
+        title: "MAVLink common message set, SYSTEM_TIME (#2)",
+        url: "https://mavlink.io/en/messages/common.html#SYSTEM_TIME",
+    },
+    PublicSpec {
+        title: "ArduPilot Copter-4.6.3, GCS_MAVLINK::send_system_time: UTC from the RTC (0 when it has none) and millis() since boot",
+        url: "https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/GCS_MAVLink/GCS_Common.cpp#L2049-L2063",
+    },
 ];
 
 const STX_V1: u8 = 0xFE;
 const STX_V2: u8 = 0xFD;
-const GLOBAL_POSITION_INT: u32 = 33;
-const CRC_EXTRA: u8 = 104;
 /// MAVLink 2 incompat_flags bit 0: the frame is signed.
 const SIGNED: u8 = 0x01;
 /// degE7: 1e7 per degree.
@@ -53,19 +65,42 @@ const LON_MAX: i64 = 1_800_000_000;
 const VEL_STEP_MPS: f64 = 0.01;
 const HDG_UNKNOWN: i64 = 65_535;
 
-/// The payload in wire order: (name, bytes, signed).
-const PAYLOAD: &[(&str, usize, bool)] = &[
-    ("time_boot_ms", 4, false),
-    ("lat", 4, true),
-    ("lon", 4, true),
-    ("alt", 4, true),
-    ("relative_alt", 4, true),
-    ("vx", 2, true),
-    ("vy", 2, true),
-    ("vz", 2, true),
-    ("hdg", 2, false),
-];
+/// One message of the common set: its ID, its CRC_EXTRA byte, and its payload in wire order as
+/// (name, bytes, signed).
+struct Message {
+    id: u32,
+    crc_extra: u8,
+    payload: &'static [(&'static str, usize, bool)],
+}
+
+impl Message {
+    fn len(&self) -> usize {
+        self.payload.iter().map(|&(_, size, _)| size).sum()
+    }
+}
+
+const GLOBAL_POSITION_INT: Message = Message {
+    id: 33,
+    crc_extra: 104,
+    payload: &[
+        ("time_boot_ms", 4, false),
+        ("lat", 4, true),
+        ("lon", 4, true),
+        ("alt", 4, true),
+        ("relative_alt", 4, true),
+        ("vx", 2, true),
+        ("vy", 2, true),
+        ("vz", 2, true),
+        ("hdg", 2, false),
+    ],
+};
+/// The largest payload read here: GLOBAL_POSITION_INT's.
 const PAYLOAD_LEN: usize = 28;
+
+/// SYSTEM_TIME: microseconds since the Unix epoch (0 when the sender has no clock), and the
+/// sender's boot clock at the same moment.
+const SYSTEM_TIME: Message =
+    Message { id: 2, crc_extra: 137, payload: &[("time_unix_usec", 8, false), ("time_boot_ms", 4, false)] };
 
 const FIELDS: &[FieldRule] = &[
     FieldRule {
@@ -118,13 +153,38 @@ const FIELDS: &[FieldRule] = &[
         pointer: "/msgid",
         target: Target::Framing,
         meaning: "Message ID: 33, GLOBAL_POSITION_INT",
-        specials: &[special("other", Means::Rejected, "not mapped by this adapter; the message ID is named")],
+        specials: &[
+            special(
+                "2",
+                Means::Rejected,
+                "SYSTEM_TIME: read as the sender's clock before decoding (Clocks), never a record",
+            ),
+            special("other", Means::Rejected, "not mapped by this adapter; the message ID is named"),
+        ],
     },
     FieldRule {
         pointer: "/payload/time_boot_ms",
         target: Target::Passthrough,
-        meaning: "Milliseconds since the sender booted. Not a time of day, so time.observed_at is unknown",
+        meaning: "Milliseconds since the sender booted: the time of the position on the sender's boot clock. ArduPilot sends the time it sends the message",
         specials: &[],
+    },
+    FieldRule {
+        pointer: "/payload/derived_observed_at",
+        target: Target::Primitive("time.observed_at"),
+        meaning: "Not a source field: time_boot_ms as a UTC time, from the latest SYSTEM_TIME (#2) earlier in the feed from the same system and component: its time_unix_usec plus (time_boot_ms - its time_boot_ms) ms, to the microsecond",
+        specials: &[
+            special("no SYSTEM_TIME yet", Means::Unknown, "nothing ties the boot clock to a time of day"),
+            special(
+                "time_unix_usec 0",
+                Means::Unknown,
+                "the sender has no clock yet (ArduPilot sends 0 before GPS or a ground station sets it); an earlier pairing is dropped",
+            ),
+            special(
+                "before the SYSTEM_TIME",
+                Means::Unknown,
+                "time_boot_ms is less than the SYSTEM_TIME's: the sender rebooted, or frames arrived out of order. Never dated backwards",
+            ),
+        ],
     },
     FieldRule {
         pointer: "/payload/lat",
@@ -199,7 +259,7 @@ const FIELDS: &[FieldRule] = &[
     FieldRule {
         pointer: "/crc",
         target: Target::Framing,
-        meaning: "CRC-16/MCRF4XX of the frame after the magic byte, then CRC_EXTRA 104",
+        meaning: "CRC-16/MCRF4XX of the frame after the magic byte, then CRC_EXTRA (104 for #33, 137 for #2)",
         specials: &[special("mismatch", Means::Rejected, "the frame is corrupt")],
     },
 ];
@@ -213,16 +273,17 @@ struct Frame {
     seq: u8,
     sysid: u8,
     compid: u8,
-    msgid: u32,
+    msg: &'static Message,
     payload: [u8; PAYLOAD_LEN],
     crc: u16,
 }
 
 impl Frame {
-    /// Payload fields in wire order.
+    /// Payload fields in wire order. An unsigned 8-byte field past i64::MAX reads negative.
     fn values(&self) -> Vec<(&'static str, i64)> {
         let mut at = 0;
-        PAYLOAD
+        self.msg
+            .payload
             .iter()
             .map(|&(name, size, signed)| {
                 let mut b = [0u8; 8];
@@ -250,12 +311,13 @@ fn mcrf4xx<'a>(bytes: impl IntoIterator<Item = &'a u8>) -> u16 {
     })
 }
 
-/// The frame checksum: the bytes after the magic byte, then CRC_EXTRA.
-fn crc(bytes: &[u8]) -> u16 {
-    mcrf4xx(bytes.iter().chain([&CRC_EXTRA]))
+/// The frame checksum: the bytes after the magic byte, then the message's CRC_EXTRA.
+fn crc(bytes: &[u8], msg: &Message) -> u16 {
+    mcrf4xx(bytes.iter().chain([&msg.crc_extra]))
 }
 
-fn parse(src: &[u8]) -> Result<Frame, Vec<Reason>> {
+/// One unsigned frame of `msg`, whole, its checksum right.
+fn parse(src: &[u8], msg: &'static Message) -> Result<Frame, Vec<Reason>> {
     let one = |code, path: &str, detail: String| Err(vec![reason(code, path, detail)]);
     let header = match src.first() {
         Some(&STX_V1) => 6,
@@ -290,25 +352,56 @@ fn parse(src: &[u8]) -> Result<Frame, Vec<Reason>> {
     let at = if v2 { 4 } else { 2 };
     let (seq, sysid, compid) = (src[at], src[at + 1], src[at + 2]);
     let msgid = if v2 { u32::from_le_bytes([src[7], src[8], src[9], 0]) } else { u32::from(src[5]) };
-    if msgid != GLOBAL_POSITION_INT {
+    if msgid != msg.id {
+        let clock = if msgid == SYSTEM_TIME.id { " (SYSTEM_TIME is read as the sender's clock)" } else { "" };
         return one(
             ReasonCode::NotAllowedValue,
             "/msgid",
-            format!("message {msgid} is not mapped; this adapter reads GLOBAL_POSITION_INT (33)"),
+            format!("message {msgid} is not mapped{clock}; this adapter reads GLOBAL_POSITION_INT (33)"),
         );
     }
+    let full = msg.len();
     let short_ok = v2 && len >= 1;
-    if len > PAYLOAD_LEN || (len < PAYLOAD_LEN && !short_ok) {
-        return one(ReasonCode::BadFormat, "/len", format!("GLOBAL_POSITION_INT does not fit {len} payload bytes"));
+    if len > full || (len < full && !short_ok) {
+        return one(ReasonCode::BadFormat, "/len", format!("message {msgid} does not fit {len} payload bytes"));
     }
     let sent = u16::from_le_bytes([src[header + len], src[header + len + 1]]);
-    let want = crc(&src[1..header + len]);
+    let want = crc(&src[1..header + len], msg);
     if sent != want {
         return one(ReasonCode::BadFormat, "/crc", format!("checksum {sent:#06x}, the frame gives {want:#06x}"));
     }
     let mut payload = [0u8; PAYLOAD_LEN];
     payload[..len].copy_from_slice(&src[header..header + len]);
-    Ok(Frame { magic: src[0], len, flags, seq, sysid, compid, msgid, payload, crc: sent })
+    Ok(Frame { magic: src[0], len, flags, seq, sysid, compid, msg, payload, crc: sent })
+}
+
+/// Each sender's latest SYSTEM_TIME, by (system ID, component ID): its boot clock in ms and the
+/// UTC time it gave for that reading, in µs since the epoch. Every component has a boot clock of
+/// its own.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Clocks(BTreeMap<(u8, u8), (i64, u64)>);
+
+impl Clocks {
+    /// Read one source unit, in feed order. A whole, unsigned SYSTEM_TIME frame becomes its
+    /// sender's clock, or drops it when its time is 0; anything else leaves the clocks alone.
+    pub fn read(&mut self, unit: &[u8]) {
+        let Ok(f) = parse(unit, &SYSTEM_TIME) else { return };
+        let key = (f.sysid, f.compid);
+        match u64::try_from(f.get("time_unix_usec")) {
+            Ok(us) if us != 0 => self.0.insert(key, (f.get("time_boot_ms"), us)),
+            _ => self.0.remove(&key),
+        };
+    }
+
+    /// `boot_ms` on the sender's boot clock as a UTC time: unknown with no clock, or before it.
+    fn utc(&self, sysid: u8, compid: u8, boot_ms: i64) -> Tri<Instant> {
+        let us = self.0.get(&(sysid, compid)).and_then(|&(at_ms, at_us)| {
+            let ms = u64::try_from(boot_ms - at_ms).ok()?;
+            at_us.checked_add(ms * 1000)
+        });
+        us.and_then(|us| Instant::new(us / 1_000_000, (us % 1_000_000) as u32 * 1000))
+            .map_or(Tri::Unknown, Tri::Present)
+    }
 }
 
 impl Adapter for Mavlink {
@@ -329,7 +422,7 @@ impl Adapter for Mavlink {
     }
 
     fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>> {
-        let f = parse(src)?;
+        let f = parse(src, &GLOBAL_POSITION_INT)?;
         let mut reasons = Vec::new();
         let (lat, lon, hdg) = (f.get("lat"), f.get("lon"), f.get("hdg"));
         if lat.abs() > LAT_MAX {
@@ -377,7 +470,7 @@ impl Adapter for Mavlink {
             entity_id: format!("mavlink:{}", f.sysid),
             kind: "track",
             native_id: f.sysid.to_string(),
-            observed_at: Tri::Unknown,
+            observed_at: ctx.mavlink_clocks.utc(f.sysid, f.compid, f.get("time_boot_ms")),
             source_clock: Tri::Absent,
             valid_until: Tri::Absent,
             space: Tri::Present(space),
@@ -456,7 +549,7 @@ impl Adapter for Mavlink {
             }
         };
         let mut payload = Vec::with_capacity(PAYLOAD_LEN);
-        for &(name, size, signed) in PAYLOAD {
+        for &(name, size, signed) in GLOBAL_POSITION_INT.payload {
             let v = value(name)?;
             let bits = 8 * size as u32;
             let fits = if signed {
@@ -471,24 +564,24 @@ impl Adapter for Mavlink {
         }
         let mut out = match byte("/magic")? {
             STX_V1 => {
-                vec![STX_V1, PAYLOAD_LEN as u8, byte("/seq")?, sysid, byte("/compid")?, GLOBAL_POSITION_INT as u8]
+                vec![STX_V1, PAYLOAD_LEN as u8, byte("/seq")?, sysid, byte("/compid")?, GLOBAL_POSITION_INT.id as u8]
             }
             STX_V2 => {
                 // MAVLink 2 drops trailing zero bytes, keeping at least one.
                 let keep = payload.iter().rposition(|&b| b != 0).map_or(1, |i| i + 1);
                 payload.truncate(keep);
-                let [m0, m1, m2, _] = GLOBAL_POSITION_INT.to_le_bytes();
+                let [m0, m1, m2, _] = GLOBAL_POSITION_INT.id.to_le_bytes();
                 vec![STX_V2, keep as u8, 0, byte("/compat_flags")?, byte("/seq")?, sysid, byte("/compid")?, m0, m1, m2]
             }
             _ => return Err(err(ReasonCode::NotAllowedValue, "/magic", "254 for MAVLink 1 or 253 for MAVLink 2")),
         };
         out.extend(payload);
-        out.extend(crc(&out[1..]).to_le_bytes());
+        out.extend(crc(&out[1..], &GLOBAL_POSITION_INT).to_le_bytes());
         Ok(out)
     }
 
     fn source_fields(&self, src: &[u8]) -> Result<Vec<(String, String)>, Vec<Reason>> {
-        let f = parse(src)?;
+        let f = parse(src, &GLOBAL_POSITION_INT)?;
         let mut out = vec![("/magic".to_owned(), f.magic.to_string()), ("/len".to_owned(), f.len.to_string())];
         if let Some((incompat, compat)) = f.flags {
             out.push(("/incompat_flags".to_owned(), incompat.to_string()));
@@ -497,7 +590,7 @@ impl Adapter for Mavlink {
         for (p, v) in [("/seq", f.seq), ("/sysid", f.sysid), ("/compid", f.compid)] {
             out.push((p.to_owned(), v.to_string()));
         }
-        out.push(("/msgid".to_owned(), f.msgid.to_string()));
+        out.push(("/msgid".to_owned(), f.msg.id.to_string()));
         out.extend(f.values().into_iter().map(|(n, v)| (format!("/payload/{n}"), v.to_string())));
         out.push(("/crc".to_owned(), f.crc.to_string()));
         Ok(out)
@@ -507,6 +600,53 @@ impl Adapter for Mavlink {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn observed_at(name: &str, clocks: &Clocks) -> Value {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/adapters");
+        let mut ctx = Context::from_json(&std::fs::read(format!("{dir}/context.json")).unwrap()).unwrap();
+        ctx.mavlink_clocks = clocks.clone();
+        let src = std::fs::read(format!("{dir}/mavlink/in/{name}.bin")).unwrap();
+        let [Decoded::Envelope(v)] = &Mavlink.decode(&src, &ctx).unwrap()[..] else { panic!("one envelope") };
+        v["time"]["observed_at"].clone()
+    }
+
+    fn read(clocks: &mut Clocks, name: &str) {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/adapters/mavlink/in");
+        clocks.read(&std::fs::read(format!("{dir}/{name}.bin")).unwrap());
+    }
+
+    /// pymavlink's SYSTEM_TIME (ci/mavlink/fixtures.py): 2026-12-19T00:00:00.123456Z, which is
+    /// 1797638400 s after the epoch (20806 days), when the boot clock read 119000 ms. A position
+    /// from the same system and component at 120000 ms was observed 1 s later, worked by hand.
+    #[test]
+    fn a_position_is_dated_by_its_senders_latest_system_time() {
+        let unknown = serde_json::json!({"$unknown": true});
+        let mut clocks = Clocks::default();
+        assert_eq!(observed_at("v2-climbing-north-east", &clocks), unknown, "no SYSTEM_TIME yet");
+        for other in ["heartbeat-not-mapped", "bad-checksum", "signed", "v2-climbing-north-east"] {
+            read(&mut clocks, other);
+        }
+        assert_eq!(clocks, Clocks::default(), "only a whole SYSTEM_TIME frame sets a clock");
+        read(&mut clocks, "system-time");
+        let at = serde_json::json!({"s": 1_797_638_401_u64, "ns": 123_456_000});
+        assert_eq!(observed_at("v2-climbing-north-east", &clocks), at);
+        assert_eq!(observed_at("v2-hover-truncated", &clocks), at, "MAVLink 2 with its trailing zeros dropped");
+        assert_eq!(observed_at("v2-heading-unknown", &clocks), unknown, "system 42, component 191: another clock");
+        assert_eq!(observed_at("v1-heading-west", &clocks), unknown, "system 2 has sent no SYSTEM_TIME");
+        assert_eq!(observed_at("v2-no-position-yet", &clocks), unknown, "1500 ms is before the SYSTEM_TIME: a reboot");
+    }
+
+    /// A time of 0 (ArduPilot before GPS time) drops the sender's clock instead of dating its
+    /// positions to 1970.
+    #[test]
+    fn a_system_time_of_zero_drops_the_senders_clock() {
+        let mut clocks = Clocks::default();
+        clocks.0.insert((2, 1), (0, 1_797_638_400_000_000));
+        assert_ne!(observed_at("v1-heading-west", &clocks), serde_json::json!({"$unknown": true}));
+        read(&mut clocks, "system-time-no-clock");
+        assert_eq!(clocks, Clocks::default());
+        assert_eq!(observed_at("v1-heading-west", &clocks), serde_json::json!({"$unknown": true}));
+    }
 
     /// The check value for CRC-16/MCRF4XX in the CRC catalogue: "123456789" gives 0x6F91.
     #[test]
