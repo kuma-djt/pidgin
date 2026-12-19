@@ -26,7 +26,8 @@ pub mod tak;
 pub mod time;
 pub mod velocity;
 
-use pidgin_core::{Envelope, Instant, Reason, Tri};
+use pidgin_core::{Egress, Envelope, Instant, Outcome, Reason, Registry, Release, Tri, release};
+use serde::Serialize;
 use serde_json::Value;
 
 pub use fields::{FieldRule, Means, Special, Target};
@@ -122,4 +123,48 @@ pub fn all() -> &'static [&'static dyn Adapter] {
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {
     all().iter().copied().find(|a| a.id() == id)
+}
+
+/// What became of one record of a source unit on its way to a target. Every record ends in
+/// exactly one of these, so records in = sent + quarantined + held + refused.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "result", rename_all = "snake_case")]
+pub enum Sent<E> {
+    /// Released and written as `event`.
+    Sent { record_id: String, event: E },
+    /// Rejected at ingest (decode or validation).
+    Quarantined { reasons: Vec<Reason> },
+    /// Not releasable to this partner.
+    Held { record_id: String, reasons: Vec<Reason> },
+    /// Released, but the target cannot carry it.
+    Refused { record_id: String, reasons: Vec<Reason> },
+}
+
+/// Every record of one source unit, in source order, through ingest, release toward one
+/// partner, and `map` into the target's form. Deterministic; never panics.
+pub fn egress<E>(
+    adapter: &dyn Adapter,
+    src: &[u8],
+    ctx: &Context,
+    reg: &Registry,
+    egress: &Egress,
+    map: impl Fn(&Envelope) -> Result<E, Vec<Reason>>,
+) -> Vec<Sent<E>> {
+    run(adapter, src, ctx, reg)
+        .outcomes
+        .into_iter()
+        .map(|outcome| match outcome {
+            Outcome::Quarantined { reasons, .. } => Sent::Quarantined { reasons },
+            Outcome::Accepted { envelope, .. } => {
+                let record_id = envelope.record_id.clone();
+                match release(&envelope, reg, egress) {
+                    Release::Held { reasons } => Sent::Held { record_id, reasons },
+                    Release::Released { envelope, .. } => match map(&envelope) {
+                        Ok(event) => Sent::Sent { record_id, event },
+                        Err(reasons) => Sent::Refused { record_id, reasons },
+                    },
+                }
+            }
+        })
+        .collect()
 }
