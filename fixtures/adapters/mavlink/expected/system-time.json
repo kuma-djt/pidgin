@@ -1,0 +1,18 @@
+{
+  "adapter": "mavlink",
+  "input_sha256": "c80da577049a91be2328d524a0d45de62c8714e3eefa4f476e2f5896f4d79e3b",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "c80da577049a91be2328d524a0d45de62c8714e3eefa4f476e2f5896f4d79e3b",
+      "raw_b64": "/QsAAAABAQIAAEAiRk7xYgYA2NAB6z4=",
+      "reasons": [
+        {
+          "path": "/msgid",
+          "code": "not_allowed_value",
+          "detail": "message 2 is not mapped (SYSTEM_TIME is read as the sender's clock); this adapter reads GLOBAL_POSITION_INT (33)"
+        }
+      ]
+    }
+  ]
+}

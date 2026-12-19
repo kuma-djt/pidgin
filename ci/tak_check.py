@@ -166,22 +166,36 @@ def decode_cot(raw):
     return [out]
 
 
-def decode_mavlink(raw):
+def decode_mavlink(raw, clocks):
     # One frame per unit. pymavlink reads MAVLink 1 and 2; Pidgin maps GLOBAL_POSITION_INT only,
-    # and refuses a signed frame, so anything else must be quarantined.
+    # and refuses a signed frame, so anything else must be quarantined. An unsigned SYSTEM_TIME
+    # sets its sender's clock in `clocks` (a time of 0 drops it), for the positions after it in
+    # the same run: their time is that UTC time plus the boot-clock milliseconds since.
     parser = mavlink2.MAVLink(None)
     msgs = parser.parse_buffer(raw) or []
     if len(msgs) != 1 or bytes(msgs[0].get_msgbuf()) != raw:
         return None
     m = msgs[0]
-    if m.get_type() != "GLOBAL_POSITION_INT" or m.get_header().incompat_flags:
+    sender = (m.get_srcSystem(), m.get_srcComponent())
+    if m.get_header().incompat_flags:
+        return None
+    if m.get_type() == "SYSTEM_TIME":
+        if m.time_unix_usec:
+            clocks[sender] = (m.time_boot_ms, m.time_unix_usec)
+        else:
+            clocks.pop(sender, None)
+        return None
+    if m.get_type() != "GLOBAL_POSITION_INT":
         return None
     if abs(m.lat) > 900_000_000 or abs(m.lon) > 1_800_000_000 or 36_000 <= m.hdg < 65_535:
         return None
     moving = (m.vx, m.vy) != (0, 0)
+    boot_ms, unix_us = clocks.get(sender, (None, None))
+    time_ms = (unix_us + (m.time_boot_ms - boot_ms) * 1000) // 1000 if boot_ms is not None and m.time_boot_ms >= boot_ms else None
     out = expect(m.lat / 1e7, m.lon / 1e7, 1e-9, f"mavlink:{m.get_srcSystem()}", alt_state="msl", alt_tol=1e-9,
                  course=math.degrees(math.atan2(m.vy, m.vx)) % 360 if moving else None,
-                 speed=math.hypot(m.vx, m.vy) / 100, tol=1e-6, observed="unknown")
+                 speed=math.hypot(m.vx, m.vy) / 100, tol=1e-6, time_ms=time_ms,
+                 observed="present" if time_ms is not None else "unknown")
     out["msl"] = m.alt / 1000
     return [out]
 
@@ -255,17 +269,18 @@ def decode_klv(raw):
     return [out]
 
 
-DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
-            "mavlink": decode_mavlink}
+DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv}
 
 
-def outside(adapter, unit):
-    """The unit's own bytes: from its file, or for a live feed (`--listen`) from its line."""
+def outside(adapter, unit, clocks):
+    """The unit's own bytes: from its file, or for a live feed (`--listen`) from its line.
+    `clocks` is the MAVLink senders' clocks so far in the same run, read in line order."""
+    decode = (lambda raw: decode_mavlink(raw, clocks)) if adapter == "mavlink" else DECODERS[adapter]
     try:
         if "hex" in unit:
-            return DECODERS[adapter](bytes.fromhex(unit["hex"]))
+            return decode(bytes.fromhex(unit["hex"]))
         with open(unit["input"], "rb") as f:
-            return DECODERS[adapter](f.read())
+            return decode(f.read())
     except Exception:  # the outside decoder cannot read the unit: Pidgin must quarantine it whole
         return None
 
@@ -311,11 +326,12 @@ def check(a):
         for spec in specs:
             adapter, path = spec.split("=", 1)
             c = counts.setdefault(f"{kind} {adapter}", {"in": 0, "sent": 0, "quarantined": 0, "held": 0, "refused": 0})
+            clocks = {}
             with open(path) as f:
                 for line in f:
                     unit = json.loads(line)
                     recs = unit["records"]
-                    expected = outside(adapter, unit)
+                    expected = outside(adapter, unit, clocks)
                     # A live feed stamps each unit with the time it arrived.
                     unit_ctx = {**ctx, "received_at": unit.get("received_at", ctx["received_at"])}
                     n = len(expected) if expected is not None else 1
@@ -338,7 +354,9 @@ def check(a):
                         if kind == "held":
                             fail.append(f"C3 {unit['input']}#{i}: the held run sent a record")
                         if not events.get(rid):
-                            fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send")
+                            ev = takproto.functions.xml2message(r["event"].encode()).cotEvent
+                            fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send "
+                                        f"(uid {ev.uid}, start {ev.startTime} ms, unit {unit.get('hex', '')})")
                             continue
                         fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, unit_ctx,
                                         a.geoid_dir)

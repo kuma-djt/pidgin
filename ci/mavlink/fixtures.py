@@ -55,6 +55,12 @@ def main(out):
     files["truncated-frame.bin"] = good[:-5]
     mav = v2.MAVLink(Sink(), srcSystem=1, srcComponent=1)
     files["heartbeat-not-mapped.bin"] = mav.heartbeat_encode(2, 3, 81, 0, 4).pack(mav)
+    # The autopilot's clock: 2026-12-19T00:00:00.123456Z when its boot clock read 119 s, so a
+    # position at 120 s was observed at 00:00:01.123456Z.
+    files["system-time.bin"] = mav.system_time_encode(1_797_638_400_123_456, 119_000).pack(mav)
+    # A sender with no clock yet sends 0, as ArduPilot does before GPS time.
+    mav2 = v2.MAVLink(Sink(), srcSystem=2, srcComponent=1)
+    files["system-time-no-clock.bin"] = mav2.system_time_encode(0, 5_000).pack(mav2)
     files["latitude-out-of-range.bin"] = frame(v2, **pos(lat=900_000_001))
     signer = v2.MAVLink(Sink(), srcSystem=1, srcComponent=1)
     signer.signing.secret_key = bytes(range(32))

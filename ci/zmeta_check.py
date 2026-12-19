@@ -53,11 +53,12 @@ def check(a):
         for spec in specs:
             adapter, path = spec.split("=", 1)
             c = counts.setdefault(f"{kind} {adapter}", {"in": 0, "sent": 0, "quarantined": 0, "held": 0, "refused": 0})
+            clocks = {}
             with open(path) as f:
                 for line in f:
                     unit = json.loads(line)
                     recs = unit["records"]
-                    expected = outside(adapter, unit)
+                    expected = outside(adapter, unit, clocks)
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"

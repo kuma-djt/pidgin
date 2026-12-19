@@ -71,6 +71,21 @@ for f in $feeds; do
     --msl-geoid egm96 $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
 done
 
+# The flight dates its own positions: once SITL's GPS gives the autopilot a time, its SYSTEM_TIME
+# frames tie the boot clock to UTC, so its GLOBAL_POSITION_INT frames after that reach TAK with
+# their observation time known. tak_check compares each time with pymavlink's reading.
+python3 - "$work/sent-mavlink.jsonl" <<'PY'
+import json, sys
+dated = 0
+for line in open(sys.argv[1]):
+    unit = json.loads(line)
+    if "/frame-" in unit["input"]:
+        dated += sum(r["result"] == "sent" and "/time/observed_at" not in r["event"] for r in unit["records"])
+print(f"flight: {dated} positions sent with the drone's own time")
+if not dated:
+    sys.exit("flight: no position reached TAK with its observation time")
+PY
+
 # A live feed: the same flight replayed over UDP, several frames per datagram, into
 # pidgin-tak --listen, which cuts the frames, stamps each with its arrival time and confirms
 # with TAK. Checked below like the rest, from the bytes and time on each line.

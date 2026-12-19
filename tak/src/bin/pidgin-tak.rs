@@ -15,7 +15,8 @@
 //! datagram is cut into source units (a MAVLink datagram into its frames; for any other adapter
 //! the datagram is one unit), stamped with the time it arrived, and each unit's line also holds
 //! that time (`received_at`) and the unit's bytes (`hex`), so a quarantined unit keeps its
-//! source. With `--send`, it pings TAK at most once a second while events are unconfirmed and
+//! source. Units are read in order, so a MAVLink feed's SYSTEM_TIME frames date the positions
+//! after them (`pidgin_adapters::mavlink::Clocks`), from files as live. With `--send`, it pings TAK at most once a second while events are unconfirmed and
 //! prints `confirmed <n> events` to stderr on each answer.
 //!
 //! `--config <file>` reads flags from a JSON object, keys without the dashes
@@ -112,10 +113,11 @@ fn run() -> Result<(), String> {
     };
     let feed = Feed { adapter, reg: &reg, egress: &egress, target };
     match (flags.get("--listen"), paths.is_empty()) {
-        (Some(addr), true) => feed.listen(addr, &ctx, server),
+        (Some(addr), true) => feed.listen(addr, ctx, server),
         (None, false) => {
-            let mut counts = BTreeMap::<&str, usize>::new();
+            let (mut ctx, mut counts) = (ctx, BTreeMap::<&str, usize>::new());
             for (name, bytes) in inputs::read_all(&paths)? {
+                ctx.mavlink_clocks.read(&bytes);
                 feed.unit(json!({"input": name}), &bytes, &ctx, &mut counts, server.as_mut())?;
             }
             if let Some(server) = server {
@@ -165,14 +167,15 @@ impl Feed<'_> {
     }
 
     /// Read datagrams from `addr` until stopped, each unit stamped with the time it arrived.
-    fn listen(&self, addr: &str, ctx: &Context, mut server: Option<Server>) -> Result<(), String> {
+    fn listen(&self, addr: &str, mut ctx: Context, mut server: Option<Server>) -> Result<(), String> {
         let mut feed = Listener::bind(addr, self.adapter.id())?;
         let mut counts = BTreeMap::new();
         let (mut confirmed, mut last_ping) = (0, std::time::Instant::now());
         loop {
             if let Some((at, peer, bytes)) = feed.next()? {
-                let ctx = Context { received_at: Tri::Present(at), ..ctx.clone() };
+                ctx.received_at = Tri::Present(at);
                 for unit in units(self.adapter, &bytes) {
+                    ctx.mavlink_clocks.read(unit);
                     let line = json!({"input": format!("udp:{peer}"), "received_at": at, "hex": hex(unit)});
                     self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
                 }
