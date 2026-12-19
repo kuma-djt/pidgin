@@ -1,0 +1,32 @@
+# Known limits
+
+Pidgin is alpha. It is not fit for operational use: do not rely on what it shows for safety, targeting or any decision that matters. These are the limits we know of today.
+
+## The MAVLink-to-TAK feed
+
+- **No altitude in ATAK.** MAVLink gives altitude above mean sea level; CoT's `hae` is height above the ellipsoid. Pidgin does not convert one to the other without a declared geoid model, which it does not have yet, so `hae` is unknown and the MSL altitude rides in `<__pidgin>` where ATAK does not show it.
+- **Time is when the frame arrived.** MAVLink positions carry time since boot, not a clock time, so the event time is when Pidgin received the frame (and the event says the observation time is unknown).
+- **Positions only.** GLOBAL_POSITION_INT is the only message mapped. Every other message (heartbeat, attitude, battery, GPS status) is quarantined with its message ID named, not sent.
+- **Unknown affiliation.** Every track is `a-u-A` (unknown air). Pidgin never guesses friend or hostile.
+- **Signed MAVLink frames are quarantined**, not verified.
+- **UDP in only.** No serial, TCP or file input in live mode; forward with mavlink-router or MAVProxy ([quickstart](quickstart.md#getting-mavlink-onto-udp)).
+- **No reconnect.** If TAK closes the connection, `pidgin-tak` stops with an error. Run it under systemd or another supervisor to restart it.
+- **Events in flight when it stops may be lost.** It confirms with TAK about once a second; events sent after the last confirmation are lost if the process is killed.
+- **The live record grows.** One JSON line per frame goes to stdout. Send it to a file you rotate, or to `/dev/null`.
+
+## Markings
+
+- **The example config uses a made-up scheme.** The registry in the repo is fictional (Ruritania and Syldavia; standing rule 3). Every event carries the `RURITANIA OPEN` marking from `examples/mavlink-to-tak/context.json` in its `<__pidgin>` element. A unit loads its own marking registry and context to carry real markings.
+
+## The release
+
+- **Built and tested in CI, not yet on a Pi.** The ARM64 binary is tested on an ARM64 server. See [Testing on a Pi](quickstart.md#testing-on-a-pi).
+- **64-bit only.** No build for 32-bit Raspberry Pi OS, Intel Macs or ARM Windows; build from source there.
+- **The official TAK Server proof runs on Linux x86-64.** The other platforms send over TLS to a stand-in that answers TAK's ping ([ci/tak/stand_in.py](../ci/tak/stand_in.py)), not to TAK itself.
+
+## Pidgin as a whole
+
+- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink). Pointing Pidgin at a feed it has no adapter for does not work yet.
+- **No Lattice or Maven output yet.** TAK (CoT) is the only target that sends.
+- **Semantic checks are planned, not built.** Units, datum and references are declared per adapter; the checks that test a declaration against physics are not in the runtime yet.
+- **The spec is a draft** (envelope 0.2.0) and may change before 1.0.
