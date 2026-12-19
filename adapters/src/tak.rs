@@ -164,7 +164,7 @@ fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reas
 }
 
 /// Fewest fraction digits that show `ns` exactly.
-fn fraction_digits(ns: u32) -> u32 {
+pub(crate) fn fraction_digits(ns: u32) -> u32 {
     (0..=9).find(|d| ns % 10u32.pow(9 - d) == 0).unwrap_or(9)
 }
 
@@ -205,7 +205,7 @@ fn pidgin_element(env: &Envelope) -> String {
 /// Primitives CoT cannot tell apart, as (unknown, absent) pointers. CoT has no unknown or
 /// absent observation time, speed or course, and writes hae 9999999 for both an unknown and
 /// an absent altitude, so the event names which one it was.
-fn unrepresented(env: &Envelope) -> (Vec<&'static str>, Vec<&'static str>) {
+pub(crate) fn unrepresented(env: &Envelope) -> (Vec<&'static str>, Vec<&'static str>) {
     let (mut unknown, mut absent) = (Vec::new(), Vec::new());
     match env.time.observed_at {
         Tri::Unknown => unknown.push("/time/observed_at"),

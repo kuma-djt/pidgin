@@ -25,6 +25,7 @@ pub mod roundtrip;
 pub mod tak;
 pub mod time;
 pub mod velocity;
+pub mod zmeta;
 
 use pidgin_core::{Egress, Envelope, Instant, Outcome, Reason, Registry, Release, Tri, release};
 use serde::Serialize;
