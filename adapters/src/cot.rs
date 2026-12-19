@@ -48,7 +48,7 @@ const SPECS: &[PublicSpec] = &[
 ];
 
 /// ATAK-CIV `CotPoint.UNKNOWN`: an unknown hae, ce or le.
-const UNKNOWN: f64 = 9_999_999.0;
+pub(crate) const UNKNOWN: f64 = 9_999_999.0;
 /// Largest source unit read. Base64 in the envelope must stay under the core's 1 MiB limit.
 const MAX_UNIT: usize = 256 * 1024;
 /// Deepest element nesting read inside `<detail>`.
@@ -931,7 +931,7 @@ fn render(v: f64, digits: u32) -> String {
 
 /// Escape an attribute value for single quotes, as ATAK-CIV CotEvent.escapeXmlText does,
 /// plus tab and carriage return so every value survives XML attribute normalization.
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {

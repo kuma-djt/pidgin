@@ -40,6 +40,24 @@ pidgin-adapt --adapter <id> --registry <registry.json> --context <context.json> 
 
 One JSON line per input on stdout; a summary with the lossless count on stderr. The context file gives what the transport knows and the source unit does not: when this node received it, and the marking to apply ([../fixtures/adapters/context.json](../fixtures/adapters/context.json)).
 
+## Sending to TAK
+
+`pidgin_adapters::tak` takes every record of a source unit through ingest, the release engine (`pidgin_core::release`) and a CoT mapping, and ends each record in exactly one result: sent, quarantined, held (not releasable to the partner) or refused (CoT cannot carry it). `pidgin-tak` (in [../tak](../tak)) prints those results and, with `--send`, writes the events to a TAK Server over TLS with a client certificate, then waits for TAK's reply to a ping so nothing sent is lost on close.
+
+| Envelope | CoT event |
+|---|---|
+| `identity.entity_id` | `uid` |
+| source `adsb`, `cat062` / `ais` | `type` `a-u-A` / `a-u-S` (unknown affiliation; never guessed) |
+| `time.observed_at`, else `time.received_at` | `time`, `start` (observed_at named unknown in `<__pidgin>` when the second is used) |
+| `time.valid_until`, else observed + `--stale-after` | `stale` |
+| `space.position` | `point` `lat`, `lon`; no known position: refused |
+| `space.altitude` with reference HAE | `point` `hae`; any other reference goes in `<__pidgin><altitude>` and hae is 9999999 |
+| `space.course` (true), `space.speed_mps` | `<track course speed>` |
+| `record_id`, `source.system`, `withheld`, releasability, field markings, unknown and absent primitives | `<__pidgin>` in `<detail>` |
+| any other `kind` than `track` | refused |
+
+A CoT source goes back out as the same event it came in as (the `cot` encoder), with `<__pidgin>` added to its `<detail>`; a CoT source that already carries a `<__pidgin>` (an event Pidgin sent before) is refused, so an event never holds two provenance records. `ce` and `le` are 9999999 (unknown) for the other sources, which carry no error estimate. The `tak` CI job sends every adapter's fixtures and public examples to the official TAK Server and checks what a second client reads back against outside decoders ([../ci/tak_check.py](../ci/tak_check.py)).
+
 ## Fixtures
 
 Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter. Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.

@@ -21,6 +21,7 @@ pub mod cat062;
 pub mod cot;
 pub mod fields;
 pub mod roundtrip;
+pub mod tak;
 pub mod time;
 
 use pidgin_core::{Envelope, Instant, Reason, Tri};
