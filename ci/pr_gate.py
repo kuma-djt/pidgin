@@ -83,31 +83,30 @@ def gh_pages(path, key=None):
         page += 1
 
 
-def git_diff(base, head="HEAD"):
-    return subprocess.run(
-        ["git", "diff", "-U0", "--no-renames", f"{base}...{head}"], capture_output=True, text=True, check=True
-    ).stdout
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
 
 def changed_paths(base, head="HEAD"):
-    """Every path the diff touches, by name from git: empty files and any file name count."""
-    out = subprocess.run(
-        ["git", "diff", "--name-only", "-z", "--no-renames", f"{base}...{head}"],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return set(filter(None, out.split("\0")))
+    """Every path the change touches, by name from git: empty files and any file name count."""
+    return set(filter(None, git("diff", "--name-only", "-z", "--no-renames", f"{base}...{head}").split("\0")))
 
 
-def changed_lines(diff):
-    """(path, '+' or '-', text) for every added or removed line; path is the new path."""
-    old = path = None
-    for line in diff.splitlines():
-        if line.startswith("--- "):
-            old = line[6:] if line.startswith("--- a/") else None
-        elif line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else old
-        elif line[:1] in "+-" and path:
-            yield path, line[0], line[1:]
+def changed_lines(paths, base, head="HEAD"):
+    """(path, '+' or '-', text) for every added or removed line.
+
+    Each file is diffed on its own, so the path never comes from a diff header, which git
+    quotes for unusual names.
+    """
+    lines = []
+    for path in sorted(paths):
+        in_hunk = False
+        for line in git("diff", "-U0", "--no-renames", f"{base}...{head}", "--", path).splitlines():
+            if line.startswith("@@"):
+                in_hunk = True
+            elif in_hunk and line[:1] in "+-":
+                lines.append((path, line[0], line[1:]))
+    return lines
 
 
 def claims_section(body):
@@ -119,8 +118,7 @@ def claims_section(body):
 
 def known_anchors():
     """Test and function names in Rust and gate code, CI job ids and job names, and tracked files."""
-    tracked = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
-    names = set(tracked.splitlines())
+    names = set(git("ls-files").splitlines())
     code = glob.glob("core/**/*.rs", recursive=True) + glob.glob("adapters/**/*.rs", recursive=True)
     for path in code + glob.glob("ci/*.py"):
         with open(path, encoding="utf-8") as f:
@@ -205,9 +203,9 @@ def check_codex(repo, number, head, wait):
         time.sleep(30)
 
 
-def check_hygiene(diff):
+def check_hygiene(lines):
     errors = []
-    for path, sign, text in changed_lines(diff):
+    for path, sign, text in lines:
         if sign == "+" and path not in GATE_FILES and "gate: allow" not in text:
             for pattern, what in SHORTCUTS.items():
                 if re.search(pattern, text):
@@ -215,14 +213,14 @@ def check_hygiene(diff):
     return errors
 
 
-def hard_stops(paths, diff):
+def hard_stops(paths, lines):
     """What in this change needs a maintainer's merge, as sorted 'what: path' lines."""
     stops = set()
     for path in paths:
         for pattern, what in HARD_STOP_PATHS.items():
             if re.search(pattern, path):
                 stops.add(f"{what}: {path}")
-    for path, sign, text in changed_lines(diff):
+    for path, sign, text in lines:
         if path in GATE_FILES:
             continue
         for pattern, where, signs, what in HARD_STOP_LINES:
@@ -261,8 +259,9 @@ def ready(repo, number):
         errors.append(f"Codex's review of {head[:7]} has not finished.")
 
     base = pr["base"]["sha"]
-    subprocess.run(["git", "fetch", "-q", "origin", base, f"pull/{number}/head"], check=True)
-    stops = hard_stops(changed_paths(base, head), git_diff(base, head))
+    git("fetch", "-q", "origin", base, f"pull/{number}/head")
+    paths = changed_paths(base, head)
+    stops = hard_stops(paths, changed_lines(paths, base, head))
     for e in errors:
         print(f"  - {e}")
     for s in stops:
@@ -301,15 +300,16 @@ def main():
         # Codex first: the wait can be long, and threads are read after it, when they are current.
         failures["codex"] = check_codex(args.repo, pr["number"], pr["head"]["sha"], CODEX_WAIT_SECONDS)
         failures["threads"] = check_threads(args.repo, pr["number"])
-    diff = git_diff(base)
+    paths = changed_paths(base)
+    lines = changed_lines(paths, base)
     failures["claims"] = check_claims(body)
-    failures["hygiene"] = check_hygiene(diff)
+    failures["hygiene"] = check_hygiene(lines)
 
     for check, errors in failures.items():
         print(f"{check}: {'ok' if not errors else f'{len(errors)} failing'}")
         for e in errors:
             print(f"  - {e}")
-    stops = hard_stops(changed_paths(base), diff)
+    stops = hard_stops(paths, lines)
     print(f"hard stops: {len(stops) or 'none'} (never fail the gate; a maintainer merges)")
     for s in stops:
         print(f"  - {s}")

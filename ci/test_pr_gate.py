@@ -3,22 +3,18 @@
 Run from the repository root: python3 -m unittest ci/test_pr_gate.py
 """
 
+import os
 import sys
+import tempfile
 import unittest
 
-sys.path.insert(0, "ci")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pr_gate  # noqa: E402
 
 
-def diff(path, *lines, old=None):
-    old = "/dev/null" if old is None else f"a/{old}"
-    new = "/dev/null" if path is None else f"b/{path}"
-    return "\n".join([f"--- {old}", f"+++ {new}", "@@ -1 +1 @@", *lines]) + "\n"
-
-
-def stops(path, *lines, old=None):
-    """Hard stops for one changed file; changed_paths names it as git would."""
-    return pr_gate.hard_stops({path or old}, diff(path, *lines, old=old) if lines else "")
+def stops(path, *lines):
+    """Hard stops for one changed file, its lines given as '+added' or '-removed'."""
+    return pr_gate.hard_stops({path}, [(path, line[0], line[1:]) for line in lines])
 
 
 def comment(body, login=pr_gate.CODEX, kind="Bot"):
@@ -58,17 +54,14 @@ class HardStops(unittest.TestCase):
             self.assertEqual(stops(path, line), [stop], path)
 
     def test_a_deleted_file_is_still_a_hard_stop(self):
-        self.assertEqual(stops(None, "-x", old="spec/v0/quarantine.md"), ["the spec: spec/v0/quarantine.md"])
+        self.assertEqual(stops("spec/v0/quarantine.md", "-x"), ["the spec: spec/v0/quarantine.md"])
 
     def test_a_file_with_no_changed_lines_is_still_a_hard_stop(self):
         self.assertEqual(stops("spec/v0/empty.json"), ["the spec: spec/v0/empty.json"])
 
-    def test_a_file_name_with_a_space_is_found(self):
-        self.assertEqual(stops("spec/new schema.json"), ["the spec: spec/new schema.json"])
-
     def test_an_ordinary_change_has_none(self):
-        text = diff("adapters/src/ais.rs", "+let speed = 1;") + diff("docs/pr-gate.md", "+gate: allow, marking")
-        self.assertEqual(pr_gate.hard_stops({"adapters/src/ais.rs", "docs/pr-gate.md"}, text), [])
+        lines = [("adapters/src/ais.rs", "+", "let speed = 1;"), ("docs/pr-gate.md", "+", "gate: allow, marking")]
+        self.assertEqual(pr_gate.hard_stops({"adapters/src/ais.rs", "docs/pr-gate.md"}, lines), [])
 
     def test_removing_a_gate_allow_is_not_a_hard_stop(self):
         self.assertEqual(stops("adapters/src/ais.rs", "-x(); // gate: allow old"), [])
@@ -104,10 +97,35 @@ class RedChecks(unittest.TestCase):
         self.assertEqual(pr_gate.red_checks([run(1, "a", "skipped"), run(2, "b", "neutral")]), [])
 
 
+class ReadsGit(unittest.TestCase):
+    """changed_paths and changed_lines on a real git repository, with names git quotes."""
+
+    def test_unusual_file_names_keep_their_hard_stops(self):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as repo:
+            os.chdir(repo)
+            try:
+                commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]
+                pr_gate.git("init", "-q")
+                pr_gate.git(*commit)
+                os.makedirs(".github/workflows")
+                os.makedirs("spec")
+                with open(".github/workflows/vérification.yml", "w", encoding="utf-8") as f:
+                    f.write("run: pip install requests\n")
+                open("spec/new schema.json", "w").close()
+                pr_gate.git("add", ".")
+                pr_gate.git(*commit)
+                paths = pr_gate.changed_paths("HEAD~1")
+                found = pr_gate.hard_stops(paths, pr_gate.changed_lines(paths, "HEAD~1"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(found, ["a CI dependency: .github/workflows/vérification.yml", "the spec: spec/new schema.json"])
+
+
 class Hygiene(unittest.TestCase):
     def test_an_added_shortcut_fails_and_a_removed_one_does_not(self):
-        self.assertEqual(len(pr_gate.check_hygiene(diff("core/x.rs", "+dbg!(y);"))), 1)
-        self.assertEqual(pr_gate.check_hygiene(diff("core/x.rs", "-dbg!(y);")), [])
+        self.assertEqual(len(pr_gate.check_hygiene([("core/x.rs", "+", "dbg!(y);")])), 1)
+        self.assertEqual(pr_gate.check_hygiene([("core/x.rs", "-", "dbg!(y);")]), [])
 
 
 if __name__ == "__main__":
