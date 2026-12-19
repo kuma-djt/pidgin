@@ -15,6 +15,15 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Datagrams are dropped, and counted, when output falls behind.** If TAK or stdout cannot keep up with the feed, up to 1024 datagrams wait; past that each new one is dropped, and a `{"dropped": n}` line on stdout and a message on stderr say how many. Memory stays bounded on a Pi.
 - **The live record grows.** One JSON line per frame goes to stdout. Send it to a file you rotate, or to `/dev/null`.
 
+## The edge filter
+
+- **Only what Pidgin maps passes.** `pidgin-filter` checks a message by translating it, so a message Pidgin has no mapping for is blocked as not mapped, however well formed. On MAVLink only GLOBAL_POSITION_INT passes; heartbeats, attitude and commands are blocked. Do not put it on a control link.
+- **A message passes whole or not at all.** An ADS-B `aircraft.json` document with one bad aircraft is blocked entirely, not trimmed.
+- **It checks form and range, not truth.** A well-formed, in-range position that is wrong still passes. Checks against physics and other feeds are planned, not built.
+- **No source authentication.** It does not check who sent a message. Signed MAVLink frames are blocked, not verified.
+- **UDP in, UDP out.** Live mode reads and forwards UDP datagrams only.
+- **Datagrams are dropped, and counted, when it falls behind**, as in `pidgin-tak --listen` (above).
+
 ## Markings
 
 - **The example config uses a made-up scheme.** The registry in the repo is fictional (Ruritania and Syldavia; standing rule 3). Every event carries the `RURITANIA OPEN` marking from `examples/mavlink-to-tak/context.json` in its `<__pidgin>` element. A unit loads its own marking registry and context to carry real markings.

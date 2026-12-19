@@ -33,6 +33,7 @@ for f in $feeds; do
     "fixtures/adapters/$f/in" | hash "tak-$f"
   bin pidgin-zmeta --adapter $f --registry $reg --context $ctx --partner RUR --scheme RURITANIA \
     --producer packet-analyzer-pidgin --platform-id pidgin-ci "fixtures/adapters/$f/in" | hash "zmeta-$f"
+  bin pidgin-filter --adapter $f --registry $reg --context $ctx "fixtures/adapters/$f/in" | hash "filter-$f"
 done
 cat "$work/outputs.sha256"
 
