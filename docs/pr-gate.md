@@ -19,6 +19,7 @@ When a review misses something, add a row to the ledger below and close it with 
 | No new crates | `pure-rust` job, `ci/deps.allow` | `core/Cargo.lock` names a crate that `ci/deps.allow` does not. |
 | Same bytes on every platform | `same bytes on every platform` job, `ci/release/smoke.sh` | The release binaries for Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64 give different output bytes over the fixtures, or one cannot send over TLS to `ci/tak/stand_in.py`. |
 | TAK reads what was sent | `tak` job, `ci/tak_check.py` | On the official TAK Server, over TLS, a record is missing, duplicated or unaccounted for, an event carries anything the record did not hold, a position, altitude, course, speed, time or marking differs from what outside decoders (pyais, libasterix, takproto, pymavlink, JSON) read in the source, an MSL altitude shows as hae, or a held record reaches TAK. The MAVLink feed is a fresh ArduPilot SITL flight, every frame kept, sent once from files and once replayed live over UDP into `pidgin-tak --listen`. |
+| ZMeta accepts what was sent | `zmeta` job, `ci/zmeta_check.py` | A record is missing or unaccounted for, an event's position, altitude, course, speed or time differs from the outside decoders, an MSL altitude reaches `geo.alt_m`, a marking differs from the record's, a held record becomes an event, two events share an ID, or ZMeta's own `tools/validate.py --strict` or `tools/check_compat.py` at the pinned release rejects any event (and must reject a copy with one value broken). |
 
 ## Ready to merge means GitHub says so
 

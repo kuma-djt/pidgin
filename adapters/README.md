@@ -59,6 +59,25 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 
 A CoT source goes back out as the same event it came in as (the `cot` encoder), with `<__pidgin>` added to its `<detail>`; a CoT source that already carries a `<__pidgin>` (an event Pidgin sent before) is refused, so an event never holds two provenance records. `ce` and `le` are 9999999 (unknown) for the other sources, which carry no error estimate. The `tak` CI job sends every adapter's fixtures and public examples to the official TAK Server and checks what a second client reads back against outside decoders ([../ci/tak_check.py](../ci/tak_check.py)). For MAVLink it first flies ArduPilot's SITL copter ([../ci/mavlink/fly.py](../ci/mavlink/fly.py)) and sends every frame of that flight: the GLOBAL_POSITION_INT frames reach TAK, the rest are quarantined, each with its message ID named. A MAVLink altitude is above mean sea level, so it goes in `<__pidgin><altitude reference='MSL'>` and `hae` is unknown: Pidgin does not convert MSL to HAE without a declared geoid model.
 
+## Sending to ZMeta
+
+`pidgin_adapters::zmeta` runs the same pipeline into [ZMeta](https://github.com/JTC-byte/zmeta-spec) events, written against release v1.1.27. `pidgin-zmeta` prints one JSON line per input with every record's result and, for each one sent, its ZMeta event. Every feed reports its own position under its own identity, so each record becomes an `OBSERVATION_EVENT` of modality `NETWORK`, the form ZMeta's own ADS-B and AIS adapters use. A first-hop observation has no ZMeta parent, so it carries no `lineage` and no `confidence`; ZMeta's track projector turns observations into the `STATE_EVENT` a map draws.
+
+| Envelope | ZMeta event |
+|---|---|
+| `record_id` (a UUIDv7) | `event.event_id`: one record, one event, on every run |
+| `time.observed_at`, else `time.received_at` | `event.ts` (observed_at named unknown in the record extension when the second is used) |
+| `time.received_at` | `event.t_receive` |
+| `space.position` | `payload.geo` `lat`, `lon`; no known position: refused |
+| `space.altitude` with reference HAE | `payload.geo.alt_m`, lane `1.0` |
+| any other altitude, or none | `geo.dimensionality` `2D`, `quality.geo_status` `VERTICAL_UNAVAILABLE`, lane `1.1.0`; the altitude stays in `features.altitude_m` beside `features.altitude_reference` |
+| `source.system`, `identity.entity_id`, `identity.kind` | `features.protocol`, `features.entity_id`, `features.entity_kind` |
+| `space.course`, `space.speed_mps` | `features.course_deg` with `features.course_reference`, `features.ground_speed_mps` |
+| `record_id`, `source.system`, releasability, field markings, `withheld`, unknown and absent primitives | `payload.extensions["vendor.pidgin.record"]`, the markings exactly as the envelope holds them |
+| (the operator's `--producer`, `--platform-id`) | `source.producer`, `source.platform_id`; `node_role` `EDGE`, `profile` `H` |
+
+Pidgin does not know the source's clock, so `timing_quality` is ZMeta's own degraded fallback (`UNKNOWN`, `UNSYNCED`, 60,000 ms). ZMeta has no field for security markings yet (its release labels are reserved, not defined), so they ride in the namespaced extension. `source.producer` must be one ZMeta's producer-authority policy allows for observations; the reference policy allows `packet-analyzer-*`. The `zmeta` CI job runs every adapter's fixtures and public examples through `pidgin-zmeta`, checks each event against outside decoders and the record's marking, and runs ZMeta's own `tools/validate.py --strict` and `tools/check_compat.py` at the pinned release ([../ci/zmeta_check.py](../ci/zmeta_check.py)); the `tak` job does the same for the SITL flight.
+
 ## Fixtures
 
 Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
