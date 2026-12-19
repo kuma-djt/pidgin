@@ -354,7 +354,9 @@ def check(a):
                         if kind == "held":
                             fail.append(f"C3 {unit['input']}#{i}: the held run sent a record")
                         if not events.get(rid):
-                            fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send")
+                            ev = takproto.functions.xml2message(r["event"].encode()).cotEvent
+                            fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send "
+                                        f"(uid {ev.uid}, start {ev.startTime} ms, unit {unit.get('hex', '')})")
                             continue
                         fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, unit_ctx,
                                         a.geoid_dir)
