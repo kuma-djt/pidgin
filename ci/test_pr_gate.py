@@ -11,12 +11,14 @@ import pr_gate  # noqa: E402
 
 
 def diff(path, *lines, old=None):
-    """A file's diff as git diff --no-renames writes it."""
-    name = path or old
     old = "/dev/null" if old is None else f"a/{old}"
     new = "/dev/null" if path is None else f"b/{path}"
-    header = [f"diff --git a/{name} b/{name}", f"--- {old}", f"+++ {new}"]
-    return "\n".join(header + (["@@ -1 +1 @@", *lines] if lines else [])) + "\n"
+    return "\n".join([f"--- {old}", f"+++ {new}", "@@ -1 +1 @@", *lines]) + "\n"
+
+
+def stops(path, *lines, old=None):
+    """Hard stops for one changed file; changed_paths names it as git would."""
+    return pr_gate.hard_stops({path or old}, diff(path, *lines, old=old) if lines else "")
 
 
 def comment(body, login=pr_gate.CODEX, kind="Bot"):
@@ -37,36 +39,39 @@ def run(id, name, conclusion, status="completed"):
 class HardStops(unittest.TestCase):
     def test_each_hard_stop_is_found(self):
         cases = {
-            diff("ci/deps.allow", "+serde"): "a dependency: ci/deps.allow",
-            diff("tak/Cargo.toml", "+ring = 1"): "a dependency: tak/Cargo.toml",
-            diff("spec/v0/envelope.schema.json", "+{}"): "the spec: spec/v0/envelope.schema.json",
-            diff("docs/standing-rules.md", "+24b."): "a standing rule or rule exception: docs/standing-rules.md",
-            diff("core/pidgin-core/src/release.rs", "+x"): "markings code: core/pidgin-core/src/release.rs",
-            diff("adapters/src/tak.rs", "-let marking = m;"): "markings code: adapters/src/tak.rs",
-            diff("core/pidgin-core/src/envelope.rs", '+pub const SPEC_VERSION: &str = "0.3.0";'): (
+            ("ci/deps.allow", "+serde"): "a dependency: ci/deps.allow",
+            ("tak/Cargo.toml", "+ring = 1"): "a dependency: tak/Cargo.toml",
+            ("spec/v0/envelope.schema.json", "+{}"): "the spec: spec/v0/envelope.schema.json",
+            ("docs/standing-rules.md", "+24b."): "a standing rule or rule exception: docs/standing-rules.md",
+            ("core/pidgin-core/src/release.rs", "+x"): "markings code: core/pidgin-core/src/release.rs",
+            ("adapters/src/tak.rs", "-let marking = m;"): "markings code: adapters/src/tak.rs",
+            ("core/pidgin-core/src/envelope.rs", '+pub const SPEC_VERSION: &str = "0.3.0";'): (
                 "the spec version: core/pidgin-core/src/envelope.rs"
             ),
-            diff("adapters/src/ais.rs", "+dbg!(x); // gate: allow debugging"): (
+            ("adapters/src/ais.rs", "+dbg!(x); // gate: allow debugging"): (
                 "a `gate: allow` exception: adapters/src/ais.rs"
             ),
-            diff(".github/workflows/ci.yml", "+  pip install foo==1"): "a CI dependency: .github/workflows/ci.yml",
-            diff(".github/workflows/pr-gate.yml", "+x"): "the gate itself: .github/workflows/pr-gate.yml",
+            (".github/workflows/ci.yml", "+  pip install foo==1"): "a CI dependency: .github/workflows/ci.yml",
+            (".github/workflows/pr-gate.yml", "+x"): "the gate itself: .github/workflows/pr-gate.yml",
         }
-        for text, stop in cases.items():
-            self.assertEqual(pr_gate.hard_stops(text), [stop], text)
+        for (path, line), stop in cases.items():
+            self.assertEqual(stops(path, line), [stop], path)
 
     def test_a_deleted_file_is_still_a_hard_stop(self):
-        self.assertEqual(pr_gate.hard_stops(diff(None, "-x", old="spec/v0/quarantine.md")), ["the spec: spec/v0/quarantine.md"])
+        self.assertEqual(stops(None, "-x", old="spec/v0/quarantine.md"), ["the spec: spec/v0/quarantine.md"])
 
     def test_a_file_with_no_changed_lines_is_still_a_hard_stop(self):
-        self.assertEqual(pr_gate.hard_stops(diff("spec/v0/empty.json")), ["the spec: spec/v0/empty.json"])
+        self.assertEqual(stops("spec/v0/empty.json"), ["the spec: spec/v0/empty.json"])
+
+    def test_a_file_name_with_a_space_is_found(self):
+        self.assertEqual(stops("spec/new schema.json"), ["the spec: spec/new schema.json"])
 
     def test_an_ordinary_change_has_none(self):
         text = diff("adapters/src/ais.rs", "+let speed = 1;") + diff("docs/pr-gate.md", "+gate: allow, marking")
-        self.assertEqual(pr_gate.hard_stops(text), [])
+        self.assertEqual(pr_gate.hard_stops({"adapters/src/ais.rs", "docs/pr-gate.md"}, text), [])
 
     def test_removing_a_gate_allow_is_not_a_hard_stop(self):
-        self.assertEqual(pr_gate.hard_stops(diff("adapters/src/ais.rs", "-x(); // gate: allow old")), [])
+        self.assertEqual(stops("adapters/src/ais.rs", "-x(); // gate: allow old"), [])
 
 
 class Codex(unittest.TestCase):

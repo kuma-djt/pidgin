@@ -89,9 +89,13 @@ def git_diff(base, head="HEAD"):
     ).stdout
 
 
-def changed_paths(diff):
-    """Every path the diff touches, including files with no changed lines (an empty file)."""
-    return {p for m in re.finditer(r"^diff --git a/(\S+) b/(\S+)$", diff, re.M) for p in m.groups()}
+def changed_paths(base, head="HEAD"):
+    """Every path the diff touches, by name from git: empty files and any file name count."""
+    out = subprocess.run(
+        ["git", "diff", "--name-only", "-z", "--no-renames", f"{base}...{head}"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return set(filter(None, out.split("\0")))
 
 
 def changed_lines(diff):
@@ -211,10 +215,10 @@ def check_hygiene(diff):
     return errors
 
 
-def hard_stops(diff):
-    """What in this diff needs a maintainer's merge, as sorted 'what: path' lines."""
+def hard_stops(paths, diff):
+    """What in this change needs a maintainer's merge, as sorted 'what: path' lines."""
     stops = set()
-    for path in changed_paths(diff):
+    for path in paths:
         for pattern, what in HARD_STOP_PATHS.items():
             if re.search(pattern, path):
                 stops.add(f"{what}: {path}")
@@ -258,7 +262,7 @@ def ready(repo, number):
 
     base = pr["base"]["sha"]
     subprocess.run(["git", "fetch", "-q", "origin", base, f"pull/{number}/head"], check=True)
-    stops = hard_stops(git_diff(base, head))
+    stops = hard_stops(changed_paths(base, head), git_diff(base, head))
     for e in errors:
         print(f"  - {e}")
     for s in stops:
@@ -294,8 +298,9 @@ def main():
             pr = json.load(f)["pull_request"]
         body = pr["body"] or ""
         base = pr["base"]["sha"]
-        failures["threads"] = check_threads(args.repo, pr["number"])
+        # Codex first: the wait can be long, and threads are read after it, when they are current.
         failures["codex"] = check_codex(args.repo, pr["number"], pr["head"]["sha"], CODEX_WAIT_SECONDS)
+        failures["threads"] = check_threads(args.repo, pr["number"])
     diff = git_diff(base)
     failures["claims"] = check_claims(body)
     failures["hygiene"] = check_hygiene(diff)
@@ -304,7 +309,7 @@ def main():
         print(f"{check}: {'ok' if not errors else f'{len(errors)} failing'}")
         for e in errors:
             print(f"  - {e}")
-    stops = hard_stops(diff)
+    stops = hard_stops(changed_paths(base), diff)
     print(f"hard stops: {len(stops) or 'none'} (never fail the gate; a maintainer merges)")
     for s in stops:
         print(f"  - {s}")
