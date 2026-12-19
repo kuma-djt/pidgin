@@ -244,6 +244,13 @@ jobs:
       - name: TAK logs
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP"/takrun/*.log || true
+      - name: Keep what was sent and read back, to trace a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tak-prove
+          path: ${{ runner.temp }}/prove
+          retention-days: 14
 
   release-build:
     # Every platform's release binary built, packaged and run, with the full test suite on ARM64.
