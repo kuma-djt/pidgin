@@ -60,7 +60,7 @@ jobs:
         run: cargo build --locked --release --target ${{ matrix.target }} --bins
       - name: One static binary, no shared libraries to install
         if: contains(matrix.target, 'musl')
-        run: file core/target/${{ matrix.target }}/release/pidgin-tak | tee /dev/stderr | grep -q 'static-pie linked'
+        run: file core/target/${{ matrix.target }}/release/pidgin-tak | tee /dev/stderr | grep -qE 'static-pie linked|statically linked'
       - name: Package
         id: package
         run: echo "dir=$(ci/release/package.sh ${{ matrix.target }} ${{ matrix.name }} dist | tail -n 1)" >> "$GITHUB_OUTPUT"
