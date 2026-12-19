@@ -15,7 +15,8 @@
 //! datagram is cut into source units (a MAVLink datagram into its frames; for any other adapter
 //! the datagram is one unit), stamped with the time it arrived, and each unit's line also holds
 //! that time (`received_at`) and the unit's bytes (`hex`), so a quarantined unit keeps its
-//! source. With `--send`, it pings TAK at most once a second while events are unconfirmed and
+//! source. Units are read in order, so a MAVLink feed's SYSTEM_TIME frames date the positions
+//! after them (`pidgin_adapters::mavlink::Clocks`), from files as live. With `--send`, it pings TAK at most once a second while events are unconfirmed and
 //! prints `confirmed <n> events` to stderr on each answer.
 //!
 //! `--config <file>` reads flags from a JSON object, keys without the dashes
@@ -108,10 +109,11 @@ fn run() -> Result<(), String> {
     };
     let feed = Feed { adapter, reg: &reg, egress: &egress, target };
     match (flags.get("--listen"), paths.is_empty()) {
-        (Some(addr), true) => feed.listen(addr, &ctx, server),
+        (Some(addr), true) => feed.listen(addr, ctx, server),
         (None, false) => {
-            let mut counts = BTreeMap::<&str, usize>::new();
+            let (mut ctx, mut counts) = (ctx, BTreeMap::<&str, usize>::new());
             for (name, bytes) in inputs::read_all(&paths)? {
+                ctx.mavlink_clocks.read(&bytes);
                 feed.unit(json!({"input": name}), &bytes, &ctx, &mut counts, server.as_mut())?;
             }
             if let Some(server) = server {
@@ -163,7 +165,7 @@ impl Feed<'_> {
     /// Read datagrams from `addr` until stopped, each unit stamped with the time it arrived.
     /// A thread of its own takes datagrams off the socket and stamps them, so waiting on TAK
     /// never stops the feed being read or delays its times.
-    fn listen(&self, addr: &str, ctx: &Context, mut server: Option<Server>) -> Result<(), String> {
+    fn listen(&self, addr: &str, mut ctx: Context, mut server: Option<Server>) -> Result<(), String> {
         let addr = addr.strip_prefix("udp:").ok_or("--listen takes udp:<host:port>")?;
         let socket = UdpSocket::bind(addr).map_err(|e| format!("listen {addr}: {e}"))?;
         eprintln!("{}: listening on udp:{}", self.adapter.id(), socket.local_addr().map_err(|e| e.to_string())?);
@@ -186,8 +188,9 @@ impl Feed<'_> {
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(datagram) => {
                     let (at, peer, bytes) = datagram.map_err(|e| format!("listen {addr}: {e}"))?;
-                    let ctx = Context { received_at: Tri::Present(at), ..ctx.clone() };
+                    ctx.received_at = Tri::Present(at);
                     for unit in units(self.adapter, &bytes) {
+                        ctx.mavlink_clocks.read(unit);
                         let line = json!({"input": format!("udp:{peer}"), "received_at": at, "hex": hex(unit)});
                         self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
                     }
