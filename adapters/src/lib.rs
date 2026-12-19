@@ -1,7 +1,7 @@
 //! Adapters from public formats into the Pidgin envelope, and back.
 //!
 //! Each adapter decodes one source unit (an NMEA message, a CoT event, a readsb
-//! `aircraft.json` document, an ASTERIX data block) into envelope JSON, which then passes the
+//! `aircraft.json` document, an ASTERIX data block, a KLV packet) into envelope JSON, which then passes the
 //! same boundary validation as any other input ([`pidgin_core::Envelope::from_value`]). Its
 //! encoder rebuilds the source unit from validated envelopes alone: never from
 //! `payload.raw_b64`. [`roundtrip::run`] compares the two and names every difference.
@@ -20,8 +20,11 @@ pub mod build;
 pub mod cat062;
 pub mod cot;
 pub mod fields;
+pub mod geoid;
+pub mod klv;
 pub mod mavlink;
 pub mod roundtrip;
+pub mod st0102;
 pub mod tak;
 pub mod time;
 pub mod velocity;
@@ -50,14 +53,18 @@ pub struct Context {
     /// The releasability marking the ingest layer applies. Checked against the registry like
     /// any other marking.
     pub marking: Value,
+    /// How the operator's registry scheme writes MISB ST 0102 markings, for KLV packets that
+    /// carry their own. Optional; without it those packets are quarantined.
+    pub st0102: Option<st0102::Table>,
 }
 
 impl Context {
-    /// `{"received_at": {"s": .., "ns": ..} | {"$unknown": true}, "marking": {...}}`.
+    /// `{"received_at": {"s": .., "ns": ..} | {"$unknown": true}, "marking": {...}, "st0102": {...}}`,
+    /// `st0102` optional ([`st0102::Table`]).
     pub fn from_json(bytes: &[u8]) -> Result<Context, String> {
         let v: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         let obj = v.as_object().ok_or("context must be an object")?;
-        if let Some(k) = obj.keys().find(|k| !matches!(k.as_str(), "received_at" | "marking")) {
+        if let Some(k) = obj.keys().find(|k| !matches!(k.as_str(), "received_at" | "marking" | "st0102")) {
             return Err(format!("context key {k:?} is not defined"));
         }
         let received_at = match obj.get("received_at") {
@@ -75,7 +82,11 @@ impl Context {
             }
         };
         let marking = obj.get("marking").cloned().ok_or("marking is required")?;
-        Ok(Context { received_at, marking })
+        let st0102 = match obj.get("st0102") {
+            None => None,
+            Some(t) => Some(serde_json::from_value(t.clone()).map_err(|e| format!("st0102: {e}"))?),
+        };
+        Ok(Context { received_at, marking, st0102 })
     }
 }
 
@@ -119,7 +130,7 @@ pub trait Adapter: Sync {
 
 /// Every adapter this crate ships, sorted by id.
 pub fn all() -> &'static [&'static dyn Adapter] {
-    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot, &mavlink::Mavlink]
+    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot, &klv::Klv, &mavlink::Mavlink]
 }
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {

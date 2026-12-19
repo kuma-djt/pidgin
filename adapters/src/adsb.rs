@@ -1289,7 +1289,7 @@ mod tests {
 
     #[test]
     fn bad_documents_quarantine_with_reasons() {
-        let ctx = Context { received_at: Tri::Unknown, marking: Value::Null };
+        let ctx = Context { received_at: Tri::Unknown, marking: Value::Null, st0102: None };
         for (src, code) in [
             (&b"{\"now\":1,\"aircraft\":[]}"[..], ReasonCode::EmptyValue),
             (b"{\"now\":-1,\"aircraft\":[{\"hex\":\"abcdef\"}]}", ReasonCode::OutOfRange),
@@ -1306,7 +1306,7 @@ mod tests {
     /// pointer; the good aircraft beside it still decodes.
     #[test]
     fn a_bad_aircraft_is_quarantined_alone() {
-        let ctx = Context { received_at: Tri::Unknown, marking: Value::Null };
+        let ctx = Context { received_at: Tri::Unknown, marking: Value::Null, st0102: None };
         for (bad, code) in [
             (&br#"{"hex":"abc"}"#[..], ReasonCode::BadFormat),
             (br#"{"hex":"abcdef","hex":"abcdef"}"#, ReasonCode::Duplicate),

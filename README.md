@@ -1,6 +1,6 @@
 # Pidgin
 
-Pidgin is an open, government-ownable spec of thin data primitives, plus a conformance harness, that lets any system's feed (CoT, AIS, ADS-B, ASTERIX CAT062, MAVLink, Lattice) publish into any mesh through one shared envelope. You'd want it because it replaces point-to-point connectors (N(N-1)/2 of them for N systems) with one mapping per feed, and proves before anyone approves a mapping that it keeps every field, every releasability marking and the right units, with no vendor owning the data model.
+Pidgin is an open, government-ownable spec of thin data primitives, plus a conformance harness, that lets any system's feed (CoT, AIS, ADS-B, ASTERIX CAT062, MAVLink, KLV, Lattice) publish into any mesh through one shared envelope. You'd want it because it replaces point-to-point connectors (N(N-1)/2 of them for N systems) with one mapping per feed, and proves before anyone approves a mapping that it keeps every field, every releasability marking and the right units, with no vendor owning the data model.
 
 [![CI](https://github.com/kuma-djt/pidgin/actions/workflows/ci.yml/badge.svg)](https://github.com/kuma-djt/pidgin/actions/workflows/ci.yml)
 
@@ -13,9 +13,9 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Spec: envelope 0.2.0; marking registry, mapping declaration, quarantine codes 0.1.0 | Draft, in [spec/](spec/) |
 | Core (Rust): envelope type, tri-state values, boundary validation, quarantine with reasons | Working, in [core/](core/) |
 | Fuzz test and double-run hash check | In CI |
-| Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
+| Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), KLV (MISB ST 0601), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
 | Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
-| TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
+| TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run, sent as MAVLink and as KLV; MSL altitudes reach ATAK as height above the ellipsoid when the feed's geoid (EGM96) is declared | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
 | Live MAVLink over UDP into TAK in one command (`pidgin-tak --config`) | Alpha, see the [quickstart](docs/quickstart.md) and [known limits](docs/known-limits.md) |
 | Release binaries: static Linux x86-64 and ARM64 (Raspberry Pi), macOS ARM64, Windows x86-64, each built, tested and run in CI | Ready to cut, see [docs/releasing.md](docs/releasing.md) |
 | ZMeta egress: every feed to ZMeta observation events, accepted by ZMeta's own validator in CI | Working, `pidgin-zmeta` ([adapters/README.md](adapters/README.md#sending-to-zmeta)) |

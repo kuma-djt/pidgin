@@ -176,6 +176,65 @@ fn mavlink_global_position_int_from_the_message_definition() {
     assert_eq!(env["time"]["observed_at"], serde_json::json!({"$unknown": true}));
 }
 
+/// ST 0601's running 16-bit checksum, even bytes as the high byte, worked here independently of
+/// the adapter.
+fn klv_checksum(bytes: &[u8]) -> u16 {
+    bytes
+        .iter()
+        .enumerate()
+        .fold(0u16, |s, (i, &b)| s.wrapping_add(if i % 2 == 0 { u16::from(b) << 8 } else { u16::from(b) }))
+}
+
+/// MISB ST 0601: item examples from the standard's own tables (as klvdata's tests quote them,
+/// ST 0601.9 and ST 0601.11 section 8), framed here; the checksum is checked on klvdata's
+/// published packets.
+#[test]
+fn klv_packets_from_the_misb_examples() {
+    let items: &[&[u8]] = &[
+        &[0x02, 0x08, 0x00, 0x04, 0x59, 0xF4, 0xA6, 0xAA, 0x4A, 0xA8], // 2008-10-24T00:13:29.913Z
+        b"\x04\x06AF-101",                                             // Platform Tail Number
+        &[0x0D, 0x04, 0x55, 0x95, 0xB6, 0x6D],                         // latitude 60.1768229669783
+        &[0x0E, 0x04, 0x5B, 0x53, 0x60, 0xC4],                         // longitude 128.426759042045
+        &[0x0F, 0x02, 0xC2, 0x21],                                     // true altitude 14190.72 m MSL
+        &[0x4F, 0x02, 0x80, 0x01],                                     // north velocity -327 m/s
+        &[0x50, 0x02, 0x80, 0x01],                                     // east velocity -327 m/s
+    ];
+    let body: Vec<u8> = items.concat();
+    let mut src = vec![0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x01, 0x01, 0x00, 0x00, 0x00];
+    src.push((body.len() + 4) as u8);
+    src.extend(body);
+    src.extend([0x01, 0x02]);
+    src.extend(klv_checksum(&src).to_be_bytes());
+    let env = envelope("klv", &src);
+
+    assert_eq!(env["identity"]["entity_id"], "klv:tail:AF-101");
+    close(&env["space"]["position"]["lat_deg"], 60.1768229669783);
+    close(&env["space"]["position"]["lon_deg"], 128.426759042045);
+    // The standard gives the altitude to the centimetre.
+    assert!((env["space"]["altitude"]["value_m"].as_f64().unwrap() - 14_190.72).abs() < 0.005);
+    assert_eq!(env["space"]["altitude"]["reference"], "MSL");
+    close(&env["space"]["speed_mps"], 327.0 * std::f64::consts::SQRT_2);
+    close(&env["space"]["course"]["value_deg"], 225.0);
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 1_224_807_209u64, "ns": 913_000_000u32}));
+
+    // klvdata's published packets. The dynamic-only one carries checksum 0xC850, which the sum
+    // above gives. The dynamic-constant one carries 0xAA43, the checksum MISB ST 0902 gives for
+    // its example, but holds more items than that example, so its sum is 0x3E1E: the adapter
+    // finds it corrupt.
+    let sample = common::read("fixtures/public/klv/klvdata-dynamic-only.bin");
+    let (body, sum) = sample.split_at(sample.len() - 2);
+    assert_eq!((klv_checksum(body), sum), (0xC850, &[0xC8, 0x50][..]));
+    let sample = common::read("fixtures/public/klv/klvdata-dynamic-constant.bin");
+    assert_eq!(klv_checksum(&sample[..sample.len() - 2]), 0x3E1E);
+    let quarantined = |name: &str| {
+        let src = common::read(&format!("fixtures/public/klv/{name}.bin"));
+        let reasons = by_id("klv").unwrap().decode(&src, &context()).expect_err("quarantined");
+        reasons.iter().map(|r| r.path.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(quarantined("klvdata-dynamic-constant"), ["/1"]);
+    assert_eq!(quarantined("klvdata-dynamic-only"), ["/4"]);
+}
+
 /// Published examples: each source's own test suite asserts these values. The files, their
 /// links and licenses are in fixtures/manifest.json.
 #[test]

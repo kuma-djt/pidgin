@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use pidgin_adapters::{Adapter, Target, all, build, by_id, fields, run};
+use pidgin_adapters::{Adapter, Means, Target, all, build, by_id, fields, run};
 use pidgin_core::{Declaration, Outcome, sha256_hex};
 use serde_json::Value;
 
@@ -98,6 +98,20 @@ fn every_adapter_fixture_is_listed_with_its_expected_output() {
         }
         for p in files_under(&root, &root.join(format!("adapters/{}/expected", a.id()))) {
             assert!(roles.contains(&p), "{p}: manifest entry with role expected_output");
+        }
+    }
+}
+
+/// The envelope requires both times; it may say unknown, never omit one. A field rule that
+/// reads a missing time as absent builds an envelope that cannot be written.
+#[test]
+fn no_rule_leaves_a_required_time_absent() {
+    for a in all() {
+        for f in a.fields() {
+            if matches!(f.target, Target::Primitive("time.observed_at" | "time.received_at")) {
+                let absent = f.specials.iter().find(|s| s.means == Means::Absent);
+                assert!(absent.is_none(), "{} {}: {absent:?}", a.id(), f.pointer);
+            }
         }
     }
 }
