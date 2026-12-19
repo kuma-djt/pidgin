@@ -1,0 +1,18 @@
+{
+  "adapter": "mavlink",
+  "input_sha256": "7200c291da3cc31398260f3ec19952430d5a61be00a8955c97eb44823dfac6aa",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "7200c291da3cc31398260f3ec19952430d5a61be00a8955c97eb44823dfac6aa",
+      "raw_b64": "/RIAAAABASEAAMDUAQAB6aQ1zM7oWMAnCQAgThjr",
+      "reasons": [
+        {
+          "path": "/payload/lat",
+          "code": "out_of_range",
+          "detail": "900000001 is beyond 90 degrees"
+        }
+      ]
+    }
+  ]
+}

@@ -15,7 +15,7 @@ When a review misses something, add a row to the ledger below and close it with 
 | Sweep size pinned | `record_markings_match_the_oracle_exhaustively` | The release sweep stops covering exactly 4,564 cases with 1,184 released. Changing the rules means changing these numbers on purpose. |
 | Fuzz case count is real | `fuzz_runs_the_case_count_ci_claims` | The fuzz job's proptest runs a different number of cases than it claims. |
 | No new crates | `pure-rust` job, `ci/deps.allow` | `core/Cargo.lock` names a crate that `ci/deps.allow` does not. |
-| TAK reads what was sent | `tak` job, `ci/tak_check.py` | On the official TAK Server, over TLS, a record is missing, duplicated or unaccounted for, an event carries anything the record did not hold, a position, altitude, course, speed, time or marking differs from what outside decoders (pyais, libasterix, takproto, JSON) read in the source, or a held record reaches TAK. |
+| TAK reads what was sent | `tak` job, `ci/tak_check.py` | On the official TAK Server, over TLS, a record is missing, duplicated or unaccounted for, an event carries anything the record did not hold, a position, altitude, course, speed, time or marking differs from what outside decoders (pyais, libasterix, takproto, pymavlink, JSON) read in the source, an MSL altitude shows as hae, or a held record reaches TAK. The MAVLink feed is a fresh ArduPilot SITL flight, every frame kept. |
 
 ## Writing the PR body
 
@@ -55,3 +55,5 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-19 | A CoT source with a self-closed `<detail/>` came out of the TAK egress with two `<detail>` elements; found by the live check, not a test. | `every_record_ends_in_exactly_one_result_and_every_event_is_one_well_formed_event` |
 | 2026-12-19 | TAK Server dropped most events when the sender closed right after writing; a flush and TLS close did not help. | `pidgin-tak` waits for TAK's pong to its ping before closing; `tak` job counts every record |
 | 2026-12-19 | TAK egress put a second `<detail>` after a CoT detail closed with white space (`</detail >`), and appended a second `<__pidgin>` to a source that already had one (Codex on PR 6). | `the_tag_goes_inside_a_detail_closed_with_white_space`, `a_source_already_carrying_pidgin_metadata_is_refused` |
+| 2026-12-19 | ArduPilot sends GLOBAL_POSITION_INT as 0, 0 before its first fix, and MAVLink defines no unknown value; read as a point, it would have put the drone at 0, 0 in ATAK. Found by the first local SITL flight, not a fixture. | `/payload/lat` field rule (0 with lon 0 is unknown), fixture `v2-no-position-yet.bin`, `tak` job flies SITL on every run |
+| 2026-12-19 | The MAVLink encoder refused alt = -2147483648 mm, a value decode accepts, by checking it as symmetric (Codex on PR 7). | `mavlink_encode_keeps_the_full_altitude_range` |

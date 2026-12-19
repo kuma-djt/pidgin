@@ -34,7 +34,7 @@ pub struct Target {
 /// The CoT type for a track from each source that has no CoT type of its own: an atom (`a`)
 /// of unknown affiliation (`u`) in the source's battle dimension (`A` air, `S` sea surface),
 /// as in the MITRE CoT guide. Affiliation is never guessed.
-const TRACK_TYPES: &[(&str, &str)] = &[("adsb", "a-u-A"), ("ais", "a-u-S"), ("cat062", "a-u-A")];
+const TRACK_TYPES: &[(&str, &str)] = &[("adsb", "a-u-A"), ("ais", "a-u-S"), ("cat062", "a-u-A"), ("mavlink", "a-u-A")];
 
 /// What became of one record of a source unit on its way to TAK. Every record ends in exactly
 /// one of these, so records in = sent + quarantined + held + refused.

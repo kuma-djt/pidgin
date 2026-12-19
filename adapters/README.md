@@ -8,6 +8,7 @@
 | `ais` | One AIVDM/AIVDO message (one or more NMEA sentences), ITU-R M.1371 types 1, 2, 3, 5, 18 | [ITU-R M.1371](https://www.itu.int/rec/R-REC-M.1371), [gpsd AIVDM/AIVDO](https://gpsd.gitlab.io/gpsd/AIVDM.html) | [fields/ais.md](fields/ais.md) |
 | `cat062` | One ASTERIX data block of Category 062 (system track data); one envelope per record | [EUROCONTROL ASTERIX Part 9, CAT062](https://www.eurocontrol.int/publication/cat062-eurocontrol-specification-surveillance-data-exchange-asterix-part-9-category-062), [ASTERIX Part 1](https://www.eurocontrol.int/publication/eurocontrol-specification-surveillance-data-exchange-part-i) | [fields/cat062.md](fields/cat062.md) |
 | `cot` | One Cursor-on-Target `<event>` document | [MITRE CoT guide](https://www.mitre.org/sites/default/files/pdf/09_4937.pdf), CoT base-event and track schemas as published in [ATAK-CIV](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV) | [fields/cot.md](fields/cot.md) |
+| `mavlink` | One MAVLink 1 or MAVLink 2 frame carrying GLOBAL_POSITION_INT (#33); any other message, or a signed frame, is quarantined with its reason | [MAVLink serialization](https://mavlink.io/en/guide/serialization.html), [GLOBAL_POSITION_INT](https://mavlink.io/en/messages/common.html#GLOBAL_POSITION_INT) | [fields/mavlink.md](fields/mavlink.md) |
 
 The Lattice SDK adapter is not built yet.
 
@@ -47,7 +48,7 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 | Envelope | CoT event |
 |---|---|
 | `identity.entity_id` | `uid` |
-| source `adsb`, `cat062` / `ais` | `type` `a-u-A` / `a-u-S` (unknown affiliation; never guessed) |
+| source `adsb`, `cat062`, `mavlink` / `ais` | `type` `a-u-A` / `a-u-S` (unknown affiliation; never guessed) |
 | `time.observed_at`, else `time.received_at` | `time`, `start` (observed_at named unknown in `<__pidgin>` when the second is used) |
 | `time.valid_until`, else observed + `--stale-after` | `stale` |
 | `space.position` | `point` `lat`, `lon`; no known position: refused |
@@ -56,10 +57,10 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 | `record_id`, `source.system`, `withheld`, releasability, field markings, unknown and absent primitives | `<__pidgin>` in `<detail>` |
 | any other `kind` than `track` | refused |
 
-A CoT source goes back out as the same event it came in as (the `cot` encoder), with `<__pidgin>` added to its `<detail>`; a CoT source that already carries a `<__pidgin>` (an event Pidgin sent before) is refused, so an event never holds two provenance records. `ce` and `le` are 9999999 (unknown) for the other sources, which carry no error estimate. The `tak` CI job sends every adapter's fixtures and public examples to the official TAK Server and checks what a second client reads back against outside decoders ([../ci/tak_check.py](../ci/tak_check.py)).
+A CoT source goes back out as the same event it came in as (the `cot` encoder), with `<__pidgin>` added to its `<detail>`; a CoT source that already carries a `<__pidgin>` (an event Pidgin sent before) is refused, so an event never holds two provenance records. `ce` and `le` are 9999999 (unknown) for the other sources, which carry no error estimate. The `tak` CI job sends every adapter's fixtures and public examples to the official TAK Server and checks what a second client reads back against outside decoders ([../ci/tak_check.py](../ci/tak_check.py)). For MAVLink it first flies ArduPilot's SITL copter ([../ci/mavlink/fly.py](../ci/mavlink/fly.py)) and sends every frame of that flight: the GLOBAL_POSITION_INT frames reach TAK, the rest are quarantined, each with its message ID named. A MAVLink altitude is above mean sea level, so it goes in `<__pidgin><altitude reference='MSL'>` and `hae` is unknown: Pidgin does not convert MSL to HAE without a declared geoid model.
 
 ## Fixtures
 
-Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter. Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
+Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
 
 To regenerate expected reports, field docs and declaration hashes after a deliberate change, run the adapter tests with `PIDGIN_BLESS=1`, then read the diff.

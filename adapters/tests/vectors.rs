@@ -140,6 +140,42 @@ hae='12.5' ce='9.5' le='3.0' /><detail><track course='45.0' speed='7.25'/></deta
     assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 20_803 * 86_400, "ns": 0}));
 }
 
+/// MAVLink 1 GLOBAL_POSITION_INT (#33), from the MAVLink serialization guide and common message
+/// set: little-endian fields in wire order, lat and lon in degE7, alt in mm above MSL, vx (north)
+/// and vy (east) in cm/s, and the CRC-16/MCRF4XX of the frame after the magic byte, then
+/// CRC_EXTRA 104, worked here independently of the adapter.
+#[test]
+fn mavlink_global_position_int_from_the_message_definition() {
+    let mut payload = Vec::new();
+    payload.extend(5_000u32.to_le_bytes()); // time_boot_ms
+    payload.extend(515_000_000i32.to_le_bytes()); // lat: 51.5 degrees
+    payload.extend((-1_250_000i32).to_le_bytes()); // lon: -0.125 degrees
+    payload.extend(123_456i32.to_le_bytes()); // alt: 123.456 m MSL
+    payload.extend(10_000i32.to_le_bytes()); // relative_alt
+    payload.extend(0i16.to_le_bytes()); // vx: 0 north
+    payload.extend((-250i16).to_le_bytes()); // vy: 2.5 m/s west
+    payload.extend(0i16.to_le_bytes()); // vz
+    payload.extend(27_000u16.to_le_bytes()); // hdg: 270 degrees
+    let mut src = vec![0xFE, 28, 7, 5, 1, 33];
+    src.extend(payload);
+    let crc = src[1..].iter().chain([&104u8]).fold(0xFFFFu16, |crc, &b| {
+        let t = b ^ (crc & 0xFF) as u8;
+        let t = t ^ (t << 4);
+        (crc >> 8) ^ (u16::from(t) << 8) ^ (u16::from(t) << 3) ^ (u16::from(t) >> 4)
+    });
+    src.extend(crc.to_le_bytes());
+    let env = envelope("mavlink", &src);
+
+    assert_eq!(env["identity"]["entity_id"], "mavlink:5");
+    close(&env["space"]["position"]["lat_deg"], 51.5);
+    close(&env["space"]["position"]["lon_deg"], -0.125);
+    close(&env["space"]["altitude"]["value_m"], 123.456);
+    assert_eq!(env["space"]["altitude"]["reference"], "MSL");
+    close(&env["space"]["speed_mps"], 2.5);
+    close(&env["space"]["course"]["value_deg"], 270.0);
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"$unknown": true}));
+}
+
 /// Published examples: each source's own test suite asserts these values. The files, their
 /// links and licenses are in fixtures/manifest.json.
 #[test]

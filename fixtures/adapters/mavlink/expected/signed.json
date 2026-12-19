@@ -1,0 +1,18 @@
+{
+  "adapter": "mavlink",
+  "input_sha256": "3fd218492f9f12ec2ba42276ed405aad54972c89e8d1b450c6a37bcb411271a9",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "3fd218492f9f12ec2ba42276ed405aad54972c89e8d1b450c6a37bcb411271a9",
+      "raw_b64": "/RIBAAABASEAAMDUAQCe/uvqzM7oWMAnCQAgTlIRAAEAAAAAAIczREtWfA==",
+      "reasons": [
+        {
+          "path": "/incompat_flags",
+          "code": "not_allowed_value",
+          "detail": "a signed frame: its signature can be neither checked nor rebuilt without the link key"
+        }
+      ]
+    }
+  ]
+}

@@ -2,14 +2,17 @@
 # Prove Pidgin's output on a real TAK Server: every feed through pidgin-tak over TLS, read back
 # by a second client, checked by ci/tak_check.py against outside decoders. CI only.
 #
-#   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir>
+#   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir>
 #
-# Runs from the repo root. The TAK Server must be listening on 127.0.0.1:8089 (ci/tak/serve.sh).
+# The flight dir holds one MAVLink frame per file from a fresh ArduPilot SITL flight
+# (ci/mavlink/fly.py). Runs from the repo root. The TAK Server must be listening on
+# 127.0.0.1:8089 (ci/tak/serve.sh).
 set -euo pipefail
 bin=$(realpath "$1")
 certs=$(realpath "$2")
 mkdir -p "$3"
 work=$(realpath "$3")
+flight=$(realpath "$4")
 reg=spec/v0/examples/registry.fictional.json
 ctx=fixtures/adapters/context.json
 
@@ -33,6 +36,7 @@ inputs() {
   case $1 in
     ais | cot) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     cat062) echo "fixtures/adapters/cat062/in $gpl" ;;
+    mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
     *) echo "fixtures/adapters/$1/in" ;;
   esac
 }
@@ -48,7 +52,7 @@ python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 60 --host 12
 listener=$!
 for _ in $(seq 30); do grep -q listening "$work/listen.log" && break; sleep 1; done
 
-feeds="adsb ais cat062 cot"
+feeds="adsb ais cat062 cot mavlink"
 for f in $feeds; do
   tak "$f" $ctx > "$work/sent-$f.jsonl"
   # Held toward RUR: the context marks every record releasable to SYL only.

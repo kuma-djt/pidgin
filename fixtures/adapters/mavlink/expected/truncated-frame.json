@@ -1,0 +1,18 @@
+{
+  "adapter": "mavlink",
+  "input_sha256": "61e0efdfa552d8ced1e786c8b1b6c938ff2915528d90908f69d6c3f7a53f3ac4",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "61e0efdfa552d8ced1e786c8b1b6c938ff2915528d90908f69d6c3f7a53f3ac4",
+      "raw_b64": "/RwAABEBASEAAMDUAQCe/uvqzM7oWMAnCQAgTgAA9AH0AWo=",
+      "reasons": [
+        {
+          "path": "/len",
+          "code": "bad_format",
+          "detail": "the frame is 40 bytes, the unit 35"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "adapter": "mavlink",
+  "input_sha256": "173106f0ebc70e71f6ca8ce436925514d90dc9ad3320437fed9dd72d66862f5e",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "173106f0ebc70e71f6ca8ce436925514d90dc9ad3320437fed9dd72d66862f5e",
+      "raw_b64": "/QkAAAABAQAAAAAAAAACA1EEA+ce",
+      "reasons": [
+        {
+          "path": "/msgid",
+          "code": "not_allowed_value",
+          "detail": "message 0 is not mapped; this adapter reads GLOBAL_POSITION_INT (33)"
+        }
+      ]
+    }
+  ]
+}

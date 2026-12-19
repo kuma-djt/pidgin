@@ -71,6 +71,8 @@ fn half_step(adapter: &str, env: &Envelope, pointer: &str) -> Option<f64> {
         ("ais", COURSE) => 0.1,
         ("cat062", LAT | LON) => 180.0 / f64::from(1 << 25),
         ("cat062", ALT) => 6.25 * 0.3048,
+        ("mavlink", LAT | LON) => 1e-7,
+        ("mavlink", ALT) => 1e-3,
         ("cot", _) => {
             let attr = match pointer {
                 LAT => "/event/point/@lat",
@@ -122,8 +124,14 @@ proptest! {
         // Refusing is allowed: out of range, a sentinel, or ADS-B's exact-only units.
         let Ok((_, rounded)) = encode_reporting(a, &envs, &CTX) else { return Ok(()) };
         let env = &envs[k];
-        if *adapter == "cat062" && matches!(pointer, SPEED | COURSE) {
-            // I062/185 holds Vx and Vy: each comes back within half of 0.25 m/s.
+        let velocity_step = match *adapter {
+            "cat062" => Some(0.25),
+            "mavlink" => Some(0.01),
+            _ => None,
+        };
+        if let Some(step) = velocity_step.filter(|_| matches!(pointer, SPEED | COURSE)) {
+            // CAT062's I062/185 and MAVLink's vx and vy hold two components, each comes back
+            // within half a step.
             for r in &rounded {
                 prop_assert!(r.record == k && matches!(r.pointer, SPEED | COURSE), "{r:?}");
             }
@@ -131,8 +139,8 @@ proptest! {
             let c = read_back(&[], env, k, COURSE).to_radians();
             let s2 = read_back(&rounded, env, k, SPEED);
             let c2 = read_back(&rounded, env, k, COURSE).to_radians();
-            prop_assert!(within(s * c.sin(), s2 * c2.sin(), 0.125), "Vx: {s} m/s at {c} vs {s2} at {c2}");
-            prop_assert!(within(s * c.cos(), s2 * c2.cos(), 0.125), "Vy: {s} m/s at {c} vs {s2} at {c2}");
+            prop_assert!(within(s * c.sin(), s2 * c2.sin(), step / 2.0), "east: {s} m/s at {c} vs {s2} at {c2}");
+            prop_assert!(within(s * c.cos(), s2 * c2.cos(), step / 2.0), "north: {s} m/s at {c} vs {s2} at {c2}");
             return Ok(());
         }
         for r in &rounded {
@@ -162,7 +170,7 @@ fn with(adapter: &str, pointer: &str) -> (Vec<Envelope>, usize) {
 /// The property above is not vacuous: each stepped adapter rounds and reports one value.
 #[test]
 fn each_stepped_adapter_reports_a_rounding() {
-    for adapter in ["ais", "cat062", "cot"] {
+    for adapter in ["ais", "cat062", "cot", "mavlink"] {
         let (mut envs, k) = with(adapter, LAT);
         let lat = slot(&mut envs[k], LAT).unwrap();
         *lat += 3e-11;
