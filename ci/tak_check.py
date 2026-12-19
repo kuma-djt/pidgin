@@ -2,8 +2,8 @@
 
 CI only, like ci/check_schemas.py: the decoders here are not dependencies of any crate, and
 none of them is Pidgin's. Each source is decoded by an outside decoder (pyais for AIS,
-libasterix for ASTERIX CAT062, takproto for CoT, the JSON parser for readsb's already-decoded
-JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
+libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, the JSON parser for
+readsb's already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
 look up which source record an event claims to be (its record ID).
 
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
@@ -14,7 +14,8 @@ The check fails (exit 1) unless, for every feed:
      refused, and every record sent is relayed by TAK exactly once;
   C2 TAK shows what the source said: identity, position, altitude, course, speed and time match
      the outside decode within the field's resolution, and what the source did not know or did
-     not send is named in <__pidgin>, never shown as a value;
+     not send, or gave against another reference (an MSL altitude), is named in <__pidgin>,
+     never shown as a value;
   C3 markings hold: every event carries the record's marking, no held record reaches TAK, and
      no event or detail element appears that was not sent.
 """
@@ -34,6 +35,7 @@ import takproto
 from pyais import decode as ais_decode
 from asterix.base import Bits, RawDatablock
 import asterix.generated as asterix_gen
+from pymavlink.dialects.v20 import common as mavlink2
 
 UNKNOWN = 9999999.0
 KNOT = 1852 / 3600
@@ -154,7 +156,27 @@ def decode_cot(raw):
     return [out]
 
 
-DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot}
+def decode_mavlink(raw):
+    # One frame per unit. pymavlink reads MAVLink 1 and 2; Pidgin maps GLOBAL_POSITION_INT only,
+    # and refuses a signed frame, so anything else must be quarantined.
+    parser = mavlink2.MAVLink(None)
+    msgs = parser.parse_buffer(raw) or []
+    if len(msgs) != 1 or bytes(msgs[0].get_msgbuf()) != raw:
+        return None
+    m = msgs[0]
+    if m.get_type() != "GLOBAL_POSITION_INT" or m.get_header().incompat_flags:
+        return None
+    if abs(m.lat) > 900_000_000 or abs(m.lon) > 1_800_000_000 or 36_000 <= m.hdg < 65_535:
+        return None
+    moving = (m.vx, m.vy) != (0, 0)
+    out = expect(m.lat / 1e7, m.lon / 1e7, 1e-9, f"mavlink:{m.get_srcSystem()}", alt_state="msl", alt_tol=1e-9,
+                 course=math.degrees(math.atan2(m.vy, m.vx)) % 360 if moving else None,
+                 speed=math.hypot(m.vx, m.vy) / 100, tol=1e-6, observed="unknown")
+    out["msl"] = m.alt / 1000
+    return [out]
+
+
+DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "mavlink": decode_mavlink}
 
 
 def outside(adapter, path):
@@ -252,6 +274,14 @@ def compare(where, adapter, exp, relayed, marking, ctx):
     near("lon", ev.lon, exp["lon"], exp["pos_tol"])
     if exp["alt_state"] == "present":
         near("hae", ev.hae, exp["hae"], exp["alt_tol"])
+    elif exp["alt_state"] == "msl":
+        # CoT's hae is above the ellipsoid; an MSL altitude goes in <__pidgin>, hae unknown.
+        alt = tag.find("altitude")
+        if ev.hae != UNKNOWN or alt is None or alt.get("reference") != "MSL":
+            out.append(f"C2 {where}: MSL altitude at the source, TAK shows hae {ev.hae} and <__pidgin> altitude "
+                       f"{None if alt is None else alt.attrib}")
+        else:
+            near("MSL altitude", float(alt.get("value_m")), exp["msl"], exp["alt_tol"])
     elif ev.hae != UNKNOWN or (adapter != "cot" and "/space/altitude" not in names(exp["alt_state"])):
         out.append(f"C2 {where}: altitude {exp['alt_state']} at the source, TAK shows hae {ev.hae} "
                    f"and <__pidgin> {exp['alt_state']}={tag.get(exp['alt_state'])!r}")
