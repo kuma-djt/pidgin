@@ -11,11 +11,18 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  issues: read
+
+# The gate waits for Codex's review; a newer event replaces a run still waiting.
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   pr-gate:
     name: pr gate (claims anchored, threads resolved, no shortcuts)
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
@@ -23,7 +30,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+      - name: Test the gate
+        run: python -m unittest ci/test_pr_gate.py
       - name: Gate
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: python ci/pr_gate.py
