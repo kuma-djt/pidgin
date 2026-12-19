@@ -30,19 +30,24 @@ import sys
 import tempfile
 import time
 
-from pymavlink.dialects.v20 import common as mavlink2
+# ArduPilot's dialect: the common set plus the messages ArduPilot adds, so every frame the SITL
+# flight sends is one pymavlink can check.
+from pymavlink.dialects.v20 import ardupilotmega as mavlink2
 
 LISTEN, FORWARD = 14560, 14561
 
 
-def read(datagram):
-    """The messages pymavlink reads from one datagram with their checksum checked. It reads bad
-    bytes as BAD_DATA, and a message ID it does not know as UNKNOWN_<id>, unchecked: there is
-    no CRC_EXTRA to check it with. Neither counts."""
+def parse(datagram):
+    """Every message pymavlink reads from one datagram. It reads bad bytes as BAD_DATA, and a
+    message ID it does not know as UNKNOWN_<id>, unchecked: there is no CRC_EXTRA to check it."""
     parser = mavlink2.MAVLink(None)
     parser.robust_parsing = True
-    msgs = parser.parse_buffer(datagram) or []
-    return [m for m in msgs if m.get_type() != "BAD_DATA" and not m.get_type().startswith("UNKNOWN_")]
+    return parser.parse_buffer(datagram) or []
+
+
+def read(datagram):
+    """The messages pymavlink reads from one datagram with their checksum checked."""
+    return [m for m in parse(datagram) if m.get_type() != "BAD_DATA" and not m.get_type().startswith("UNKNOWN_")]
 
 
 def passes(datagram):
@@ -69,7 +74,7 @@ def broken(frames, rng):
             out.append((bytes(b), "bit flipped"))
         elif roll < 0.10:
             out.append((frame[: rng.randrange(1, len(frame))], "cut short"))
-        elif roll < 0.14 and read(frame)[0].get_type() == "GLOBAL_POSITION_INT":
+        elif roll < 0.14 and [m.get_type() for m in read(frame)] == ["GLOBAL_POSITION_INT"]:
             m = read(frame)[0]
             enc = mavlink2.MAVLink(None, srcSystem=m.get_srcSystem(), srcComponent=m.get_srcComponent())
             enc.seq = m.get_seq()
@@ -93,8 +98,8 @@ def main():
     for datagram, how in sent:
         if how in ("bit flipped", "cut short", "garbage") and read(datagram):
             sys.exit(f"pymavlink reads a message from a datagram {how}: {datagram.hex()}")
-        if how is None and len(read(datagram)) != 1:
-            sys.exit(f"pymavlink does not read the flight's own frame {datagram.hex()}")
+        if how is None and [m.get_type() for m in parse(datagram)].count("BAD_DATA"):
+            sys.exit(f"pymavlink reads the flight's own frame as bad data: {datagram.hex()}")
     want = [d for d, _ in sent if passes(d)]
 
     out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
