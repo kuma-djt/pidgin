@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::bits::{BitReader, BitWriter};
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
+use crate::velocity;
 use crate::{Adapter, Context, Decoded, PublicSpec};
 
 pub struct Cat062;
@@ -692,75 +693,6 @@ fn parse(src: &[u8]) -> Result<Block, Vec<Reason>> {
     Ok(Block { len, records })
 }
 
-/// Arctangent from IEEE basic operations and square root only, so every platform gives the
-/// same bits (a libm `atan2` may differ in the last place between platforms).
-fn atan(t: f64) -> f64 {
-    let (neg, t) = if t < 0.0 { (true, -t) } else { (false, t) };
-    let (inv, mut t) = if t > 1.0 { (true, 1.0 / t) } else { (false, t) };
-    // atan(t) = 2 atan(t / (1 + sqrt(1 + t^2))), twice: |t| <= tan(pi/16) < 0.2.
-    for _ in 0..2 {
-        t /= 1.0 + (1.0 + t * t).sqrt();
-    }
-    let t2 = t * t;
-    let (mut term, mut sum) = (t, 0.0);
-    for n in 0..16 {
-        let k = f64::from(2 * n + 1);
-        sum += if n % 2 == 0 { term / k } else { -term / k };
-        term *= t2;
-    }
-    let mut r = 4.0 * sum;
-    if inv {
-        r = std::f64::consts::FRAC_PI_2 - r;
-    }
-    if neg { -r } else { r }
-}
-
-/// Sine and cosine of `deg` degrees from IEEE basic operations only, for the reason given at
-/// [`atan`].
-fn sin_cos(deg: f64) -> (f64, f64) {
-    let d = deg.rem_euclid(360.0);
-    let quadrant = (d / 90.0).floor();
-    let x = (d - 90.0 * quadrant) * (std::f64::consts::PI / 180.0);
-    // Taylor series on [0, pi/2]; the 13th terms are far below the last place.
-    let (mut sin, mut cos, mut ts, mut tc) = (0.0, 0.0, x, 1.0);
-    for n in 0..13 {
-        sin += ts;
-        cos += tc;
-        let k = f64::from(2 * n + 1);
-        ts *= -x * x / ((k + 1.0) * (k + 2.0));
-        tc *= -x * x / (k * (k + 1.0));
-    }
-    match quadrant as u8 {
-        0 => (sin, cos),
-        1 => (cos, -sin),
-        2 => (-sin, -cos),
-        _ => (-cos, sin),
-    }
-}
-
-/// Speed (m/s) and, when moving, course (degrees from true north) for raw Vx (east) and Vy
-/// (north).
-fn speed_course(vx: i64, vy: i64) -> (f64, Option<f64>) {
-    let speed = ((vx * vx + vy * vy) as f64).sqrt() * VEL_LSB_MPS;
-    if vx == 0 && vy == 0 {
-        return (speed, None);
-    }
-    let deg = 180.0 / std::f64::consts::PI;
-    let (e, n) = (vx as f64, vy as f64);
-    let c = match vy {
-        0 if vx > 0 => 90.0,
-        0 => 270.0,
-        _ if vy > 0 => atan(e / n) * deg,
-        _ => atan(e / n) * deg + 180.0,
-    };
-    let c = if c < 0.0 { c + 360.0 } else { c };
-    (speed, Some(if c >= 360.0 { 0.0 } else { c }))
-}
-
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-9 * a.abs().max(1.0)
-}
-
 impl Adapter for Cat062 {
     fn id(&self) -> &'static str {
         "cat062"
@@ -849,7 +781,7 @@ impl Adapter for Cat062 {
             };
             let (speed_mps, course) = match (rec.int("I185/VX"), rec.int("I185/VY")) {
                 (Some(vx), Some(vy)) => {
-                    let (s, c) = speed_course(vx, vy);
+                    let (s, c) = velocity::speed_course(vx, vy, VEL_LSB_MPS);
                     let course = match c {
                         Some(c) => Tri::Present(Course { value_deg: c, reference: Tri::Present("true".into()) }),
                         None => Tri::Absent,
@@ -966,33 +898,13 @@ fn encode_record(env: &Envelope, k: usize) -> Result<Vec<u8>, Reason> {
         Some(Tri::Absent) | None => None,
         Some(_) => return Err(reason(ReasonCode::NotAllowedValue, "/space/course", "I062/185 gives a true course")),
     };
-    // I062/185 holds Vx and Vy, 0.25 m/s each. The source's own are kept when speed and course
-    // agree with them; otherwise each is rebuilt from speed and course to the nearest step.
+    // I062/185 holds Vx and Vy, 0.25 m/s each.
     let source = match (ext("I185/VX"), ext("I185/VY")) {
         (None, None) => None,
         _ => Some((ext_int("I185/VX")?, ext_int("I185/VY")?)),
     };
-    let agrees = |(vx, vy): (i64, i64)| {
-        let (s, c) = speed_course(vx, vy);
-        let same = |a: Option<f64>, b: Option<f64>| a.zip(b).map_or(a == b, |(a, b)| close(a, b));
-        same(Some(s), speed) && same(c, course)
-    };
-    let velocity = match (speed, course) {
-        (None, None) => None,
-        _ if source.is_some_and(agrees) => source,
-        (Some(s), Some(c)) => {
-            let (sin, cos) = sin_cos(c);
-            Some(((s * sin / VEL_LSB_MPS).round() as i64, (s * cos / VEL_LSB_MPS).round() as i64))
-        }
-        (Some(0.0), None) => Some((0, 0)),
-        _ => {
-            return Err(reason(
-                ReasonCode::MissingRequired,
-                "/space",
-                "I062/185 Vx and Vy need both speed and a true course, or a speed of 0",
-            ));
-        }
-    };
+    let velocity = velocity::components(source, speed, course, VEL_LSB_MPS)
+        .map_err(|e| reason(ReasonCode::MissingRequired, "/space", format!("I062/185 Vx and Vy: {e}")))?;
 
     let mut present: Vec<usize> = Vec::new();
     let mut items: Vec<u8> = Vec::new();
@@ -1122,24 +1034,6 @@ fn write(w: &mut BitWriter, kind: K, v: &Raw) -> Option<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn course_at_the_cardinal_points_is_exact() {
-        assert_eq!(speed_course(0, 4), (1.0, Some(0.0)));
-        assert_eq!(speed_course(4, 0), (1.0, Some(90.0)));
-        assert_eq!(speed_course(0, -4), (1.0, Some(180.0)));
-        assert_eq!(speed_course(-4, 0), (1.0, Some(270.0)));
-        assert_eq!(speed_course(0, 0), (0.0, None));
-    }
-
-    #[test]
-    fn atan_matches_the_platform_closely() {
-        for t in [-1e6, -3.0, -1.0, -0.3, -1e-9, 0.0, 1e-9, 0.2, 0.5, 1.0, 2.0, 7.5, 1e6] {
-            assert!((atan(t) - f64::atan(t)).abs() < 1e-14, "{t}");
-        }
-        let (_, c) = speed_course(3, 4);
-        assert!((c.unwrap() - 36.869_897_645_844_02).abs() < 1e-12);
-    }
 
     #[test]
     fn every_uap_position_is_accounted_for() {

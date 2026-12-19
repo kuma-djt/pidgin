@@ -23,6 +23,7 @@ pub mod fields;
 pub mod roundtrip;
 pub mod tak;
 pub mod time;
+pub mod velocity;
 
 use pidgin_core::{Envelope, Instant, Reason, Tri};
 use serde_json::Value;
