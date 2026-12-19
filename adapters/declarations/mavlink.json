@@ -1,0 +1,162 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "mavlink-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "mavlink",
+    "format": "MAVLink 1 and MAVLink 2 frames carrying GLOBAL_POSITION_INT (#33), one frame per unit, unsigned",
+    "public_spec": {
+      "title": "MAVLink common message set, GLOBAL_POSITION_INT (#33)",
+      "url": "https://mavlink.io/en/messages/common.html#GLOBAL_POSITION_INT"
+    },
+    "schema_hash": "sha256:521293117f121670cb7eb6cb4c1c9bbcebf0b40295f4f0ce25edf26abaf1ad3d"
+  },
+  "target": {
+    "spec_version": "0.2.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/sysid"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "cast",
+          "to": "string"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": [
+        "/payload/lat",
+        "/payload/lon"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lat_lon",
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {
+            "datum": "WGS84",
+            "axis_order": "lon_lat",
+            "angle_unit": "deg"
+          },
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": [
+        "/payload/alt"
+      ],
+      "declared": {
+        "unit": "m",
+        "reference": "MSL"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "hae",
+          "reading": {
+            "unit": "m",
+            "reference": "HAE"
+          },
+          "basis": "confusion class: HAE vs MSL; MAVLink defines GLOBAL_POSITION_INT alt as MSL",
+          "proposed_by": "rule"
+        },
+        {
+          "id": "relative",
+          "reading": {
+            "unit": "m",
+            "reference": "AGL"
+          },
+          "basis": "confusion class: MSL vs height above home; relative_alt is the height above home",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": [
+        "/payload/derived_speed"
+      ],
+      "declared": {
+        "unit": "m/s"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "knots",
+          "reading": {
+            "unit": "kn"
+          },
+          "basis": "confusion class: m/s vs knots; derived from vx and vy, cm/s",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": [
+        "/payload/derived_course"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {
+            "angle_unit": "deg",
+            "reference": "magnetic"
+          },
+          "basis": "confusion class: true vs magnetic; MAVLink vx and vy are north and east in the local NED frame",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/magic",
+    "/compat_flags",
+    "/seq",
+    "/compid",
+    "/payload/time_boot_ms",
+    "/payload/relative_alt",
+    "/payload/vx",
+    "/payload/vy",
+    "/payload/vz",
+    "/payload/hdg"
+  ]
+}

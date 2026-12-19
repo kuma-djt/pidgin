@@ -1,0 +1,95 @@
+{
+  "adapter": "mavlink",
+  "input_sha256": "bf3333edde1f823461016110521cd009a4beef536823bf8bcd26cdf57dd4012e",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "85ea23f8c279652d846b716d525774b75803cc745b51717ad6143566919af7f5",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7fb2-b110-653de464a97e",
+        "source": {
+          "system": "mavlink",
+          "schema_hash": "sha256:521293117f121670cb7eb6cb4c1c9bbcebf0b40295f4f0ce25edf26abaf1ad3d"
+        },
+        "mapping": {
+          "id": "mavlink-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "mavlink:42",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "mavlink",
+              "native_id": "42"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -12.3456789,
+            "lon_deg": -98.7654321
+          },
+          "altitude": {
+            "value_m": -12.345,
+            "reference": "MSL"
+          },
+          "course": {
+            "value_deg": 126.86989764584402,
+            "reference": "true"
+          },
+          "speed_mps": 5.0
+        },
+        "provenance": {
+          "originator": "mavlink:42",
+          "chain": [
+            {
+              "step": "decode:mavlink",
+              "mapping_hash": "sha256:76c013edf8b2dce4850980148761ac6192ed101361beb42adc90c1a76dfd7c06"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "/RwAAAkqvyEAAMDUAQDrMqT4T5chxcfP//8gTgAA1P6QAQAA//9JjA==",
+          "extensions": {
+            "/compat_flags": 0,
+            "/compid": 191,
+            "/magic": 253,
+            "/payload/hdg": 65535,
+            "/payload/relative_alt": 20000,
+            "/payload/time_boot_ms": 120000,
+            "/payload/vx": -300,
+            "/payload/vy": 400,
+            "/payload/vz": 0,
+            "/seq": 9
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 14,
+    "fields_recovered": 14,
+    "differences": []
+  }
+}

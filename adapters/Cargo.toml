@@ -1,6 +1,6 @@
 [package]
 name = "pidgin-adapters"
-description = "Pidgin adapters for public formats: CoT, AIS, ADS-B, ASTERIX CAT062"
+description = "Pidgin adapters for public formats: CoT, AIS, ADS-B, ASTERIX CAT062, MAVLink"
 workspace = "../core"
 version.workspace = true
 edition.workspace = true

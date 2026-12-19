@@ -1,0 +1,18 @@
+{
+  "adapter": "mavlink",
+  "input_sha256": "0b85b51b1f7642f04f9043d746ba0460443e011892dd01d7181af2b7adcb254a",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "0b85b51b1f7642f04f9043d746ba0460443e011892dd01d7181af2b7adcb254a",
+      "raw_b64": "/RwAABEBASEAAMDUAQCe/uvqzM7oWMAnCQAgTgAA9AH0AWr/lBHSMA==",
+      "reasons": [
+        {
+          "path": "/crc",
+          "code": "bad_format",
+          "detail": "checksum 0x30d2, the frame gives 0xcfd2"
+        }
+      ]
+    }
+  ]
+}
