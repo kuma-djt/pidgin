@@ -8,3 +8,5 @@ target/
 /pi-check-*/
 # Client keys for a TAK Server never go in the repo
 examples/*/certs/
+# Python bytecode from running the CI scripts
+__pycache__/
