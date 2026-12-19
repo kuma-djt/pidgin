@@ -82,6 +82,16 @@ for _ in $(seq 60); do grep -qx "confirmed $sent events" "$work/live.log" && bre
 kill $pid
 echo "live: $frames frames in, $(live) units out, $sent sent; $(tail -n 1 "$work/live.log")"
 grep -qx "confirmed $sent events" "$work/live.log"
+# Every replayed frame came out as one unit, the same bytes in the same order: nothing lost,
+# split or joined. tak_check reads the units from this output, so this ties it to the flight.
+python3 - "$flight" "$work/live-mavlink.jsonl" <<'PY'
+import json, os, sys
+flight, live = sys.argv[1:]
+frames = [open(os.path.join(flight, n), "rb").read().hex() for n in sorted(os.listdir(flight))]
+units = [json.loads(line)["hex"] for line in open(live)]
+if units != frames:
+    sys.exit(f"live: {len(frames)} frames replayed, {len(units)} units out, not the same frames in order")
+PY
 
 wait $listener
 python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx \
