@@ -31,7 +31,7 @@ use std::io::{self, Read, Write};
 use std::net::{TcpStream, UdpSocket};
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, SystemTime};
 
 use pidgin_adapters::tak::{self, Sent, Target};
@@ -151,28 +151,42 @@ impl Feed<'_> {
     }
 
     /// Read datagrams from `addr` until stopped, each unit stamped with the time it arrived.
+    /// A thread of its own takes datagrams off the socket and stamps them, so waiting on TAK
+    /// never stops the feed being read or delays its times.
     fn listen(&self, addr: &str, ctx: &Context, mut server: Option<Server>) -> Result<(), String> {
         let addr = addr.strip_prefix("udp:").ok_or("--listen takes udp:<host:port>")?;
         let socket = UdpSocket::bind(addr).map_err(|e| format!("listen {addr}: {e}"))?;
-        socket.set_read_timeout(Some(Duration::from_secs(1))).map_err(|e| e.to_string())?;
         eprintln!("{}: listening on udp:{}", self.adapter.id(), socket.local_addr().map_err(|e| e.to_string())?);
-        let mut counts = BTreeMap::new();
-        let (mut confirmed, mut last_ping) = (0, std::time::Instant::now());
-        let mut buf = vec![0u8; 65_536];
-        loop {
-            match socket.recv_from(&mut buf) {
-                Ok((n, peer)) => {
-                    // The transport stamps the time; the adapters never read a clock.
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut buf = vec![0u8; 65_536];
+            loop {
+                // The transport stamps the time; the adapters never read a clock.
+                let datagram = socket.recv_from(&mut buf).map_err(|e| e.to_string()).and_then(|(n, peer)| {
                     let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?;
                     let at = Instant::new(since.as_secs(), since.subsec_nanos()).ok_or("the clock is out of range")?;
+                    Ok((at, peer, buf[..n].to_vec()))
+                });
+                let failed = datagram.is_err();
+                if tx.send(datagram).is_err() || failed {
+                    return;
+                }
+            }
+        });
+        let mut counts = BTreeMap::new();
+        let (mut confirmed, mut last_ping) = (0, std::time::Instant::now());
+        loop {
+            match rx.recv_timeout(Duration::from_secs(1)) {
+                Ok(datagram) => {
+                    let (at, peer, bytes) = datagram.map_err(|e| format!("listen {addr}: {e}"))?;
                     let ctx = Context { received_at: Tri::Present(at), marking: ctx.marking.clone() };
-                    for unit in units(self.adapter, &buf[..n]) {
+                    for unit in units(self.adapter, &bytes) {
                         let line = json!({"input": format!("udp:{peer}"), "received_at": at, "hex": hex(unit)});
                         self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
                     }
                 }
-                Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => {}
-                Err(e) => return Err(format!("listen {addr}: {e}")),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(format!("listen {addr}: stopped")),
             }
             let sent = counts.get("sent").copied().unwrap_or(0);
             if let Some(server) = server.as_mut().filter(|_| sent > confirmed && last_ping.elapsed().as_secs() >= 1) {

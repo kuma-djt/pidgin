@@ -11,6 +11,7 @@
 #    live over UDP (--listen), and the stand-in counts every event sent. The real TAK Server
 #    proof is the `tak` job; this proves TLS and the ping wait work in each build.
 set -euo pipefail
+trap 'tail -n 20 "$work"/stand-in.log "$work"/live.log 2> /dev/null || true' ERR
 pkg=$1
 work=$2  # relative, so Git Bash on Windows hands native programs paths they can read
 mkdir -p "$work"
@@ -39,7 +40,7 @@ certs="$work/certs"
 send="--send 127.0.0.1:18089 --server-name takserver --ca $certs/ca.pem --cert $certs/sender.pem --key $certs/sender.key"
 stand_in() {
   python ci/tak/stand_in.py --port 18089 --ca "$certs/ca.pem" --cert "$certs/takserver.pem" \
-    --key "$certs/takserver.key" > "$work/stand-in.log" 2>&1 &
+    --key "$certs/takserver.key" "$@" > "$work/stand-in.log" 2>&1 &
   for _ in $(seq 30); do grep -q listening "$work/stand-in.log" && break; sleep 1; done
 }
 sent() { grep -o '"result":"sent"' "$1" | wc -l | tr -d ' '; }
@@ -51,21 +52,34 @@ for _ in $(seq 30); do grep -q events "$work/stand-in.log" && break; sleep 1; do
 echo "files: $(sent "$work/files.jsonl") sent, stand-in got $(tail -n 1 "$work/stand-in.log")"
 grep -qx "$(sent "$work/files.jsonl") events" "$work/stand-in.log"
 
-stand_in
-bin pidgin-tak --config "$pkg/examples/mavlink-to-tak/dry-run.json" $send \
+# Live, with TAK slow to answer each ping: the feed keeps being read and stamped meanwhile, so
+# arrival times follow the sender's 10 ms pace, never a 2 s stall, and no frame is lost.
+stand_in --pong-delay 2
+# Started directly, not through bin(), so $! is pidgin-tak itself and kill stops it.
+"$pkg/pidgin-tak$ext" --config "$pkg/examples/mavlink-to-tak/dry-run.json" $send \
   > "$work/live.jsonl" 2> "$work/live.log" &
 pid=$!
 for _ in $(seq 30); do grep -q listening "$work/live.log" && break; sleep 1; done
 python - <<'PY'
-import glob, socket
+import glob, socket, time
 frames = [open(f, "rb").read() for f in sorted(glob.glob("fixtures/adapters/mavlink/in/v*.bin"))]
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.sendto(b"".join(frames), ("127.0.0.1", 14550))
+for _ in range(300):
+    s.sendto(b"".join(frames), ("127.0.0.1", 14550))
+    time.sleep(0.01)
 PY
-for _ in $(seq 30); do [ "$(grep -c . "$work/live.jsonl")" -ge 4 ] && break; sleep 1; done
+units=$((300 * $(ls fixtures/adapters/mavlink/in/v*.bin | wc -l)))
+for _ in $(seq 60); do [ "$(grep -c . "$work/live.jsonl")" -ge $units ] && break; sleep 1; done
 want=$(sent "$work/live.jsonl")
 for _ in $(seq 30); do grep -qx "confirmed $want events" "$work/live.log" && break; sleep 1; done
 kill $pid
-echo "live: $(grep -c . "$work/live.jsonl") units, $want sent; $(tail -n 1 "$work/live.log")"
+echo "live: $(grep -c . "$work/live.jsonl") of $units units, $want sent; $(tail -n 1 "$work/live.log")"
 test "$want" -gt 0
 grep -qx "confirmed $want events" "$work/live.log"
+python - "$work/live.jsonl" $units <<'PY'
+import json, sys
+t = [u["received_at"]["s"] + u["received_at"]["ns"] / 1e9 for u in map(json.loads, open(sys.argv[1]))]
+gap = max(b - a for a, b in zip(t, t[1:]))
+print(f"largest gap between arrivals: {gap:.3f} s")
+sys.exit(0 if len(t) == int(sys.argv[2]) and gap < 1 else "live: frames lost or stamped late while waiting on TAK")
+PY

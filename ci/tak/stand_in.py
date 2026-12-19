@@ -6,13 +6,16 @@ ping (t-x-c-t) with a pong (t-x-c-t-r) as TAK does, and between them writes othe
 the client, as a busy TAK Server relays other clients' events. When the client closes it
 prints the number of events (pings left out) and exits.
 
-    stand_in.py --port P --ca PEM --cert PEM --key PEM
+    stand_in.py --port P --ca PEM --cert PEM --key PEM [--pong-delay SECONDS]
+
+--pong-delay holds each pong back, as a busy or distant TAK Server does.
 """
 
 import argparse
 import re
 import socket
 import ssl
+import time
 
 CHATTER = b"<event version='2.0' uid='someone-else' type='a-f-G' how='m-g'/>" * 50
 PONG = b"<event version='2.0' uid='takPong' type='t-x-c-t-r' how='h-g-i-g-o'/>"
@@ -23,6 +26,7 @@ def main():
     for name in ("ca", "cert", "key"):
         p.add_argument(f"--{name}", required=True)
     p.add_argument("--port", type=int, required=True)
+    p.add_argument("--pong-delay", type=float, default=0)
     a = p.parse_args()
     ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=a.ca)
     ctx.verify_mode = ssl.CERT_REQUIRED
@@ -37,6 +41,7 @@ def main():
                 *done, stream = re.split(rb"(?<=</event>)", stream)
                 for ev in done:
                     if b"type='t-x-c-t'" in ev:
+                        time.sleep(a.pong_delay)
                         s.sendall(CHATTER + PONG)
                     else:
                         events += 1
