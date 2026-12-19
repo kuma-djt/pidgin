@@ -1,0 +1,7 @@
+{
+  "adapter": "mavlink",
+  "listen": "udp:0.0.0.0:14550",
+  "forward": "udp:127.0.0.1:14551",
+  "registry": "../../spec/v0/examples/registry.fictional.json",
+  "context": "../mavlink-to-tak/context.json"
+}
