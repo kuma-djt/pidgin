@@ -18,6 +18,9 @@ cp docs/quickstart.md docs/known-limits.md "$dir/docs/"
 cp spec/v0/examples/registry.fictional.json "$dir/spec/v0/examples/"
 cp -r examples/mavlink-to-tak "$dir/examples/"
 (cd core && python ../ci/release/third_party.py --target "$target" --out "../$dir/THIRD-PARTY-LICENSES.txt")
+# The binaries embed GeographicLib's EGM96 grid; its source and licence ride along.
+printf '\n' >> "$dir/THIRD-PARTY-LICENSES.txt"
+cat adapters/geoid/README.md >> "$dir/THIRD-PARTY-LICENSES.txt"
 cd "$out"
 if [[ -n $ext ]]; then
   7z a -bd -tzip "pidgin-$version-$name.zip" "pidgin-$version-$name" > /dev/null

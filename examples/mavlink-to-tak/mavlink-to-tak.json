@@ -6,6 +6,7 @@
   "partner": "RUR",
   "scheme": "RURITANIA",
   "stale-after": 30,
+  "msl-geoid": "egm96",
   "send": "tak.example.org:8089",
   "server-name": "tak.example.org",
   "ca": "certs/ca.pem",

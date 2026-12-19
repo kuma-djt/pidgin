@@ -6,9 +6,9 @@ Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG
 
 First alpha. Not fit for operational use: read [docs/known-limits.md](docs/known-limits.md) first.
 
-- **A MAVLink drone feed into TAK in one command.** `pidgin-tak --config examples/mavlink-to-tak/mavlink-to-tak.json` listens for MAVLink on UDP, maps each position to a CoT event, and sends it to a TAK Server over TLS with a client certificate. Start with [docs/quickstart.md](docs/quickstart.md).
+- **A MAVLink drone feed into TAK in one command.** `pidgin-tak --config examples/mavlink-to-tak/mavlink-to-tak.json` listens for MAVLink on UDP, maps each position to a CoT event, and sends it to a TAK Server over TLS with a client certificate, altitude included (EGM96 declared in the example). Start with [docs/quickstart.md](docs/quickstart.md).
 - **Binaries for Raspberry Pi and more.** Static Linux binaries for ARM64 (Raspberry Pi 3, 4, 5 and Zero 2 W on a 64-bit OS) and x86-64, plus macOS (Apple silicon) and Windows (x86-64).
-- **Five feeds through the official TAK Server in CI.** AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT and MAVLink, each checked against outside decoders after a real TAK Server relays it, including a fresh ArduPilot SITL flight on every run.
+- **Six feeds through the official TAK Server in CI.** AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink and KLV (MISB ST 0601), each checked against outside decoders after a real TAK Server relays it, including a fresh ArduPilot SITL flight on every run.
 - **Releasability at egress.** A record not releasable to the partner is held with its reasons, never downgraded.
 - **Nothing dropped silently.** Every record ends sent, quarantined, held or refused, each with a reason.
 - Spec: envelope 0.2.0; marking registry, mapping declaration and quarantine codes 0.1.0.

@@ -19,7 +19,7 @@ ext=""; [[ -f $pkg/pidgin-tak.exe ]] && ext=.exe
 bin() { "$pkg/$1$ext" "${@:2}"; }
 reg=spec/v0/examples/registry.fictional.json
 ctx=fixtures/adapters/context.json
-feeds="adsb ais cat062 cot mavlink"
+feeds="adsb ais cat062 cot klv mavlink"
 
 : > "$work/outputs.sha256"
 sum=sha256sum; command -v sha256sum > /dev/null || sum="shasum -a 256"
@@ -29,7 +29,7 @@ bin pidgin-admit --registry $reg $inputs | hash admit
 bin pidgin-release --registry $reg --partner SYL --scheme SYLDAVIA $inputs | hash release-syl
 for f in $feeds; do
   bin pidgin-adapt --adapter $f --registry $reg --context $ctx "fixtures/adapters/$f/in" | hash "adapt-$f"
-  bin pidgin-tak --adapter $f --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
+  bin pidgin-tak --adapter $f --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 --msl-geoid egm96 \
     "fixtures/adapters/$f/in" | hash "tak-$f"
   bin pidgin-zmeta --adapter $f --registry $reg --context $ctx --partner RUR --scheme RURITANIA \
     --producer packet-analyzer-pidgin --platform-id pidgin-ci "fixtures/adapters/$f/in" | hash "zmeta-$f"
