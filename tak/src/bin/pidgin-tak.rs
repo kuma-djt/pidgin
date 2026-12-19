@@ -161,10 +161,13 @@ impl Feed<'_> {
         std::thread::spawn(move || {
             let mut buf = vec![0u8; 65_536];
             loop {
-                // The transport stamps the time; the adapters never read a clock.
+                // The transport stamps the time; the adapters never read a clock. To the
+                // millisecond: CoT readers such as takproto refuse a time with nine fractional
+                // digits, and a host clock is not good to a nanosecond anyway.
                 let datagram = socket.recv_from(&mut buf).map_err(|e| e.to_string()).and_then(|(n, peer)| {
                     let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?;
-                    let at = Instant::new(since.as_secs(), since.subsec_nanos()).ok_or("the clock is out of range")?;
+                    let ms = since.subsec_millis() * 1_000_000;
+                    let at = Instant::new(since.as_secs(), ms).ok_or("the clock is out of range")?;
                     Ok((at, peer, buf[..n].to_vec()))
                 });
                 let failed = datagram.is_err();
