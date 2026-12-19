@@ -2,6 +2,10 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
+## Unreleased
+
+- **Malformed? No passage.** `pidgin-filter` checks every message on a live UDP feed the way Pidgin's ingest does, forwards the ones that pass unchanged, and blocks the rest before they cross the network, with a line per blocked message and running totals by reason. See [docs/edge-filter.md](docs/edge-filter.md).
+
 ## v0.1.0
 
 First alpha. Not fit for operational use: read [docs/known-limits.md](docs/known-limits.md) first.

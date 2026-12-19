@@ -14,7 +14,7 @@ for b in pidgin-tak pidgin-filter pidgin-zmeta pidgin-adapt pidgin-admit pidgin-
   cp "core/target/$target/release/$b$ext" "$dir/"
 done
 cp README.md LICENSE CHANGELOG.md "$dir/"
-cp docs/quickstart.md docs/known-limits.md "$dir/docs/"
+cp docs/quickstart.md docs/edge-filter.md docs/known-limits.md "$dir/docs/"
 cp spec/v0/examples/registry.fictional.json "$dir/spec/v0/examples/"
 cp -r examples/mavlink-to-tak examples/edge-filter "$dir/examples/"
 (cd core && python ../ci/release/third_party.py --target "$target" --out "../$dir/THIRD-PARTY-LICENSES.txt")
