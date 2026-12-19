@@ -11,7 +11,7 @@
       "title": "MISB ST 0601, UAS Datalink Local Set",
       "url": "https://nsgreg.nga.mil/doc/view?i=5473"
     },
-    "schema_hash": "sha256:a8c09d5c597a84009c09c524cdc5ec98647e9b4ac763c01b51e269123a36f96f"
+    "schema_hash": "sha256:a8a92f55c9d396190fa998d664abf19bca6be20a80717dd9a20afa42db8d96a8"
   },
   "target": {
     "spec_version": "0.2.0"

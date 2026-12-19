@@ -10,7 +10,7 @@
         {
           "path": "/48",
           "code": "not_allowed_value",
-          "detail": "the packet carries its own security markings (MISB ST 0102); with no mapping into a registry scheme loaded, it is not released under another marking"
+          "detail": "the packet carries its own security markings (MISB ST 0102); with no ST 0102 table loaded, it is not released under another marking"
         }
       ]
     }

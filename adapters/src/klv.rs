@@ -8,9 +8,10 @@
 //! Precision Time Stamp (2) and the Sensor North and East Velocity (79, 80). Every other item is
 //! carried as its value bytes.
 //!
-//! A packet carrying its own Security Local Set (tag 48, MISB ST 0102) is quarantined: Pidgin
-//! carries markings faithfully or not at all, and no mapping from ST 0102 into a registry scheme
-//! is loaded, so the packet is never released under the transport's marking instead of its own.
+//! A packet carrying its own Security Local Set (tag 48, MISB ST 0102) goes on only when the
+//! operator's ST 0102 table maps it exactly to the marking applied at ingest ([`st0102`]), and is
+//! carried as its bytes. The encoder never writes one: the envelope's marking may since have been
+//! released under another scheme, and Pidgin does not write markings into source formats.
 //! ST 0601 lets a stream send constant items once and leave them out of later packets; this
 //! adapter reads one packet at a time, so a packet with no platform identity is quarantined.
 
@@ -22,7 +23,7 @@ use serde_json::Value;
 
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
-use crate::{Adapter, Context, Decoded, PublicSpec, velocity};
+use crate::{Adapter, Context, Decoded, PublicSpec, st0102, velocity};
 
 pub struct Klv;
 
@@ -140,7 +141,7 @@ const FIELDS: &[FieldRule] = &[
         specials: &[special(
             "present",
             Means::Rejected,
-            "Pidgin carries markings faithfully; with no ST 0102 mapping loaded the packet is never released under another marking",
+            "unless the ingest context's ST 0102 table maps every marking item exactly to the marking applied at ingest; then carried as its bytes, and never encoded",
         )],
     },
     FieldRule {
@@ -186,7 +187,7 @@ const FIELDS: &[FieldRule] = &[
 ];
 
 /// A BER length at `at`: (length, next offset).
-fn ber_len(src: &[u8], at: usize) -> Option<(usize, usize)> {
+pub(crate) fn ber_len(src: &[u8], at: usize) -> Option<(usize, usize)> {
     let first = *src.get(at)?;
     if first < 0x80 {
         return Some((usize::from(first), at + 1));
@@ -200,7 +201,7 @@ fn ber_len(src: &[u8], at: usize) -> Option<(usize, usize)> {
 }
 
 /// A BER-OID tag at `at`: (tag, next offset). Seven bits per byte, high bit set on all but the last.
-fn ber_oid(src: &[u8], at: usize) -> Option<(u64, usize)> {
+pub(crate) fn ber_oid(src: &[u8], at: usize) -> Option<(u64, usize)> {
     let mut tag = 0u64;
     for (i, &b) in src.get(at..)?.iter().enumerate().take(4) {
         tag = tag << 7 | u64::from(b & 0x7F);
@@ -337,12 +338,8 @@ impl Adapter for Klv {
     fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>> {
         let p = parse(src)?;
         let mut reasons = Vec::new();
-        if p.get(SECURITY).is_some() {
-            reasons.push(reason(
-                ReasonCode::NotAllowedValue,
-                "/48",
-                "the packet carries its own security markings (MISB ST 0102); with no mapping into a registry scheme loaded, it is not released under another marking",
-            ));
+        if let Some(set) = p.get(SECURITY) {
+            st0102::check(set, ctx.st0102.as_ref(), &ctx.marking)?;
         }
         for &(tag, len) in FIXED {
             if let Some(v) = p.get(tag).filter(|v| v.len() != len) {
@@ -464,6 +461,13 @@ impl Adapter for Klv {
             let (Some(tag), Some(bytes)) = (tag, bytes) else {
                 return Err(err(ReasonCode::BadFormat, pointer, "an item is /<tag> with hex bytes"));
             };
+            if tag == SECURITY {
+                return Err(err(
+                    ReasonCode::NotAllowedValue,
+                    pointer,
+                    "Pidgin does not write markings into a KLV packet",
+                ));
+            }
             items.push((tag, bytes));
         }
         let native_id = env.identity.crosswalk[0].native_id.clone().into_bytes();
