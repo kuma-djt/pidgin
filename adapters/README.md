@@ -56,7 +56,7 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 | `record_id`, `source.system`, `withheld`, releasability, field markings, unknown and absent primitives | `<__pidgin>` in `<detail>` |
 | any other `kind` than `track` | refused |
 
-A CoT source goes back out as the same event it came in as (the `cot` encoder), with `<__pidgin>` added to its `<detail>`. `ce` and `le` are 9999999 (unknown) for the other sources, which carry no error estimate. The `tak` CI job sends every adapter's fixtures and public examples to the official TAK Server and checks what a second client reads back against outside decoders ([../ci/tak_check.py](../ci/tak_check.py)).
+A CoT source goes back out as the same event it came in as (the `cot` encoder), with `<__pidgin>` added to its `<detail>`; a CoT source that already carries a `<__pidgin>` (an event Pidgin sent before) is refused, so an event never holds two provenance records. `ce` and `le` are 9999999 (unknown) for the other sources, which carry no error estimate. The `tak` CI job sends every adapter's fixtures and public examples to the official TAK Server and checks what a second client reads back against outside decoders ([../ci/tak_check.py](../ci/tak_check.py)).
 
 ## Fixtures
 

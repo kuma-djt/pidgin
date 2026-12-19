@@ -3,7 +3,7 @@
 mod common;
 
 use pidgin_adapters::tak::{self, Sent, Target};
-use pidgin_adapters::{by_id, run};
+use pidgin_adapters::{Adapter, by_id, run};
 use pidgin_core::Egress;
 
 use common::{adapter_fixtures, context, read, registry};
@@ -45,4 +45,36 @@ fn a_partner_the_marking_does_not_name_gets_nothing() {
             assert!(matches!(r, Sent::Held { .. } | Sent::Quarantined { .. }), "{path}: {r:?}");
         }
     }
+}
+
+/// One CoT event with `detail` as its <detail>, through the TAK egress.
+fn cot_with_detail(detail: &str) -> Vec<Sent> {
+    let reg = registry();
+    let egress = Egress::new("RUR", "RURITANIA", &reg).expect("fixture partner is valid");
+    let src = format!(
+        "<event version='2.0' uid='U1' type='a-f-G' time='2026-12-16T00:03:00Z' start='2026-12-16T00:03:00Z' \
+         stale='2026-12-16T00:08:00Z' how='m-g'><point lat='46' lon='-0.5' hae='15' ce='1' le='1'/>{detail}</event>"
+    );
+    let cot: &dyn Adapter = by_id("cot").expect("cot adapter");
+    tak::unit(cot, src.as_bytes(), &context(), &reg, &egress, TARGET)
+}
+
+#[test]
+fn the_tag_goes_inside_a_detail_closed_with_white_space() {
+    let results = cot_with_detail("<detail><contact callsign='A'/></detail\n >");
+    let [Sent::Sent { event, .. }] = results.as_slice() else {
+        panic!("one event sent");
+    };
+    assert_eq!(event.matches("<detail").count(), 1, "{event}");
+    assert!(event.contains("<__pidgin "), "{event}");
+    assert!(event.ends_with("</__pidgin></detail\n ></event>"), "{event}");
+}
+
+#[test]
+fn a_source_already_carrying_pidgin_metadata_is_refused() {
+    for detail in ["<detail><__pidgin record_id='old'/></detail>", "<detail><a><__pidgin\n/></a></detail>"] {
+        let results = cot_with_detail(detail);
+        assert!(matches!(results.as_slice(), [Sent::Refused { .. }]), "{detail}: {results:?}");
+    }
+    assert!(matches!(cot_with_detail("<detail><__pidgin_x/></detail>").as_slice(), [Sent::Sent { .. }]));
 }

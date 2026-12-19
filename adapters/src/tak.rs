@@ -84,18 +84,33 @@ pub fn unit(
 pub fn event(env: &Envelope, target: Target) -> Result<String, Vec<Reason>> {
     let tag = pidgin_element(env);
     if env.source.system == "cot" {
+        let detail = build::ext(env, "/event/detail").and_then(Value::as_str);
+        // An event Pidgin already sent would carry two provenance records, the old one first.
+        if detail
+            .is_some_and(|d| d.split("<__pidgin").skip(1).any(|r| r.starts_with([' ', '\t', '\r', '\n', '/', '>'])))
+        {
+            return Err(vec![reason(
+                ReasonCode::NotAllowedValue,
+                "/event/detail",
+                "<__pidgin> is reserved for this egress and the source already carries one",
+            )]);
+        }
         let xml = String::from_utf8(Cot.encode(std::slice::from_ref(env))?)
             .map_err(|_| vec![reason(ReasonCode::NotAllowedValue, "", "rebuilt CoT is not UTF-8")])?;
         // The canonical form ends with the carried <detail>, if any, then </event>.
         let body = xml.strip_suffix("</event>").unwrap_or(&xml);
-        let detail = build::ext(env, "/event/detail").and_then(Value::as_str);
-        let out = match body.strip_suffix("</detail>") {
-            Some(open) => format!("{open}{tag}</detail></event>"),
+        let unplaced = || vec![reason(ReasonCode::NotAllowedValue, "/event/detail", "rebuilt <detail> not at the end")];
+        let out = match detail {
+            None => format!("{body}<detail>{tag}</detail></event>"),
             // A self-closed <detail/> opens up to hold the tag.
-            None => match detail.and_then(|d| Some((body.strip_suffix(d)?, d.strip_suffix("/>")?))) {
-                Some((before, start)) => format!("{before}{start}>{tag}</detail></event>"),
-                None => format!("{body}<detail>{tag}</detail></event>"),
-            },
+            Some(d) if d.ends_with("/>") => {
+                format!("{}>{tag}</detail></event>", body.strip_suffix("/>").ok_or_else(unplaced)?)
+            }
+            // The closing tag as written, which may hold white space (`</detail >`).
+            Some(_) => {
+                let close = body.rfind("</detail").ok_or_else(unplaced)?;
+                format!("{}{tag}{}</event>", &body[..close], &body[close..])
+            }
         };
         return Ok(out);
     }
