@@ -120,6 +120,7 @@ jobs:
     env:
       # The official TAK Server (GPL-3.0): built here, never committed. Bump on purpose.
       TAK_REPO: https://github.com/TAK-Product-Center/Server
+      TAK_TAG: 5.7-RELEASE-14
       TAK_COMMIT: 5187abd46d827d37cfc5708805eced197a837e49
     steps:
       - uses: actions/checkout@v5
@@ -136,7 +137,12 @@ jobs:
       - name: Fetch TAK Server source
         run: |
           git init -q tak-server && cd tak-server
-          git fetch -q --depth 1 "$TAK_REPO" "$TAK_COMMIT" && git checkout -q FETCH_HEAD
+          # TAK's build names its version with `git describe`, so it needs the release tag; the
+          # tag must still be the pinned commit.
+          git fetch -q --depth 1 "$TAK_REPO" "refs/tags/$TAK_TAG:refs/tags/$TAK_TAG"
+          git checkout -q "$TAK_TAG"
+          test "$(git rev-parse HEAD)" = "$TAK_COMMIT"
+          git describe --tags
       - uses: actions/cache@v4
         id: takbuild
         with:
