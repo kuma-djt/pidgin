@@ -18,6 +18,7 @@ When a review misses something, add a row to the ledger below and close it with 
 | Fuzz case count is real | `fuzz_runs_the_case_count_ci_claims` | The fuzz job's proptest runs a different number of cases than it claims. |
 | No new crates | `pure-rust` job, `ci/deps.allow` | `core/Cargo.lock` names a crate that `ci/deps.allow` does not. |
 | TAK reads what was sent | `tak` job, `ci/tak_check.py` | On the official TAK Server, over TLS, a record is missing, duplicated or unaccounted for, an event carries anything the record did not hold, a position, altitude, course, speed, time or marking differs from what outside decoders (pyais, libasterix, takproto, pymavlink, klvdata, JSON) read in the source, a hae made from an MSL altitude differs from GeographicLib's `GeoidEval` on the same EGM96 grid, or a held record reaches TAK. The MAVLink feed is a fresh ArduPilot SITL flight, every frame kept, and the same flight goes again as KLV. |
+| ZMeta accepts what was sent | `zmeta` job, `ci/zmeta_check.py` | A record is missing or unaccounted for, an event's position, altitude, course, speed or time differs from the outside decoders, an MSL altitude reaches `geo.alt_m`, a marking differs from the record's, a held record becomes an event, two events share an ID, or ZMeta's own `tools/validate.py --strict` or `tools/check_compat.py` at the pinned release rejects any event (and must reject a copy with one value broken). |
 
 ## Ready to merge means GitHub says so
 
