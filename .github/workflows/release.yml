@@ -1,0 +1,45 @@
+name: Release
+
+# Pushing a version tag (v0.1.0) builds every platform with the same workflow CI runs, then
+# opens a draft GitHub release with the archives and their SHA-256 sums. Nothing is public
+# until a maintainer reads the draft and publishes it. See docs/releasing.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  draft:
+    name: draft release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: The tag names the version in core/Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -n 1)
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME, crates $version"; exit 1; }
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: pidgin-*
+          path: dist
+          merge-multiple: true
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+          # The changelog section for this version is the release notes.
+          awk -v v="## $GITHUB_REF_NAME" '$0 == v {on = 1; next} /^## / {on = 0} on' ../CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section $GITHUB_REF_NAME"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" --draft --prerelease --verify-tag \
+            --title "Pidgin $GITHUB_REF_NAME (alpha)" --notes-file notes.md -- *.tar.gz *.zip SHA256SUMS
