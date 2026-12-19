@@ -10,7 +10,7 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -n 1)
 dir="$out/pidgin-$version-$name"
 rm -rf "$dir" && mkdir -p "$dir/docs" "$dir/spec/v0/examples" "$dir/examples"
 ext=""; [[ $target == *windows* ]] && ext=.exe
-for b in pidgin-tak pidgin-adapt pidgin-admit pidgin-release; do
+for b in pidgin-tak pidgin-zmeta pidgin-adapt pidgin-admit pidgin-release; do
   cp "core/target/$target/release/$b$ext" "$dir/"
 done
 cp README.md LICENSE CHANGELOG.md "$dir/"
