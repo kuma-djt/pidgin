@@ -1,0 +1,14 @@
+{
+  "adapter": "mavlink",
+  "listen": "udp:0.0.0.0:14550",
+  "registry": "../../spec/v0/examples/registry.fictional.json",
+  "context": "context.json",
+  "partner": "RUR",
+  "scheme": "RURITANIA",
+  "stale-after": 30,
+  "send": "tak.example.org:8089",
+  "server-name": "tak.example.org",
+  "ca": "certs/ca.pem",
+  "cert": "certs/client.pem",
+  "key": "certs/client.key"
+}

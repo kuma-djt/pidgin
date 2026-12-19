@@ -43,7 +43,7 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 
 ## Sending to TAK
 
-`pidgin_adapters::tak` takes every record of a source unit through ingest, the release engine (`pidgin_core::release`) and a CoT mapping, and ends each record in exactly one result: sent, quarantined, held (not releasable to the partner) or refused (CoT cannot carry it). `pidgin-tak` (in [../tak](../tak)) prints those results and, with `--send`, writes the events to a TAK Server over TLS with a client certificate, then waits for TAK's reply to a ping so nothing sent is lost on close.
+`pidgin_adapters::tak` takes every record of a source unit through ingest, the release engine (`pidgin_core::release`) and a CoT mapping, and ends each record in exactly one result: sent, quarantined, held (not releasable to the partner) or refused (CoT cannot carry it). `pidgin-tak` (in [../tak](../tak)) prints those results and, with `--send`, writes the events to a TAK Server over TLS with a client certificate, then waits for TAK's reply to a ping so nothing sent is lost on close. With `--listen udp:<host:port>` it reads a live feed instead of files: each MAVLink datagram is cut into frames by their length fields, each unit is stamped with the time it arrived, and its line carries that time and its bytes. `--config <file>` reads the flags from a JSON file ([../examples/mavlink-to-tak](../examples/mavlink-to-tak); walk-through in [../docs/quickstart.md](../docs/quickstart.md)).
 
 | Envelope | CoT event |
 |---|---|
