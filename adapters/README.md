@@ -8,6 +8,7 @@
 | `ais` | One AIVDM/AIVDO message (one or more NMEA sentences), ITU-R M.1371 types 1, 2, 3, 5, 18 | [ITU-R M.1371](https://www.itu.int/rec/R-REC-M.1371), [gpsd AIVDM/AIVDO](https://gpsd.gitlab.io/gpsd/AIVDM.html) | [fields/ais.md](fields/ais.md) |
 | `cat062` | One ASTERIX data block of Category 062 (system track data); one envelope per record | [EUROCONTROL ASTERIX Part 9, CAT062](https://www.eurocontrol.int/publication/cat062-eurocontrol-specification-surveillance-data-exchange-asterix-part-9-category-062), [ASTERIX Part 1](https://www.eurocontrol.int/publication/eurocontrol-specification-surveillance-data-exchange-part-i) | [fields/cat062.md](fields/cat062.md) |
 | `cot` | One Cursor-on-Target `<event>` document | [MITRE CoT guide](https://www.mitre.org/sites/default/files/pdf/09_4937.pdf), CoT base-event and track schemas as published in [ATAK-CIV](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV) | [fields/cot.md](fields/cot.md) |
+| `klv` | One MISB ST 0601 UAS Datalink Local Set packet (the KLV metadata beside drone video): the platform's position, altitude, velocity and time; any other item carried as its bytes. A packet with its own Security Local Set (ST 0102), or with no tail number or mission ID, is quarantined | [MISB ST 0601](https://nsgreg.nga.mil/doc/view?i=5473), [MISB ST 0102](https://nsgreg.nga.mil/doc/view?i=5458) | [fields/klv.md](fields/klv.md) |
 | `mavlink` | One MAVLink 1 or MAVLink 2 frame carrying GLOBAL_POSITION_INT (#33); any other message, or a signed frame, is quarantined with its reason | [MAVLink serialization](https://mavlink.io/en/guide/serialization.html), [GLOBAL_POSITION_INT](https://mavlink.io/en/messages/common.html#GLOBAL_POSITION_INT) | [fields/mavlink.md](fields/mavlink.md) |
 
 The Lattice SDK adapter is not built yet.
@@ -48,7 +49,7 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 | Envelope | CoT event |
 |---|---|
 | `identity.entity_id` | `uid` |
-| source `adsb`, `cat062`, `mavlink` / `ais` | `type` `a-u-A` / `a-u-S` (unknown affiliation; never guessed) |
+| source `adsb`, `cat062`, `klv`, `mavlink` / `ais` | `type` `a-u-A` / `a-u-S` (unknown affiliation; never guessed) |
 | `time.observed_at`, else `time.received_at` | `time`, `start` (observed_at named unknown in `<__pidgin>` when the second is used) |
 | `time.valid_until`, else observed + `--stale-after` | `stale` |
 | `space.position` | `point` `lat`, `lon`; no known position: refused |
@@ -63,6 +64,6 @@ A CoT source goes back out as the same event it came in as (the `cot` encoder), 
 
 ## Fixtures
 
-Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
+Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py); for KLV, klvdata's item encoders: [../ci/klv/fixtures.py](../ci/klv/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
 
 To regenerate expected reports, field docs and declaration hashes after a deliberate change, run the adapter tests with `PIDGIN_BLESS=1`, then read the diff.

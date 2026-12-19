@@ -1,0 +1,74 @@
+{
+  "adapter": "klv",
+  "input_sha256": "2868fe6862d6371c89f4c34d72c83e776864578b7e61081002e7cb4e8f4ec61f",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "5cb2822dfe9bc56413fc874084110110ebc3e6cf199c3f5fa487969d03f8c407",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-730a-be07-6d770f895176",
+        "source": {
+          "system": "klv",
+          "schema_hash": "sha256:a4d0f6436a001d0b229f347ac70c74963e2b62b94dfdb18e98c6971979f92efd"
+        },
+        "mapping": {
+          "id": "klv-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "klv:tail:PIDGIN-1",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "klv",
+              "native_id": "PIDGIN-1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638400,
+            "ns": 123456000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": "klv:tail:PIDGIN-1",
+          "chain": [
+            {
+              "step": "decode:klv",
+              "mapping_hash": "sha256:69ae6f21739e6c655533803141a0a84ef7ec29d0cf28166a2dd18a8a6d8b287a"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "Bg4rNAILAQEOAQMBAQAAACQCCAAGYvFORiJABAhQSURHSU4tMQ0EgAAAAA4EgAAAAAECE04="
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 4,
+    "fields_recovered": 4,
+    "differences": []
+  }
+}

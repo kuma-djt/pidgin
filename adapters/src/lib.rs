@@ -1,7 +1,7 @@
 //! Adapters from public formats into the Pidgin envelope, and back.
 //!
 //! Each adapter decodes one source unit (an NMEA message, a CoT event, a readsb
-//! `aircraft.json` document, an ASTERIX data block) into envelope JSON, which then passes the
+//! `aircraft.json` document, an ASTERIX data block, a KLV packet) into envelope JSON, which then passes the
 //! same boundary validation as any other input ([`pidgin_core::Envelope::from_value`]). Its
 //! encoder rebuilds the source unit from validated envelopes alone: never from
 //! `payload.raw_b64`. [`roundtrip::run`] compares the two and names every difference.
@@ -21,6 +21,7 @@ pub mod cat062;
 pub mod cot;
 pub mod fields;
 pub mod geoid;
+pub mod klv;
 pub mod mavlink;
 pub mod roundtrip;
 pub mod tak;
@@ -118,7 +119,7 @@ pub trait Adapter: Sync {
 
 /// Every adapter this crate ships, sorted by id.
 pub fn all() -> &'static [&'static dyn Adapter] {
-    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot, &mavlink::Mavlink]
+    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot, &klv::Klv, &mavlink::Mavlink]
 }
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {

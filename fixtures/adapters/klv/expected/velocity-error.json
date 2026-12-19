@@ -1,0 +1,81 @@
+{
+  "adapter": "klv",
+  "input_sha256": "8de49a2863780adcc14e62b8773937daf17aa3a2339f61848a04d111a2c20572",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "6e2ac81eeb4f1ae0fa1f5350fff54990da0c6e7f1e671f7df06d842c682fd4d5",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7a93-b8d8-05d7541065f3",
+        "source": {
+          "system": "klv",
+          "schema_hash": "sha256:a4d0f6436a001d0b229f347ac70c74963e2b62b94dfdb18e98c6971979f92efd"
+        },
+        "mapping": {
+          "id": "klv-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "klv:tail:PIDGIN-1",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "klv",
+              "native_id": "PIDGIN-1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638400,
+            "ns": 123456000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -35.363260980398984,
+            "lon_deg": 149.16523001583536
+          },
+          "course": {
+            "$unknown": true
+          },
+          "speed_mps": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": "klv:tail:PIDGIN-1",
+          "chain": [
+            {
+              "step": "decode:klv",
+              "mapping_hash": "sha256:69ae6f21739e6c655533803141a0a84ef7ec29d0cf28166a2dd18a8a6d8b287a"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "Bg4rNAILAQEOAQMBAQAAACwCCAAGYvFORiJABAhQSURHSU4tMQ0EzbShLg4EahKzkE8CgABQAoAAAQKmeA=="
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 6,
+    "fields_recovered": 6,
+    "differences": []
+  }
+}

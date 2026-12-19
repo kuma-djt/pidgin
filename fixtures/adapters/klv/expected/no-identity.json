@@ -1,0 +1,18 @@
+{
+  "adapter": "klv",
+  "input_sha256": "7ac785e09a5d3cb47d9a70e427ccbc33b682704f234602343a968e4730dbc65b",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "7ac785e09a5d3cb47d9a70e427ccbc33b682704f234602343a968e4730dbc65b",
+      "raw_b64": "Bg4rNAILAQEOAQMBAQAAAB4CCAAGYvFORiJADQTNtKEuDgRqErOQDwITTAECyO0=",
+      "reasons": [
+        {
+          "path": "/4",
+          "code": "missing_required",
+          "detail": "no platform tail number (4) or mission ID (3): this adapter reads one packet at a time"
+        }
+      ]
+    }
+  ]
+}

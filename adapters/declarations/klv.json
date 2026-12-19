@@ -1,0 +1,166 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "klv-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "klv",
+    "format": "MISB ST 0601 UAS Datalink Local Set packets, one packet per unit, KLV with BER lengths and BER-OID tags",
+    "public_spec": {
+      "title": "MISB ST 0601, UAS Datalink Local Set",
+      "url": "https://nsgreg.nga.mil/doc/view?i=5473"
+    },
+    "schema_hash": "sha256:a4d0f6436a001d0b229f347ac70c74963e2b62b94dfdb18e98c6971979f92efd"
+  },
+  "target": {
+    "spec_version": "0.2.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/4",
+        "/3"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "time.observed_at",
+      "source": [
+        "/2"
+      ],
+      "declared": {
+        "epoch_unit": "us",
+        "zone": "UTC"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "epoch_ms",
+          "reading": {
+            "epoch_unit": "ms",
+            "zone": "UTC"
+          },
+          "basis": "confusion class: epoch s/ms/us; ST 0601 gives the Precision Time Stamp in microseconds since 1970",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": [
+        "/13",
+        "/14"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lat_lon",
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {
+            "datum": "WGS84",
+            "axis_order": "lon_lat",
+            "angle_unit": "deg"
+          },
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": [
+        "/75",
+        "/15"
+      ],
+      "declared": {
+        "unit": "m",
+        "reference": "HAE"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "msl",
+          "reading": {
+            "unit": "m",
+            "reference": "MSL"
+          },
+          "basis": "confusion class: HAE vs MSL; 75 is Sensor Ellipsoid Height (HAE), and when it is missing the altitude comes from 15, Sensor True Altitude (MSL), declared MSL in the envelope",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": [
+        "/79"
+      ],
+      "declared": {
+        "unit": "m/s"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "knots",
+          "reading": {
+            "unit": "kn"
+          },
+          "basis": "confusion class: m/s vs knots; derived from the north (79) and east (80) velocities in m/s",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": [
+        "/80"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {
+            "angle_unit": "deg",
+            "reference": "magnetic"
+          },
+          "basis": "confusion class: true vs magnetic; 79 and 80 are velocities toward true north and east",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/48",
+    "/*"
+  ]
+}

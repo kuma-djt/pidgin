@@ -1,0 +1,18 @@
+{
+  "adapter": "klv",
+  "input_sha256": "37e1a9ed9242d5ab2690c36a265e65550b836997cc98d0090d265cf509f10e32",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "37e1a9ed9242d5ab2690c36a265e65550b836997cc98d0090d265cf509f10e32",
+      "raw_b64": "Bg4rNAILAQEOAQMBAQAAACQCCAAGYvFORiJABAhQSURHSU4tMQ0EzbShLg4EahKzkAECmNg=",
+      "reasons": [
+        {
+          "path": "/1",
+          "code": "bad_format",
+          "detail": "checksum 0x98d8, the packet gives 0x98d9"
+        }
+      ]
+    }
+  ]
+}
