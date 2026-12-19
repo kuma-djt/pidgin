@@ -441,15 +441,15 @@ impl Adapter for Mavlink {
         let (vy, vx) = velocity::components(source, speed, course, VEL_STEP_MPS).ok().flatten().ok_or_else(|| {
             err(ReasonCode::MissingRequired, "/space", "vx and vy need a speed and a true course, or a speed of 0")
         })?;
-        let fit = |v: f64, max: i64, p: &str| {
+        let fit = |v: f64, range: std::ops::RangeInclusive<i64>, p: &str| {
             let raw = v.round() as i64;
-            if raw.abs() <= max { Ok(raw) } else { Err(err(ReasonCode::OutOfRange, p, "does not fit its field")) }
+            if range.contains(&raw) { Ok(raw) } else { Err(err(ReasonCode::OutOfRange, p, "does not fit its field")) }
         };
         let value = |name: &str| -> Result<i64, Vec<Reason>> {
             match name {
-                "lat" => fit(lat * PER_DEG, LAT_MAX, "/space/position/lat_deg"),
-                "lon" => fit(lon * PER_DEG, LON_MAX, "/space/position/lon_deg"),
-                "alt" => fit(alt * 1000.0, i64::from(i32::MAX), "/space/altitude/value_m"),
+                "lat" => fit(lat * PER_DEG, -LAT_MAX..=LAT_MAX, "/space/position/lat_deg"),
+                "lon" => fit(lon * PER_DEG, -LON_MAX..=LON_MAX, "/space/position/lon_deg"),
+                "alt" => fit(alt * 1000.0, i32::MIN.into()..=i32::MAX.into(), "/space/altitude/value_m"),
                 "vx" => Ok(vx),
                 "vy" => Ok(vy),
                 other => ext(&format!("/payload/{other}")),

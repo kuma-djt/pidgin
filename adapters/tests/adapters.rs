@@ -397,6 +397,24 @@ fn adsb_encode_never_truncates_a_large_value() {
     }
 }
 
+/// MAVLink's alt is a signed 32-bit mm field: every value it can hold, both ends included,
+/// is written back exactly, and one mm past either end is an encode error.
+#[test]
+fn mavlink_encode_keeps_the_full_altitude_range() {
+    let a = by_id("mavlink").expect("mavlink");
+    let base = first_envelope("mavlink", "fixtures/adapters/mavlink/in/v2-climbing-north-east.bin");
+    for mm in [i32::MIN, -1, 0, i32::MAX] {
+        let bytes = a.encode(&[with_altitude(base.clone(), f64::from(mm) / 1000.0)]).expect("fits the field");
+        let back = a.decode(&bytes, &context()).expect("decodes");
+        let pidgin_adapters::Decoded::Envelope(v) = &back[0] else { panic!("envelope") };
+        assert_eq!(v["space"]["altitude"]["value_m"].as_f64(), Some(f64::from(mm) / 1000.0), "{mm} mm");
+    }
+    for mm in [i64::from(i32::MIN) - 1, i64::from(i32::MAX) + 1] {
+        let out = a.encode(&[with_altitude(base.clone(), mm as f64 / 1000.0)]);
+        assert!(out.is_err_and(|r| r.iter().any(|r| r.path == "/space/altitude/value_m")), "{mm} mm");
+    }
+}
+
 /// pidgin-adapt's exact output over each adapter's fixtures, summary line included, checked on
 /// every OS CI runs. The double-run hash job shows two runs agree; this shows they agree with
 /// a reviewed answer.
