@@ -12,6 +12,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **UDP in only.** No serial, TCP or file input in live mode; forward with mavlink-router or MAVProxy ([quickstart](quickstart.md#getting-mavlink-onto-udp)).
 - **No reconnect.** If TAK closes the connection, `pidgin-tak` stops with an error. Run it under systemd or another supervisor to restart it.
 - **Events in flight when it stops may be lost.** It confirms with TAK about once a second; events sent after the last confirmation are lost if the process is killed.
+- **Datagrams are dropped, and counted, when output falls behind.** If TAK or stdout cannot keep up with the feed, up to 1024 datagrams wait; past that each new one is dropped, and a `{"dropped": n}` line on stdout and a message on stderr say how many. Memory stays bounded on a Pi.
 - **The live record grows.** One JSON line per frame goes to stdout. Send it to a file you rotate, or to `/dev/null`.
 
 ## Markings

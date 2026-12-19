@@ -30,10 +30,12 @@ mod inputs;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read, Write};
-use std::net::{TcpStream, UdpSocket};
+use std::net::{SocketAddr, TcpStream, UdpSocket};
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::{Arc, mpsc};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::time::{Duration, SystemTime};
 
 use pidgin_adapters::geoid::Geoid;
@@ -165,28 +167,22 @@ impl Feed<'_> {
         let addr = addr.strip_prefix("udp:").ok_or("--listen takes udp:<host:port>")?;
         let socket = UdpSocket::bind(addr).map_err(|e| format!("listen {addr}: {e}"))?;
         eprintln!("{}: listening on udp:{}", self.adapter.id(), socket.local_addr().map_err(|e| e.to_string())?);
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let mut buf = vec![0u8; 65_536];
-            loop {
-                // The transport stamps the time; the adapters never read a clock. To the
-                // millisecond: CoT readers such as takproto refuse a time with nine fractional
-                // digits, and a host clock is not good to a nanosecond anyway.
-                let datagram = socket.recv_from(&mut buf).map_err(|e| e.to_string()).and_then(|(n, peer)| {
-                    let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?;
-                    let ms = since.subsec_millis() * 1_000_000;
-                    let at = Instant::new(since.as_secs(), ms).ok_or("the clock is out of range")?;
-                    Ok((at, peer, buf[..n].to_vec()))
-                });
-                let failed = datagram.is_err();
-                if tx.send(datagram).is_err() || failed {
-                    return;
-                }
-            }
+        let (tx, rx) = mpsc::sync_channel(BACKLOG);
+        let dropped = Arc::new(AtomicU64::new(0));
+        std::thread::spawn({
+            let dropped = dropped.clone();
+            move || read(&socket, &tx, &dropped)
         });
         let mut counts = BTreeMap::new();
-        let (mut confirmed, mut last_ping) = (0, std::time::Instant::now());
+        let (mut confirmed, mut last_ping, mut reported) = (0, std::time::Instant::now(), 0);
         loop {
+            let lost = dropped.load(Ordering::Relaxed);
+            if lost > reported {
+                let line = json!({"input": format!("udp:{addr}"), "dropped": lost - reported, "reason": "backlog full: output fell behind the feed"});
+                writeln!(io::stdout().lock(), "{line}").map_err(|e| format!("write failed: {e}"))?;
+                eprintln!("dropped {} datagrams: output fell behind the feed", lost - reported);
+                reported = lost;
+            }
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(datagram) => {
                     let (at, peer, bytes) = datagram.map_err(|e| format!("listen {addr}: {e}"))?;
@@ -205,6 +201,41 @@ impl Feed<'_> {
                 (confirmed, last_ping) = (sent, std::time::Instant::now());
                 eprintln!("confirmed {sent} events");
             }
+        }
+    }
+}
+
+/// Datagrams read but not yet written out. When stdout or TAK falls behind the feed, the
+/// backlog stops here, and each datagram past it is dropped and counted, never queued without
+/// bound: a Pi has little memory, and a live track is worth more fresh than complete.
+const BACKLOG: usize = 1024;
+
+type Datagram = Result<(Instant, SocketAddr, Vec<u8>), String>;
+
+/// Take datagrams off `socket` until it fails or the receiver is gone, each stamped with the
+/// time it arrived. One that finds the backlog full is counted in `dropped`.
+fn read(socket: &UdpSocket, tx: &SyncSender<Datagram>, dropped: &AtomicU64) {
+    let mut buf = vec![0u8; 65_536];
+    loop {
+        // The transport stamps the time; the adapters never read a clock. To the millisecond:
+        // CoT readers such as takproto refuse a time with nine fractional digits, and a host
+        // clock is not good to a nanosecond anyway.
+        let datagram = socket.recv_from(&mut buf).map_err(|e| e.to_string()).and_then(|(n, peer)| {
+            let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?;
+            let at =
+                Instant::new(since.as_secs(), since.subsec_millis() * 1_000_000).ok_or("the clock is out of range")?;
+            Ok((at, peer, buf[..n].to_vec()))
+        });
+        if datagram.is_err() {
+            let _ = tx.send(datagram);
+            return;
+        }
+        match tx.try_send(datagram) {
+            Ok(()) => {}
+            Err(TrySendError::Full(_)) => {
+                dropped.fetch_add(1, Ordering::Relaxed);
+            }
+            Err(TrySendError::Disconnected(_)) => return,
         }
     }
 }
@@ -402,5 +433,35 @@ mod tests {
         assert!(parse(twice.into_iter()).is_err());
         fs::write(&file, r#"{"listen": "udp:0.0.0.0:14550", "partners": "x"}"#).unwrap();
         assert!(config(&file).unwrap_err().contains("partners"));
+    }
+
+    /// A feed faster than the output: nothing reads the backlog, and every datagram past it is
+    /// dropped and counted, so memory stays bounded however long the feed runs.
+    #[test]
+    fn a_full_backlog_drops_and_counts_instead_of_growing() {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let to = socket.local_addr().unwrap();
+        let (tx, rx) = mpsc::sync_channel(BACKLOG);
+        let dropped = Arc::new(AtomicU64::new(0));
+        std::thread::spawn({
+            let dropped = dropped.clone();
+            move || read(&socket, &tx, &dropped)
+        });
+        let feed = UdpSocket::bind("127.0.0.1:0").unwrap();
+        for i in 0..BACKLOG + 100 {
+            feed.send_to(&(i as u32).to_be_bytes(), to).unwrap();
+            if i % 64 == 0 {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        let start = std::time::Instant::now();
+        while dropped.load(Ordering::Relaxed) == 0 && start.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        let queued: Vec<_> = rx.try_iter().map(|d| d.unwrap().2).collect();
+        assert_eq!(queued.len(), BACKLOG);
+        assert_eq!(queued[0], 0u32.to_be_bytes(), "the oldest datagrams are kept, in order");
+        assert!(dropped.load(Ordering::Relaxed) >= 1);
     }
 }
