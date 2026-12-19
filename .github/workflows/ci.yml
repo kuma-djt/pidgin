@@ -184,7 +184,8 @@ jobs:
       - name: Start TAK Server
         run: ci/tak/serve.sh tak-server "$RUNNER_TEMP/takrun"
       - name: Every feed through TAK over TLS, read back and checked
-        run: ci/tak/prove.sh core/target/release/pidgin-tak "$RUNNER_TEMP/takrun/certs/files" "$RUNNER_TEMP/prove" \
+        run: |
+          ci/tak/prove.sh core/target/release/pidgin-tak "$RUNNER_TEMP/takrun/certs/files" "$RUNNER_TEMP/prove" \
             "$RUNNER_TEMP/flight"
       - name: TAK logs
         if: failure()
