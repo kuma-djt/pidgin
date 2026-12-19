@@ -119,7 +119,7 @@ def claims_section(body):
 def known_anchors():
     """Test and function names in Rust and gate code, CI job ids and job names, and tracked files."""
     names = set(git("ls-files").splitlines())
-    code = glob.glob("core/**/*.rs", recursive=True) + glob.glob("adapters/**/*.rs", recursive=True)
+    code = [n for n in names if n.endswith(".rs")]
     for path in code + glob.glob("ci/*.py"):
         with open(path, encoding="utf-8") as f:
             names.update(re.findall(r"\b(?:fn|def)\s+([A-Za-z0-9_]+)", f.read()))
