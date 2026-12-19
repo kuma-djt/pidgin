@@ -10,13 +10,13 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -n 1)
 dir="$out/pidgin-$version-$name"
 rm -rf "$dir" && mkdir -p "$dir/docs" "$dir/spec/v0/examples" "$dir/examples"
 ext=""; [[ $target == *windows* ]] && ext=.exe
-for b in pidgin-tak pidgin-zmeta pidgin-adapt pidgin-admit pidgin-release; do
+for b in pidgin-tak pidgin-filter pidgin-zmeta pidgin-adapt pidgin-admit pidgin-release; do
   cp "core/target/$target/release/$b$ext" "$dir/"
 done
 cp README.md LICENSE CHANGELOG.md "$dir/"
 cp docs/quickstart.md docs/known-limits.md "$dir/docs/"
 cp spec/v0/examples/registry.fictional.json "$dir/spec/v0/examples/"
-cp -r examples/mavlink-to-tak "$dir/examples/"
+cp -r examples/mavlink-to-tak examples/edge-filter "$dir/examples/"
 (cd core && python ../ci/release/third_party.py --target "$target" --out "../$dir/THIRD-PARTY-LICENSES.txt")
 # The binaries embed GeographicLib's EGM96 grid; its source and licence ride along.
 printf '\n' >> "$dir/THIRD-PARTY-LICENSES.txt"
