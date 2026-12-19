@@ -13,14 +13,13 @@
 //! envelope or from the declared `stale_after_s`.
 
 use pidgin_core::envelope::Marking;
-use pidgin_core::{Egress, Envelope, Instant, Outcome, Reason, ReasonCode, Registry, Release, Tri, release};
-use serde::Serialize;
+use pidgin_core::{Egress, Envelope, Instant, Reason, ReasonCode, Registry, Tri};
 use serde_json::Value;
 
 use crate::build::{self, reason};
 use crate::cot::{Cot, UNKNOWN, escape};
 use crate::time::format_rfc3339_utc;
-use crate::{Adapter, Context, run};
+use crate::{Adapter, Context};
 
 /// What the operator declares about the TAK target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,20 +35,8 @@ pub struct Target {
 /// as in the MITRE CoT guide. Affiliation is never guessed.
 const TRACK_TYPES: &[(&str, &str)] = &[("adsb", "a-u-A"), ("ais", "a-u-S"), ("cat062", "a-u-A"), ("mavlink", "a-u-A")];
 
-/// What became of one record of a source unit on its way to TAK. Every record ends in exactly
-/// one of these, so records in = sent + quarantined + held + refused.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "result", rename_all = "snake_case")]
-pub enum Sent {
-    /// Released and written as `event`.
-    Sent { record_id: String, event: String },
-    /// Rejected at ingest (decode or validation).
-    Quarantined { reasons: Vec<Reason> },
-    /// Not releasable to this partner.
-    Held { record_id: String, reasons: Vec<Reason> },
-    /// Released, but CoT cannot carry it.
-    Refused { record_id: String, reasons: Vec<Reason> },
-}
+/// What became of one record of a source unit on its way to TAK.
+pub type Sent = crate::Sent<String>;
 
 /// Every record of one source unit, in source order, through ingest, release and the TAK
 /// mapping. Deterministic; never panics.
@@ -61,23 +48,7 @@ pub fn unit(
     egress: &Egress,
     target: Target,
 ) -> Vec<Sent> {
-    run(adapter, src, ctx, reg)
-        .outcomes
-        .into_iter()
-        .map(|outcome| match outcome {
-            Outcome::Quarantined { reasons, .. } => Sent::Quarantined { reasons },
-            Outcome::Accepted { envelope, .. } => {
-                let record_id = envelope.record_id.clone();
-                match release(&envelope, reg, egress) {
-                    Release::Held { reasons } => Sent::Held { record_id, reasons },
-                    Release::Released { envelope, .. } => match event(&envelope, target) {
-                        Ok(event) => Sent::Sent { record_id, event },
-                        Err(reasons) => Sent::Refused { record_id, reasons },
-                    },
-                }
-            }
-        })
-        .collect()
+    crate::egress(adapter, src, ctx, reg, egress, |env| event(env, target))
 }
 
 /// The CoT event for one released envelope.
@@ -193,7 +164,7 @@ fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reas
 }
 
 /// Fewest fraction digits that show `ns` exactly.
-fn fraction_digits(ns: u32) -> u32 {
+pub(crate) fn fraction_digits(ns: u32) -> u32 {
     (0..=9).find(|d| ns % 10u32.pow(9 - d) == 0).unwrap_or(9)
 }
 
@@ -234,7 +205,7 @@ fn pidgin_element(env: &Envelope) -> String {
 /// Primitives CoT cannot tell apart, as (unknown, absent) pointers. CoT has no unknown or
 /// absent observation time, speed or course, and writes hae 9999999 for both an unknown and
 /// an absent altitude, so the event names which one it was.
-fn unrepresented(env: &Envelope) -> (Vec<&'static str>, Vec<&'static str>) {
+pub(crate) fn unrepresented(env: &Envelope) -> (Vec<&'static str>, Vec<&'static str>) {
     let (mut unknown, mut absent) = (Vec::new(), Vec::new());
     match env.time.observed_at {
         Tri::Unknown => unknown.push("/time/observed_at"),

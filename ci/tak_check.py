@@ -153,6 +153,7 @@ def decode_cot(raw):
     out = expect(ev.lat, ev.lon, 1e-9, ev.uid, hae=hae, alt_state="present" if hae is not None else "unknown",
                  alt_tol=1e-9, course=attr("course"), speed=attr("speed"), time_ms=ev.startTime)
     out["detail"] = sorted(c.tag for c in detail) if detail is not None else []
+    out["send_ms"] = ev.sendTime
     return [out]
 
 

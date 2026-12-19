@@ -16,6 +16,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
 | Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
 | TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
+| ZMeta egress: every feed to ZMeta observation events, accepted by ZMeta's own validator in CI | Working, `pidgin-zmeta` ([adapters/README.md](adapters/README.md#sending-to-zmeta)) |
 | Semantic checks, harness CLI and full evidence report | Planned |
 
 Phase 2 (a mapping compiler and cache) starts only if Phase 1 finds a taker.
