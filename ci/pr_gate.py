@@ -44,19 +44,26 @@ SHORTCUTS = {
 }
 GATE_FILES = {"ci/pr_gate.py", "ci/test_pr_gate.py", "docs/pr-gate.md"}
 
+# Files that hold marking logic: admit's marking checks, the registry, the release engine, the
+# ST 0102 table reader, and the tests and fixtures that pin them. Every other change is held to
+# "markings unchanged" (ci/markings_check.py): the same marking on every output record as main.
+MARKINGS = (
+    r"^core/pidgin-core/src/(envelope|registry|release)\.rs$|^adapters/src/st0102\.rs$"
+    r"|^core/pidgin-core/tests/release\.rs$|^adapters/tests/st0102\.rs$"
+    r"|^fixtures/conformance/.*marking|^ci/markings/"
+)
 # Hard stops: a PR touching any of these waits for a maintainer, never for auto-merge.
 HARD_STOP_PATHS = {
     r"^ci/deps\.allow$|(^|/)Cargo\.toml$": "a dependency",
     r"^spec/": "the spec",
     r"^docs/standing-rules\.md$": "a standing rule or rule exception",
-    r"^core/pidgin-core/src/(release|registry)\.rs$": "markings code",
-    r"^ci/pr_gate\.py$|^\.github/workflows/pr-gate\.yml$": "the gate itself",
+    MARKINGS: "markings code",
+    r"^ci/(pr_gate|markings_check)\.py$|^\.github/workflows/pr-gate\.yml$": "the gate itself",
 }
 # (pattern in a changed line, paths it applies to, added "+" or also removed "-", what it means)
 HARD_STOP_LINES = [
     (r"gate: allow", r"", "+", "a `gate: allow` exception"),
     (r"\bSPEC_VERSION\b", r"", "+-", "the spec version"),
-    (r"(?i)marking", r"\.rs$", "+-", "markings code"),
     # A package can join an install on a continuation line, so a pinned package spec counts too.
     (r"pip install|apt-get install|\"[\w.\[\]-]+ ?(==|@ )", r"^\.github/workflows/", "+", "a CI dependency"),
 ]

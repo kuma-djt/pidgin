@@ -42,15 +42,20 @@ class HardStops(unittest.TestCase):
             ("spec/v0/envelope.schema.json", "+{}"): "the spec: spec/v0/envelope.schema.json",
             ("docs/standing-rules.md", "+24b."): "a standing rule or rule exception: docs/standing-rules.md",
             ("core/pidgin-core/src/release.rs", "+x"): "markings code: core/pidgin-core/src/release.rs",
-            ("adapters/src/tak.rs", "-let marking = m;"): "markings code: adapters/src/tak.rs",
-            ("core/pidgin-core/src/envelope.rs", '+pub const SPEC_VERSION: &str = "0.3.0";'): (
-                "the spec version: core/pidgin-core/src/envelope.rs"
+            ("adapters/src/st0102.rs", "+x"): "markings code: adapters/src/st0102.rs",
+            ("fixtures/conformance/malformed/marking-unknown.json", "+x"): (
+                "markings code: fixtures/conformance/malformed/marking-unknown.json"
+            ),
+            ("core/pidgin-core/src/lib.rs", "+pub use envelope::SPEC_VERSION;"): (
+                "the spec version: core/pidgin-core/src/lib.rs"
             ),
             ("adapters/src/ais.rs", "+dbg!(x); // gate: allow debugging"): (
                 "a `gate: allow` exception: adapters/src/ais.rs"
             ),
             (".github/workflows/ci.yml", "+  pip install foo==1"): "a CI dependency: .github/workflows/ci.yml",
             (".github/workflows/pr-gate.yml", "+x"): "the gate itself: .github/workflows/pr-gate.yml",
+            ("ci/markings_check.py", "+x"): "the gate itself: ci/markings_check.py",
+            ("ci/markings/context.st0102.json", "+x"): "markings code: ci/markings/context.st0102.json",
         }
         for (path, line), stop in cases.items():
             self.assertEqual(stops(path, line), [stop], path)
@@ -70,6 +75,10 @@ class HardStops(unittest.TestCase):
     def test_an_ordinary_change_has_none(self):
         lines = [("adapters/src/ais.rs", "+", "let speed = 1;"), ("docs/pr-gate.md", "+", "gate: allow, marking")]
         self.assertEqual(pr_gate.hard_stops({"adapters/src/ais.rs", "docs/pr-gate.md"}, lines), [])
+
+    def test_a_line_next_to_a_marking_is_not_a_hard_stop(self):
+        # PR 14 added a field beside `marking` in two struct literals; "markings unchanged" checks that.
+        self.assertEqual(stops("adapters/src/tak.rs", "-let marking = m;", "+marking: m, time: t,"), [])
 
     def test_removing_a_gate_allow_is_not_a_hard_stop(self):
         self.assertEqual(stops("adapters/src/ais.rs", "-x(); // gate: allow old"), [])

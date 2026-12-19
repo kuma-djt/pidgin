@@ -12,6 +12,7 @@ When a review misses something, add a row to the ledger below and close it with 
 | Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Resolving sends no event, so rerun the job after resolving. |
 | Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the head commit has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. Codex reviews only the commit a PR opens with, so after every push comment `@codex review`. |
 | No shortcuts | `pr-gate` job | An added line holds `todo!`, `unimplemented!`, `dbg!`, `#[allow(...)]`, TODO/FIXME/XXX, or a proptest case override. A line can keep one with `gate: allow <reason>` on it. |
+| Markings unchanged | `markings` job, `ci/markings_check.py` | Built from main and from the PR, every feed runs through `pidgin-admit`, `pidgin-release`, `pidgin-adapt`, `pidgin-tak` and `pidgin-zmeta` under three contexts (releasable, held, ST 0102 table loaded), and a record both builds send or hold differs in result, marking, held reason or withheld fields, while the PR changes no marking-logic file. With a marking-logic file changed, the job passes and lists the differences for the maintainer. |
 | Published schemas match | `schemas` job | Any example, fixture, declaration, adapter output or released envelope fails `spec/v0/*.schema.json`. |
 | Sweep size pinned | `record_markings_match_the_oracle_exhaustively` | The release sweep stops covering exactly 4,564 cases with 1,184 released. Changing the rules means changing these numbers on purpose. |
 | The gate does what it says | `pr-gate` job, `ci/test_pr_gate.py` | Hard stops, Codex's status, newest-run selection or the shortcut check stop matching hand-written diffs, comments and check runs. |
@@ -41,8 +42,8 @@ However green the checks, these always wait for a maintainer to merge by hand. T
 | A `gate: allow` exception | An added line holding `gate: allow`. |
 | A standing rule or rule exception | A change to `docs/standing-rules.md`. |
 | The spec or its version | A change under `spec/`, or a changed line naming `SPEC_VERSION`. |
-| Markings code | A change to `release.rs` or `registry.rs` in `pidgin-core`, or a changed Rust line that mentions a marking. |
-| The gate itself | A change to `ci/pr_gate.py` or `.github/workflows/pr-gate.yml`. |
+| Markings code | A change to a file that holds marking logic (`MARKINGS` in `ci/pr_gate.py`): `envelope.rs`, `registry.rs` or `release.rs` in `pidgin-core`, the ST 0102 reader `adapters/src/st0102.rs`, their marking tests, the marking fixtures, or `ci/markings/`. Every other change that moves a marking fails the `markings` job instead. |
+| The gate itself | A change to `ci/pr_gate.py`, `ci/markings_check.py` or `.github/workflows/pr-gate.yml`. |
 
 ## Writing the PR body
 
@@ -95,3 +96,4 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-19 | The v0.1.0 draft release's notes linked `docs/...` relative to the repo root, which breaks on a release page; nothing ran the notes step before a tag. | `release.yml` rewrites relative links to the tag's blob URLs |
 | 2026-12-19 | A KLV packet with no time stamp panicked the decoder: the field rule read it as absent, and the envelope has no absent time. Every fixture carried one, so no test sent a packet without it. Found while writing the ST 0102 tests, after PR 11 opened. | `no_rule_leaves_a_required_time_absent`, fixture `klv/in/no-time.bin` (time unknown), checked on the TAK Server by the `tak` job |
 | 2026-12-19 | The gate missed a new CI package: klvdata joined an existing `pip install` on a continuation line, and the apt `geographiclib-tools` install matched nothing. Found by running the gate on PR 11 after merging main. | `test_a_ci_package_on_a_continuation_line_is_a_hard_stop` |
+| 2026-12-19 | PR 14 waited for a hand merge only because it added a field next to `marking` in two struct literals: the gate matched the word, not a change in what is marked. | `markings` job, `MARKINGS`, `test_a_line_next_to_a_marking_is_not_a_hard_stop` |
