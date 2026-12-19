@@ -6,7 +6,9 @@
 //! release cannot leak through the raw bytes. Every event carries a `<__pidgin>` element in
 //! `<detail>`: the record ID, the source system, the record's marking, every field marking,
 //! the fields withheld at release, and what CoT cannot hold (an unknown speed, an altitude that
-//! is not HAE). Nothing is dropped without being named there.
+//! is not HAE). Nothing is dropped without being named there. An MSL altitude becomes `hae` only
+//! when the operator declares the geoid the feed's MSL is on; the MSL value stays in
+//! `<__pidgin>` with the geoid named.
 //!
 //! An envelope CoT cannot carry (no known position, no time at all) is refused with a reason:
 //! it is counted, never sent half-formed. Deterministic: no clock; `stale` comes from the
@@ -19,6 +21,7 @@ use serde_json::Value;
 
 use crate::build::{self, reason};
 use crate::cot::{Cot, UNKNOWN, escape};
+use crate::geoid::Geoid;
 use crate::time::format_rfc3339_utc;
 use crate::{Adapter, Context, run};
 
@@ -29,6 +32,9 @@ pub struct Target {
     /// `valid_until`. CoT needs a stale time and most sources do not send one, so the operator
     /// states it; it is never assumed.
     pub stale_after_s: u64,
+    /// The geoid the sources' MSL altitudes are measured from. With it an MSL altitude is
+    /// written as `hae` = MSL + geoid height; without it `hae` is unknown. Never assumed.
+    pub msl_geoid: Option<Geoid>,
 }
 
 /// The CoT type for a track from each source that has no CoT type of its own: an atom (`a`)
@@ -82,7 +88,7 @@ pub fn unit(
 
 /// The CoT event for one released envelope.
 pub fn event(env: &Envelope, target: Target) -> Result<String, Vec<Reason>> {
-    let tag = pidgin_element(env);
+    let tag = pidgin_element(env, target);
     if env.source.system == "cot" {
         let detail = build::ext(env, "/event/detail").and_then(Value::as_str);
         // An event Pidgin already sent would carry two provenance records, the old one first.
@@ -147,16 +153,18 @@ fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reas
     let Tri::Present(pos) = &space.position else {
         return Err(reason(ReasonCode::MissingRequired, "/space/position", "a CoT event needs a known position"));
     };
-    let hae = match &space.altitude {
-        Tri::Present(a) if a.reference == Tri::Present("HAE".into()) => {
-            if a.value_m == UNKNOWN {
-                return Err(reason(ReasonCode::OutOfRange, "/space/altitude/value_m", "CoT reads this hae as unknown"));
-            }
-            a.value_m
+    let hae = match (&space.altitude, target.msl_geoid) {
+        (Tri::Present(a), _) if a.reference == Tri::Present("HAE".into()) => Some(a.value_m),
+        (Tri::Present(a), Some(g)) if a.reference == Tri::Present("MSL".into()) => {
+            Some(a.value_m + g.height(pos.lat_deg, pos.lon_deg))
         }
         // Any other reference, or none: hae is unknown and the altitude is named in <__pidgin>.
-        Tri::Present(_) | Tri::Unknown | Tri::Absent => UNKNOWN,
+        _ => None,
     };
+    if hae == Some(UNKNOWN) {
+        return Err(reason(ReasonCode::OutOfRange, "/space/altitude/value_m", "CoT reads this hae as unknown"));
+    }
+    let hae = hae.unwrap_or(UNKNOWN);
     let course = match &space.course {
         Tri::Present(c) if c.reference == Tri::Present("true".into()) => Some(c.value_deg),
         Tri::Present(_) | Tri::Unknown | Tri::Absent => None,
@@ -199,7 +207,7 @@ fn fraction_digits(ns: u32) -> u32 {
 
 /// `<__pidgin>`: what a TAK reader needs to check provenance and releasability, and every
 /// primitive the event above could not hold.
-fn pidgin_element(env: &Envelope) -> String {
+fn pidgin_element(env: &Envelope, target: Target) -> String {
     let mut out = format!("<__pidgin record_id='{}' source='{}'", escape(&env.record_id), escape(&env.source.system));
     if !env.withheld.is_empty() {
         out.push_str(&format!(" withheld='{}'", escape(&env.withheld.join(" "))));
@@ -218,7 +226,12 @@ fn pidgin_element(env: &Envelope) -> String {
     if let Tri::Present(space) = &env.space {
         if let Tri::Present(a) = &space.altitude {
             if a.reference != Tri::Present("HAE".into()) {
-                out.push_str(&format!("<altitude value_m='{}' reference='{}'/>", a.value_m, tri_text(&a.reference)));
+                out.push_str(&format!("<altitude value_m='{}' reference='{}'", a.value_m, tri_text(&a.reference)));
+                // The geoid the event's hae was computed with.
+                if let Some(g) = target.msl_geoid.filter(|_| a.reference == Tri::Present("MSL".into())) {
+                    out.push_str(&format!(" geoid='{}'", g.name()));
+                }
+                out.push_str("/>");
             }
         }
         if let Tri::Present(c) = &space.course {

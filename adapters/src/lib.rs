@@ -20,6 +20,7 @@ pub mod build;
 pub mod cat062;
 pub mod cot;
 pub mod fields;
+pub mod geoid;
 pub mod mavlink;
 pub mod roundtrip;
 pub mod tak;

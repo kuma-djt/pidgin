@@ -7,15 +7,17 @@ readsb's already-decoded JSON) and each event TAK relayed is decoded by takproto
 look up which source record an event claims to be (its record ID).
 
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
-    tak_check.py check --readback FILE --context FILE --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
+    tak_check.py check --readback FILE --context FILE --geoid-dir DIR --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
 
 The check fails (exit 1) unless, for every feed:
   C1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
      refused, and every record sent is relayed by TAK exactly once;
   C2 TAK shows what the source said: identity, position, altitude, course, speed and time match
      the outside decode within the field's resolution, and what the source did not know or did
-     not send, or gave against another reference (an MSL altitude), is named in <__pidgin>,
-     never shown as a value;
+     not send, or gave against another reference, is named in <__pidgin>, never shown as a
+     value. An MSL altitude, sent with the EGM96 geoid declared, keeps its MSL value in
+     <__pidgin> and shows as hae = MSL + the geoid height GeographicLib's GeoidEval reads at
+     that point from the grid in --geoid-dir;
   C3 markings hold: every event carries the record's marking, no held record reaches TAK, and
      no event or detail element appears that was not sent.
 """
@@ -26,6 +28,7 @@ import math
 import re
 import socket
 import ssl
+import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -190,6 +193,13 @@ def outside(adapter, path):
 # --- the check
 
 
+def geoid_height(lat, lon, geoid_dir):
+    """EGM96 geoid height from GeographicLib's GeoidEval, bilinear on the 15-minute grid."""
+    out = subprocess.run(["GeoidEval", "-d", geoid_dir, "-n", "egm96-15", "-l"], input=f"{lat!r} {lon!r}\n",
+                         capture_output=True, text=True, check=True).stdout
+    return float(out.split()[0])
+
+
 def ms(t):
     return t["s"] * 1000 + t["ns"] // 1_000_000
 
@@ -248,7 +258,8 @@ def check(a):
                         if not events.get(rid):
                             fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send")
                             continue
-                        fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, ctx)
+                        fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, ctx,
+                                        a.geoid_dir)
     for rid, left in events.items():
         if left:
             fail.append(f"C3 TAK relayed record {rid} {len(left)} more time(s) than it was sent")
@@ -259,7 +270,7 @@ def check(a):
     return 1 if fail else 0
 
 
-def compare(where, adapter, exp, relayed, marking, ctx):
+def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
     ev, tag, xml = relayed
     out = []
 
@@ -275,13 +286,15 @@ def compare(where, adapter, exp, relayed, marking, ctx):
     if exp["alt_state"] == "present":
         near("hae", ev.hae, exp["hae"], exp["alt_tol"])
     elif exp["alt_state"] == "msl":
-        # CoT's hae is above the ellipsoid; an MSL altitude goes in <__pidgin>, hae unknown.
+        # CoT's hae is above the ellipsoid: MSL + the declared geoid's height, the MSL value kept.
         alt = tag.find("altitude")
-        if ev.hae != UNKNOWN or alt is None or alt.get("reference") != "MSL":
-            out.append(f"C2 {where}: MSL altitude at the source, TAK shows hae {ev.hae} and <__pidgin> altitude "
+        if alt is None or alt.get("reference") != "MSL" or alt.get("geoid") != "EGM96":
+            out.append(f"C2 {where}: MSL altitude at the source, <__pidgin> altitude "
                        f"{None if alt is None else alt.attrib}")
         else:
             near("MSL altitude", float(alt.get("value_m")), exp["msl"], exp["alt_tol"])
+            # GeoidEval prints four decimals.
+            near("hae", ev.hae, exp["msl"] + geoid_height(exp["lat"], exp["lon"], geoid_dir), 1e-3)
     elif ev.hae != UNKNOWN or (adapter != "cot" and "/space/altitude" not in names(exp["alt_state"])):
         out.append(f"C2 {where}: altitude {exp['alt_state']} at the source, TAK shows hae {ev.hae} "
                    f"and <__pidgin> {exp['alt_state']}={tag.get(exp['alt_state'])!r}")
@@ -327,6 +340,7 @@ def main():
     c = sub.add_parser("check")
     c.add_argument("--readback", required=True)
     c.add_argument("--context", required=True)
+    c.add_argument("--geoid-dir", required=True)
     c.add_argument("--sent", nargs="+", required=True)
     c.add_argument("--held", nargs="+", default=[])
     a = p.parse_args()
