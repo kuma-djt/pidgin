@@ -46,7 +46,7 @@ tak() {
     --key "$certs/sender.nopass.key" $(inputs "$1")
 }
 
-python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 60 --host 127.0.0.1 --port 8089 \
+python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 120 --host 127.0.0.1 --port 8089 \
   --server-name takserver --ca "$certs/ca.pem" --cert "$certs/listener.pem" --key "$certs/listener.nopass.key" \
   > "$work/listen.log" 2>&1 &
 listener=$!
@@ -65,7 +65,25 @@ for f in $feeds; do
     $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
 done
 
+# A live feed: the same flight replayed over UDP, several frames per datagram, into
+# pidgin-tak --listen, which cuts the frames, stamps each with its arrival time and confirms
+# with TAK. Checked below like the rest, from the bytes and time on each line.
+live() { grep -c . "$work/live-mavlink.jsonl" || true; }
+"$bin" --adapter mavlink --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
+  --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
+  --key "$certs/sender.nopass.key" --listen udp:127.0.0.1:14550 > "$work/live-mavlink.jsonl" 2> "$work/live.log" &
+pid=$!
+for _ in $(seq 30); do grep -q listening "$work/live.log" && break; sleep 1; done
+python3 ci/mavlink/replay.py --flight "$flight" --to 127.0.0.1:14550
+frames=$(ls "$flight" | wc -l)
+for _ in $(seq 60); do [ "$(live)" -ge "$frames" ] && break; sleep 1; done
+sent=$(grep -o '"result":"sent"' "$work/live-mavlink.jsonl" | wc -l)
+for _ in $(seq 60); do grep -qx "confirmed $sent events" "$work/live.log" && break; sleep 1; done
+kill $pid
+echo "live: $frames frames in, $(live) units out, $sent sent; $(tail -n 1 "$work/live.log")"
+grep -qx "confirmed $sent events" "$work/live.log"
+
 wait $listener
 python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx \
-  --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) \
+  --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) "mavlink=$work/live-mavlink.jsonl" \
   --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)
