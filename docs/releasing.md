@@ -1,0 +1,29 @@
+# Releasing
+
+A release is a version tag. Pushing it runs [.github/workflows/release.yml](../.github/workflows/release.yml), which builds every platform with the same workflow CI runs on each pull request ([build.yml](../.github/workflows/build.yml)) and opens a **draft** GitHub release. Nothing is public until a maintainer publishes the draft.
+
+## What CI has already checked on main
+
+Every pull request runs `build.yml`, so by the time a commit is on `main`:
+
+- Static Linux binaries for x86-64 and ARM64 (musl), and macOS ARM64 and Windows x86-64 binaries, built and packaged.
+- The full test suite run on ARM64 Linux and macOS, as well as on x86-64 Linux and Windows (`test` job).
+- Every packaged binary run over the fixtures, with the same output bytes on all four platforms (`same bytes on every platform`).
+- Every packaged `pidgin-tak` sending over TLS with a client certificate, from files and live over UDP, to a stand-in that answers TAK's ping.
+- On Linux x86-64, every feed and a live replay of a fresh ArduPilot SITL flight through the official TAK Server (`tak` job).
+
+## Cutting a release
+
+1. Pick the commit on `main` with every check green.
+2. Make sure `version` in `core/Cargo.toml` is the version you are releasing and `CHANGELOG.md` has a `## v<version>` section. Both land by pull request like any change.
+3. Run the [Pi test](quickstart.md#testing-on-a-pi) on a real Raspberry Pi with that commit's `linux-arm64` archive (from the commit's CI run, under the `release-build` job's artifacts).
+4. Tag and push:
+
+   ```sh
+   git tag -a v0.1.0 -m "Pidgin v0.1.0 (alpha)" <commit>
+   git push origin v0.1.0
+   ```
+
+5. The release workflow fails unless the tag matches the crate version and the changelog has its section. When it passes, open the draft on the releases page, read the notes, check the four archives and `SHA256SUMS` are attached, and publish it. It is marked pre-release.
+
+To undo before publishing, delete the draft and the tag (`git push origin :refs/tags/v0.1.0`).

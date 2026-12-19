@@ -16,6 +16,8 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), KLV (MISB ST 0601), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
 | Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
 | TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run, sent as MAVLink and as KLV; MSL altitudes reach ATAK as height above the ellipsoid when the feed's geoid (EGM96) is declared | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
+| Live MAVLink over UDP into TAK in one command (`pidgin-tak --config`) | Alpha, see the [quickstart](docs/quickstart.md) and [known limits](docs/known-limits.md) |
+| Release binaries: static Linux x86-64 and ARM64 (Raspberry Pi), macOS ARM64, Windows x86-64, each built, tested and run in CI | Ready to cut, see [docs/releasing.md](docs/releasing.md) |
 | ZMeta egress: every feed to ZMeta observation events, accepted by ZMeta's own validator in CI | Working, `pidgin-zmeta` ([adapters/README.md](adapters/README.md#sending-to-zmeta)) |
 | Semantic checks, harness CLI and full evidence report | Planned |
 
@@ -33,7 +35,9 @@ The runtime is **deterministic**: same input, same bytes out. No model, no clock
 
 ## Try it
 
-Needs a stable Rust toolchain.
+To put a MAVLink drone on a TAK Server, follow the [quickstart](docs/quickstart.md); it starts from a prebuilt binary, a Raspberry Pi included.
+
+To run the harness from source you need a stable Rust toolchain.
 
 ```sh
 cd core
@@ -50,10 +54,12 @@ cargo run --bin pidgin-release -- --registry ../spec/v0/examples/registry.fictio
 
 ```
 spec/       versioned spec: envelope, marking registry, declaration, quarantine codes
-core/       Rust workspace: pidgin-core library and the pidgin-admit CLI
-adapters/   one per public format (coming)
+core/       Rust workspace: pidgin-core library and the pidgin-admit and pidgin-release CLIs
+adapters/   one per public format: AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, and the TAK mapping
+tak/        pidgin-tak: sends to a TAK Server over TLS, from files or a live UDP feed
+examples/   ready-to-run configs (MAVLink to TAK)
 fixtures/   test inputs with expected outcomes and a provenance manifest
-docs/       standing rules for every contributor
+docs/       standing rules, PR gate, quickstart, known limits, releasing
 ```
 
 ## Ground rules

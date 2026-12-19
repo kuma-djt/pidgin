@@ -1,0 +1,10 @@
+{
+  "adapter": "mavlink",
+  "listen": "udp:0.0.0.0:14550",
+  "registry": "../../spec/v0/examples/registry.fictional.json",
+  "context": "context.json",
+  "partner": "RUR",
+  "scheme": "RURITANIA",
+  "stale-after": 30,
+  "msl-geoid": "egm96"
+}

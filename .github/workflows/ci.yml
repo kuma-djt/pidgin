@@ -233,6 +233,10 @@ jobs:
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP"/takrun/*.log || true
 
+  release-build:
+    # Every platform's release binary built, packaged and run, with the full test suite on ARM64.
+    uses: ./.github/workflows/build.yml
+
   pure-rust:
     name: dependencies are pure Rust
     runs-on: ubuntu-latest

@@ -1,0 +1,97 @@
+name: Release binaries
+
+# Builds, packages and checks the release binaries for every platform. Called by CI on every
+# pull request and by the release workflow on a version tag, so a release ships exactly what
+# CI checked.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          # A Raspberry Pi 3, 4, 5 or Zero 2 W on a 64-bit OS. The runner is an ARM64 server, not
+          # a Pi: the whole test suite runs on it as well as the release binary.
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            test: true
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            test: true
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: musl C compiler (ring, the TLS exception in rule 24a, builds C)
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update -q && sudo apt-get install -y -q musl-tools
+      - name: Tests on this platform
+        if: matrix.test
+        working-directory: core
+        run: cargo test --locked
+      - name: Build
+        working-directory: core
+        run: cargo build --locked --release --target ${{ matrix.target }} --bins
+      - name: One static binary, no shared libraries to install
+        if: contains(matrix.target, 'musl')
+        run: file core/target/${{ matrix.target }}/release/pidgin-tak | tee /dev/stderr | grep -qE 'static-pie linked|statically linked'
+      - name: Package
+        id: package
+        run: echo "dir=$(ci/release/package.sh ${{ matrix.target }} ${{ matrix.name }} dist | tail -n 1)" >> "$GITHUB_OUTPUT"
+      - name: Run the packaged binaries, send over TLS from files and live
+        run: ci/release/smoke.sh "${{ steps.package.outputs.dir }}" smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outputs-${{ matrix.name }}
+          path: smoke/outputs.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pidgin-${{ matrix.name }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  same-bytes:
+    name: same bytes on every platform
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: outputs-*
+          path: outputs
+      - name: Every platform's outputs hash the same (standing rule 14)
+        run: |
+          first=$(ls outputs/*/outputs.sha256 | head -n 1)
+          cat "$first"
+          for f in outputs/*/outputs.sha256; do
+            echo "$f"
+            diff "$first" "$f"
+          done

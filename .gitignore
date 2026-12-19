@@ -2,3 +2,8 @@
 target/
 *.swp
 .DS_Store
+# Release packaging and smoke runs (ci/release/)
+/dist/
+/smoke/
+# Client keys for a TAK Server never go in the repo
+examples/*/certs/

@@ -4,6 +4,8 @@ Run from the repository root: python3 -m unittest ci/test_pr_gate.py
 """
 
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -136,3 +138,15 @@ class Hygiene(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Anchors(unittest.TestCase):
+    def test_a_test_in_any_crate_is_an_anchor(self):
+        # pidgin-tak's tests were not anchors while the gate read only core/ and adapters/.
+        known = pr_gate.known_anchors()
+        files = subprocess.check_output(["git", "ls-files", "*.rs"], text=True).split()
+        self.assertTrue(any(f.startswith("tak/") for f in files))
+        for path in files:
+            with open(path, encoding="utf-8") as f:
+                for name in re.findall(r"\bfn\s+([A-Za-z0-9_]+)", f.read()):
+                    self.assertIn(name, known, path)

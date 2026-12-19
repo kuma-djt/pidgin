@@ -9,6 +9,9 @@ look up which source record an event claims to be (its record ID).
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
     tak_check.py check --readback FILE --context FILE --geoid-dir DIR --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
 
+A line from a live feed (pidgin-tak --listen) carries the unit's bytes (`hex`) and the time it
+arrived (`received_at`); the check decodes those bytes and uses that time.
+
 The check fails (exit 1) unless, for every feed:
   C1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
      refused, and every record sent is relayed by TAK exactly once;
@@ -256,9 +259,12 @@ DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "co
             "mavlink": decode_mavlink}
 
 
-def outside(adapter, path):
+def outside(adapter, unit):
+    """The unit's own bytes: from its file, or for a live feed (`--listen`) from its line."""
     try:
-        with open(path, "rb") as f:
+        if "hex" in unit:
+            return DECODERS[adapter](bytes.fromhex(unit["hex"]))
+        with open(unit["input"], "rb") as f:
             return DECODERS[adapter](f.read())
     except Exception:  # the outside decoder cannot read the unit: Pidgin must quarantine it whole
         return None
@@ -309,7 +315,9 @@ def check(a):
                 for line in f:
                     unit = json.loads(line)
                     recs = unit["records"]
-                    expected = outside(adapter, unit["input"])
+                    expected = outside(adapter, unit)
+                    # A live feed stamps each unit with the time it arrived.
+                    unit_ctx = {**ctx, "received_at": unit.get("received_at", ctx["received_at"])}
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"
@@ -332,7 +340,7 @@ def check(a):
                         if not events.get(rid):
                             fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send")
                             continue
-                        fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, ctx,
+                        fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, unit_ctx,
                                         a.geoid_dir)
     for rid, left in events.items():
         if left:
