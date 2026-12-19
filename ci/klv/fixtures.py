@@ -66,6 +66,8 @@ def main(out):
                                m.SensorNorthVelocity(0.0), m.SensorEastVelocity(-12.0)),
         # No tail number: the mission ID names the platform. No velocity.
         "mission-id-only.bin": packet(ts(), m.MissionID(b"DEMO 7"), *at(), m.SensorTrueAltitude(600.0)),
+        # No time stamp, though ST 0601 requires one: the time is unknown.
+        "no-time.bin": packet(tail, *at(), m.SensorTrueAltitude(600.0)),
         # Hovering: speed 0, no course.
         "hovering.bin": packet(ts(), tail, *at(), m.SensorEllipsoidHeightConversion(620.0),
                                m.SensorNorthVelocity(0.0), m.SensorEastVelocity(0.0)),

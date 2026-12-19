@@ -14,7 +14,7 @@ Public sources:
 |---|---|---|---|
 | `/key` | framing (rebuilt) | 16-byte Universal Label of the UAS Datalink Local Set: 06 0E 2B 34 02 0B 01 01 0E 01 03 01 01 00 00 00 | `any other`: quarantined. not a UAS Datalink Local Set packet |
 | `/length` | framing (rebuilt) | BER length of the items: short form below 128, long form above. Every item has a BER-OID tag and a BER length too | `other`: quarantined. the packet does not end where its lengths say |
-| `/2` | `time.observed_at` | Precision Time Stamp: uint64, microseconds since 1970-01-01T00:00:00Z (MISP time) | `missing`: absent. the packet carries no time |
+| `/2` | `time.observed_at` | Precision Time Stamp: uint64, microseconds since 1970-01-01T00:00:00Z (MISP time) | `missing`: unknown. the packet carries no time, though ST 0601 requires one: the record's time is unknown |
 | `/3` | `identity.native_id` | Mission ID, text. identity.entity_id is klv:mission:<mission ID> when the packet has no tail number (4); otherwise carried as its bytes | none |
 | `/4` | `identity.native_id` | Platform Tail Number, text. identity.entity_id is klv:tail:<tail number> | `missing with 3`: quarantined. no platform identity: ST 0601 lets a stream send it once, and this adapter reads one packet at a time |
 | `/13` | `space.position` | Sensor Latitude: int32, 180 / (2^32 - 2) degree per step, WGS 84. The platform's own position | `-2147483648`: unknown. reserved: the sensor reports an error. With 14 the same, space.position is unknown<br>`missing`: absent. with 14 missing, space.position is absent; one without the other is quarantined |

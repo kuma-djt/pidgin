@@ -4,13 +4,13 @@
   "outcomes": [
     {
       "outcome": "accepted",
-      "input_sha256": "3d34325c00bd9fabea51a20bd309a247468cbb556c182a048185d7500eff2f15",
+      "input_sha256": "015d78fb6374c96be633875720ac83638f2802e0e1f03382421982a11ee52532",
       "envelope": {
         "spec_version": "0.2.0",
-        "record_id": "01a27c26-19dc-7e07-8f87-ef2c8a9e2e4e",
+        "record_id": "01a27c26-19dc-7ab9-b37d-b29cf2eda512",
         "source": {
           "system": "klv",
-          "schema_hash": "sha256:a4d0f6436a001d0b229f347ac70c74963e2b62b94dfdb18e98c6971979f92efd"
+          "schema_hash": "sha256:a8c09d5c597a84009c09c524cdc5ec98647e9b4ac763c01b51e269123a36f96f"
         },
         "mapping": {
           "id": "klv-to-pidgin",
@@ -57,7 +57,7 @@
           "chain": [
             {
               "step": "decode:klv",
-              "mapping_hash": "sha256:69ae6f21739e6c655533803141a0a84ef7ec29d0cf28166a2dd18a8a6d8b287a"
+              "mapping_hash": "sha256:0635af94002212dc55432cf45aea89ee3b605ca0b9360c6e1f3d5f5ce0155359"
             }
           ]
         },

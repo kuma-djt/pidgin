@@ -246,7 +246,7 @@ def decode_klv(raw):
     elif 15 in tags:
         alt_state, msl = "msl", misb0601.SensorTrueAltitude(tags[15]).value.value
     out = expect(lat, lon, 1e-9, uid, hae=hae, alt_state=alt_state, alt_tol=1e-6, course=course, speed=speed,
-                 tol=1e-6, time_ms=time_ms, observed="present" if time_ms is not None else "absent")
+                 tol=1e-6, time_ms=time_ms, observed="present" if time_ms is not None else "unknown")
     out["msl"] = msl
     return [out]
 
@@ -379,7 +379,7 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
                 out.append(f"C2 {where}: TAK shows {name} {got}; the source sent none")
         else:
             near(name, float(got) if got is not None else None, exp[name], exp["tol"])
-    if exp["observed"] in ("unknown", "absent"):
+    if exp["observed"] == "unknown":
         want = ms(ctx["received_at"])
         if "/time/observed_at" not in names(exp["observed"]):
             out.append(f"C2 {where}: source time is {exp['observed']} but <__pidgin> does not say so")

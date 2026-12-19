@@ -82,7 +82,11 @@ const FIELDS: &[FieldRule] = &[
         pointer: "/2",
         target: Target::Primitive("time.observed_at"),
         meaning: "Precision Time Stamp: uint64, microseconds since 1970-01-01T00:00:00Z (MISP time)",
-        specials: &[special("missing", Means::Absent, "the packet carries no time")],
+        specials: &[special(
+            "missing",
+            Means::Unknown,
+            "the packet carries no time, though ST 0601 requires one: the record's time is unknown",
+        )],
     },
     FieldRule {
         pointer: "/3",
@@ -407,7 +411,7 @@ impl Adapter for Klv {
             }
         };
         let observed_at = match p.get(TIME) {
-            None => Tri::Absent,
+            None => Tri::Unknown,
             Some(v) => {
                 let us = int(v, false) as u64;
                 Tri::Present(
@@ -475,10 +479,7 @@ impl Adapter for Klv {
                     u64::try_from(us).map_err(|_| err(ReasonCode::OutOfRange, "/time/observed_at", "past 2^64 us"))?;
                 items.push((TIME, us.to_be_bytes().to_vec()));
             }
-            Tri::Absent => {}
-            Tri::Unknown => {
-                return Err(err(ReasonCode::NotAllowedValue, "/time/observed_at", "ST 0601 has no unknown time"));
-            }
+            Tri::Unknown | Tri::Absent => {}
         }
         let Tri::Present(space) = &env.space else {
             return Err(err(ReasonCode::MissingRequired, "/space", "the platform's space is present"));
