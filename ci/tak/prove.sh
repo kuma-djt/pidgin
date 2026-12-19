@@ -34,10 +34,14 @@ while at < len(data):
     at, n = at + size, n + 1
 PY
 
+# The SITL flight's positions again, as the KLV a video drone sends beside its video.
+python3 ci/klv/from_mavlink.py "$flight" "$work/klv-flight"
+
 inputs() {
   case $1 in
     ais | cot) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     cat062) echo "fixtures/adapters/cat062/in $gpl" ;;
+    klv) echo "fixtures/adapters/klv/in fixtures/public/klv $work/klv-flight" ;;
     mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
     *) echo "fixtures/adapters/$1/in" ;;
   esac
@@ -54,7 +58,7 @@ python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 60 --host 12
 listener=$!
 for _ in $(seq 30); do grep -q listening "$work/listen.log" && break; sleep 1; done
 
-feeds="adsb ais cat062 cot mavlink"
+feeds="adsb ais cat062 cot klv mavlink"
 for f in $feeds; do
   tak "$f" $ctx > "$work/sent-$f.jsonl"
   # Held toward RUR: the context marks every record releasable to SYL only.

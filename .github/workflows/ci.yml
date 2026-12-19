@@ -136,7 +136,9 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the outside decoders (CI only; MIT; not a dependency of any crate)
-        run: python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50"
+        run: |
+          python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
+            "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511"
       - name: Install GeographicLib's GeoidEval (CI only; MIT; checks every hae made from an MSL altitude)
         run: sudo apt-get update -q && sudo apt-get install -y -q geographiclib-tools
       - name: Fetch the EGM96 grid from GeographicLib and check it is the committed copy

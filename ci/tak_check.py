@@ -2,8 +2,8 @@
 
 CI only, like ci/check_schemas.py: the decoders here are not dependencies of any crate, and
 none of them is Pidgin's. Each source is decoded by an outside decoder (pyais for AIS,
-libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, the JSON parser for
-readsb's already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
+libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, klvdata for MISB ST 0601
+KLV, the JSON parser for readsb's already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
 look up which source record an event claims to be (its record ID).
 
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
@@ -32,6 +32,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import takproto
@@ -39,6 +40,8 @@ from pyais import decode as ais_decode
 from asterix.base import Bits, RawDatablock
 import asterix.generated as asterix_gen
 from pymavlink.dialects.v20 import common as mavlink2
+from klvdata import misb0601
+from klvdata.klvparser import KLVParser
 
 UNKNOWN = 9999999.0
 KNOT = 1852 / 3600
@@ -179,7 +182,77 @@ def decode_mavlink(raw):
     return [out]
 
 
-DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "mavlink": decode_mavlink}
+KLV_KEY = bytes.fromhex("060e2b34020b01010e01030101000000")
+KLV_FIXED = {2: 8, 13: 4, 14: 4, 15: 2, 75: 2, 79: 2, 80: 2}
+
+
+def ber(n):
+    if n < 128:
+        return bytes([n])
+    size = (n.bit_length() + 7) // 8
+    return bytes([0x80 | size]) + n.to_bytes(size, "big")
+
+
+def decode_klv(raw):
+    # klvdata (MIT) splits the packet into items and maps each value. It checks neither the
+    # checksum nor that the lengths add up, so both are checked here, by ST 0601's running sum
+    # and by framing the items again. ST 0601 reserves the lowest value of latitude, longitude
+    # and the velocities for "error", which klvdata cannot map, so that is read here too.
+    packets = list(KLVParser(raw, 16))
+    if len(packets) != 1 or packets[0][0] != KLV_KEY:
+        return None
+    items = list(KLVParser(packets[0][1], 1))
+    body = b"".join(k + ber(len(v)) + v for k, v in items)
+    if KLV_KEY + ber(len(body)) + body != raw:
+        return None
+    tags = {k[0]: v for k, v in items}
+    if len(tags) != len(items) or items[-1][0] != b"\x01":
+        return None
+    if sum(b << (8 * ((i + 1) % 2)) for i, b in enumerate(raw[:-2])) & 0xFFFF != int.from_bytes(raw[-2:], "big"):
+        return None
+    # A packet's own security markings (MISB ST 0102) are never released under another marking.
+    if 48 in tags or any(len(tags[t]) != n for t, n in KLV_FIXED.items() if t in tags):
+        return None
+    if 4 in tags:
+        uid = "klv:tail:" + tags[4].decode()
+    elif 3 in tags:
+        uid = "klv:mission:" + tags[3].decode()
+    else:
+        return None  # one packet at a time: no platform identity
+    if (13 in tags) != (14 in tags) or (79 in tags) != (80 in tags):
+        return None
+    error = lambda t: tags[t][0] == 0x80 and not any(tags[t][1:])
+    lat = lon = None
+    if 13 in tags:
+        if error(13) != error(14):
+            return None
+        if not error(13):
+            lat, lon = misb0601.SensorLatitude(tags[13]).value.value, misb0601.SensorLongitude(tags[14]).value.value
+    course = speed = None
+    if 79 in tags:
+        if error(79) != error(80):
+            return None
+        if not error(79):
+            n, e = misb0601.SensorNorthVelocity(tags[79]).value.value, misb0601.SensorEastVelocity(tags[80]).value.value
+            speed = math.hypot(n, e)
+            course = math.degrees(math.atan2(e, n)) % 360 if (n, e) != (0, 0) else None
+    time_ms = None
+    if 2 in tags:
+        t = misb0601.PrecisionTimeStamp(tags[2]).value.value
+        time_ms = (t - datetime(1970, 1, 1, tzinfo=timezone.utc)) // timedelta(milliseconds=1)
+    alt_state, hae, msl = "absent", None, None
+    if 75 in tags:
+        alt_state, hae = "present", misb0601.SensorEllipsoidHeightConversion(tags[75]).value.value
+    elif 15 in tags:
+        alt_state, msl = "msl", misb0601.SensorTrueAltitude(tags[15]).value.value
+    out = expect(lat, lon, 1e-9, uid, hae=hae, alt_state=alt_state, alt_tol=1e-6, course=course, speed=speed,
+                 tol=1e-6, time_ms=time_ms, observed="present" if time_ms is not None else "absent")
+    out["msl"] = msl
+    return [out]
+
+
+DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
+            "mavlink": decode_mavlink}
 
 
 def outside(adapter, path):
@@ -306,10 +379,10 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
                 out.append(f"C2 {where}: TAK shows {name} {got}; the source sent none")
         else:
             near(name, float(got) if got is not None else None, exp[name], exp["tol"])
-    if exp["observed"] == "unknown":
+    if exp["observed"] in ("unknown", "absent"):
         want = ms(ctx["received_at"])
-        if "/time/observed_at" not in names("unknown"):
-            out.append(f"C2 {where}: source time is unknown but <__pidgin> does not say so")
+        if "/time/observed_at" not in names(exp["observed"]):
+            out.append(f"C2 {where}: source time is {exp['observed']} but <__pidgin> does not say so")
     else:
         want = exp["time_ms"]
     # TAK Server rewrites time to when it took the event and keeps start. Pidgin writes start
