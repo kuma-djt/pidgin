@@ -5,5 +5,6 @@ target/
 # Release packaging and smoke runs (ci/release/)
 /dist/
 /smoke/
+/pi-check-*/
 # Client keys for a TAK Server never go in the repo
 examples/*/certs/
