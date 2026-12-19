@@ -39,7 +39,9 @@ jobs:
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
           # The changelog section for this version is the release notes.
-          awk -v v="## $GITHUB_REF_NAME" '$0 == v {on = 1; next} /^## / {on = 0} on' ../CHANGELOG.md > notes.md
+          # Links relative to the repo root break on a release page, so they point at the tag.
+          awk -v v="## $GITHUB_REF_NAME" '$0 == v {on = 1; next} /^## / {on = 0} on' ../CHANGELOG.md \
+            | sed -E "s#\]\(([a-z][^):]*)\)#](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/\1)#g" > notes.md
           test -s notes.md || { echo "CHANGELOG.md has no section $GITHUB_REF_NAME"; exit 1; }
           gh release create "$GITHUB_REF_NAME" --draft --prerelease --verify-tag \
             --title "Pidgin $GITHUB_REF_NAME (alpha)" --notes-file notes.md -- *.tar.gz *.zip SHA256SUMS
