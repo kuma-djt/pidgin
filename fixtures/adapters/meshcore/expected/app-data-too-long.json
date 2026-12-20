@@ -1,0 +1,18 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "146f3d9ef21453c4a694cb6418359d645572aecd388968d1e05c716f4ed55756",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "146f3d9ef21453c4a694cb6418359d645572aecd388968d1e05c716f4ed55756",
+      "raw_b64": "EQDqSmxj4pxSCr71UHsTLsX5lUd2rr6+e5JCHuppFEbSLADJJWs4Agn2PGXgxuxPIKiKeRBRwnvoW/hApKLnV/r/karWQ6is+LJLAqbuqQFiCGkU9nGRX0gqwuS/n0jFHS7q0CEMkQEAAAABAAAAWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhY",
+      "reasons": [
+        {
+          "path": "/app_data",
+          "code": "out_of_range",
+          "detail": "33 bytes of app data; the firmware signs and reads only the first 32"
+        }
+      ]
+    }
+  ]
+}

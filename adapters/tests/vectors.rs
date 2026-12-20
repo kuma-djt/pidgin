@@ -274,3 +274,22 @@ fn cot_example_from_the_takproto_tests() {
     let rt = pidgin_adapters::run(by_id("cot").unwrap(), &src, &context(), &registry()).round_trip.expect("accepted");
     assert_eq!(rt.fields_recovered, rt.fields_total);
 }
+
+/// A MeshCore repeater's advertisement heard over the air (meshcore-decoder's README and
+/// tests/advert.test.ts, MIT): its expected values are that decoder's, written independently of
+/// this adapter. Timestamp 0x68CE7CF6 is 1758455660 s, 2025-09-21T11:54:20Z.
+#[test]
+fn meshcore_advert_heard_over_the_air() {
+    let src = common::read("fixtures/public/meshcore/meshcore-decoder-readme-advert.bin");
+    let env = envelope("meshcore", &src);
+
+    let key = "7e7662676f7f0850a8a355baafbfc1eb7b4174c340442d7d7161c9474a2c9400";
+    assert_eq!(env["identity"]["entity_id"], format!("meshcore:{key}"));
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 1_758_455_660_u64, "ns": 0}));
+    close(&env["space"]["position"]["lat_deg"], 47.543968);
+    close(&env["space"]["position"]["lon_deg"], -122.108616);
+    let ext = &env["payload"]["extensions"];
+    assert_eq!(ext["/app_data/name"], "WW7STR/PugetMesh Cougar");
+    assert_eq!(ext["/app_data/flags"], 0x92, "repeater, location, name");
+    assert_eq!(ext["/route_type"], 1, "flood");
+}

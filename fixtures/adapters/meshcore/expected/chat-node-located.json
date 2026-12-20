@@ -1,0 +1,83 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "681ffc1496d7ba1e3bbe6abfe0cf407ba764b2551cfc5ea9e0c81a1589f3aa76",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "6a7a3cc9bd307dddfc2c46a6c0f3ae23bb1667a641986232870fefcc18e6e80e",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-76db-89fe-d6066baf7a77",
+        "source": {
+          "system": "meshcore",
+          "schema_hash": "sha256:8c48519bddf4b2fca8376a74a69b04cb32492752c88f719953675ea97b0df3e5"
+        },
+        "mapping": {
+          "id": "meshcore-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshcore:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshcore",
+              "native_id": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638400,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -33.865143,
+            "lon_deg": 151.2099
+          }
+        },
+        "provenance": {
+          "originator": "meshcore:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "chain": [
+            {
+              "step": "decode:meshcore",
+              "mapping_hash": "sha256:88595b427751d9a8e423467398e99efa26b2ca2bf69b46e4c5531d877b0d0172"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "EQCKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXADJJWv5xqCABCvkKsFM5OMk23JhvB8x2AZfSH6A0TFkJHIw6e66qRJmjjkbfcVAbx9Xo6Qnf7NVBsaXAeygL29ReTgCkUlC+/2sRwMJUlVSLVBBVFJPTC0x",
+          "extensions": {
+            "/app_data/flags": 145,
+            "/app_data/name": "RUR-PATROL-1",
+            "/path": "",
+            "/path_hash_size": 1,
+            "/route_type": 1,
+            "/signature": "f9c6a080042be42ac14ce4e324db7261bc1f31d8065f487e80d13164247230e9eebaa912668e391b7dc5406f1f57a3a4277fb35506c69701eca02f6f51793802"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 10,
+    "fields_recovered": 10,
+    "differences": []
+  }
+}

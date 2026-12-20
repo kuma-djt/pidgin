@@ -1,0 +1,18 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "80d64f4601e3dd9f4ff774975b2c16b62ca29d64e38b06db23c16a64d25332ac",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "80d64f4601e3dd9f4ff774975b2c16b62ca29d64e38b06db23c16a64d25332ac",
+      "raw_b64": "EQCKh1//HrOEUVd6zVr+5AVFZWjdfIngkIY6BVe8evSfFwDJJWtGgoX4+q6GW0GAiCvsqw8yMFrQ/54yrYpcx+MNEPPmB6gHpZtao8AdxdIsg+jUMg3aVvn5JAgD7DWaHbRfvjYDEYFKXQUAAAAA",
+      "reasons": [
+        {
+          "path": "/app_data/lat",
+          "code": "out_of_range",
+          "detail": "90000001 is beyond 90 degrees"
+        }
+      ]
+    }
+  ]
+}

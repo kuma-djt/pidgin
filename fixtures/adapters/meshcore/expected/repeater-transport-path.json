@@ -1,0 +1,87 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "680c002cc99d987d2438d178334dbfa25ba2e0b5a7fa21369a48d4fd6ee3dd22",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "4467faee224b6392b0ceaacbc9ab12a2026878369cce9ba0c085ffcb2814f949",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7206-83ba-7566563524de",
+        "source": {
+          "system": "meshcore",
+          "schema_hash": "sha256:8c48519bddf4b2fca8376a74a69b04cb32492752c88f719953675ea97b0df3e5"
+        },
+        "mapping": {
+          "id": "meshcore-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshcore:8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshcore",
+              "native_id": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638460,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 21.315603,
+            "lon_deg": -157.858093
+          }
+        },
+        "provenance": {
+          "originator": "meshcore:8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+          "chain": [
+            {
+              "step": "decode:meshcore",
+              "mapping_hash": "sha256:88595b427751d9a8e423467398e99efa26b2ca2bf69b46e4c5531d877b0d0172"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "EDQSAABDobLD1OX2gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q8ySVrI17Kfdg6EkVBIDhArdmhOCPOWv/Brg1W66iVp/QccnDe/pFo3JyqPq/JEBxrcH4AT87QHofUYaEr5+J/AcaFBvITQEUB00aX9gcA//9SVVItUlBULTM=",
+          "extensions": {
+            "/app_data/feature_1": 7,
+            "/app_data/feature_2": 65535,
+            "/app_data/flags": 242,
+            "/app_data/name": "RUR-RPT-3",
+            "/path": "a1b2c3d4e5f6",
+            "/path_hash_size": 2,
+            "/route_type": 0,
+            "/signature": "235eca7dd83a124541203840add9a13823ce5affc1ae0d56eba895a7f41c7270defe9168dc9caa3eafc9101c6b707e004fced01e87d461a12be7e27f01c68506",
+            "/transport_codes/0": 4660,
+            "/transport_codes/1": 0
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 14,
+    "fields_recovered": 14,
+    "differences": []
+  }
+}

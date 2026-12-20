@@ -1,0 +1,84 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "96fb2c1033e6a91b9a404c53938423c36ca07c44c247022c35294eabd1dfa8d6",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "aba504628aea8b7fcefdc3fe5ccef997946a142ab71f04ee6d95b4df188921e2",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7354-b843-79dbbc873942",
+        "source": {
+          "system": "meshcore",
+          "schema_hash": "sha256:8c48519bddf4b2fca8376a74a69b04cb32492752c88f719953675ea97b0df3e5"
+        },
+        "mapping": {
+          "id": "meshcore-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshcore:ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshcore",
+              "native_id": "ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638580,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": "meshcore:ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c",
+          "chain": [
+            {
+              "step": "decode:meshcore",
+              "mapping_hash": "sha256:88595b427751d9a8e423467398e99efa26b2ca2bf69b46e4c5531d877b0d0172"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "EQDKk6wXBRhwcdZ7g8f/Dv6BCOjsRTBXXXcmh5Mz29q+fLTJJWsMGIKUs5Srr+MmbkKwYjeKrqRyvzPBgMRfLykT+m/kf2eVp6bfCB+LRwGRbU3NgvfVbGJeoOYffpPTyR1DASYEkQAAAAAAAAAAUlVSLU5FVw==",
+          "extensions": {
+            "/app_data/flags": 145,
+            "/app_data/lat": 0,
+            "/app_data/lon": 0,
+            "/app_data/name": "RUR-NEW",
+            "/path": "",
+            "/path_hash_size": 1,
+            "/route_type": 1,
+            "/signature": "0c188294b394abafe3266e42b062378aaea472bf33c180c45f2f2913fa6fe47f6795a7a6df081f8b4701916d4dcd82f7d56c625ea0e61f7e93d3c91d43012604"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 10,
+    "fields_recovered": 10,
+    "differences": []
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "551dea35dcca504da868a13b375f8f0d282d67d1753b528de7c336ec84747e0c",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "551dea35dcca504da868a13b375f8f0d282d67d1753b528de7c336ec84747e0c",
+      "raw_b64": "EQCKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXADJJWv5xqCABCvkKsFM5OMk23JhvB8x2AZf",
+      "reasons": [
+        {
+          "path": "/signature",
+          "code": "bad_format",
+          "detail": "the packet ends before /signature"
+        }
+      ]
+    }
+  ]
+}

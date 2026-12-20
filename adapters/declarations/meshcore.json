@@ -1,0 +1,96 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "meshcore-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "meshcore",
+    "format": "MeshCore packets carrying a node advertisement (ADVERT, payload type 4), one packet per unit, as sent over the air",
+    "public_spec": {
+      "title": "MeshCore payloads, node advertisement and its app data",
+      "url": "https://github.com/meshcore-dev/MeshCore/blob/0ec908371c9e3e6c9244edff323990cfcf794a88/docs/payloads.md#node-advertisement"
+    },
+    "schema_hash": "sha256:8c48519bddf4b2fca8376a74a69b04cb32492752c88f719953675ea97b0df3e5"
+  },
+  "target": {
+    "spec_version": "0.2.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "time.observed_at",
+      "source": [
+        "/timestamp"
+      ],
+      "declared": {
+        "epoch_unit": "s",
+        "zone": "UTC"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/public_key"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "cast",
+          "to": "string"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": [
+        "/app_data/lat",
+        "/app_data/lon"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lat_lon",
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {
+            "datum": "WGS84",
+            "axis_order": "lon_lat",
+            "angle_unit": "deg"
+          },
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/route_type",
+    "/transport_codes/*",
+    "/path_hash_size",
+    "/path",
+    "/signature",
+    "/app_data/flags",
+    "/app_data/feature_1",
+    "/app_data/feature_2",
+    "/app_data/name"
+  ]
+}
