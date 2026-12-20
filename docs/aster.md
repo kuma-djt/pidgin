@@ -41,7 +41,7 @@ On the far node, subscribe to the same topic and scope (`asterctl subscribe`), t
 
 The `aster` job (`ci/aster/prove.sh`, checked by `ci/aster_check.py`) builds Aster's node, agent and CLI at a pinned commit and runs two real nodes under one mission:
 
-1. Every feed's CoT (ADS-B, AIS, CAT062, CoT, KLV, MAVLink) and ZMeta (ADS-B, AIS, CAT062, CoT, MAVLink) from the fixtures is published on node A while node B is not running. A must have had no authenticated contact when the last Event was committed.
+1. Every feed's CoT (ADS-B, AIS, CAT062, CoT, KLV, MAVLink, MeshCore) and ZMeta (ADS-B, AIS, CAT062, CoT, MAVLink, MeshCore) from the fixtures is published on node A while node B is not running. A must have had no authenticated contact when the last Event was committed.
 2. Node B starts, subscribes, and must end up with exactly one Event per published record and no other, each with the same SHA-256 as what Pidgin wrote, signed by A's identity, with the priority and lifetime it was published with.
 3. A is stopped and B restarted alone; the same check passes again from B's store.
 

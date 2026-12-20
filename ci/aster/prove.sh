@@ -18,17 +18,17 @@ reg=spec/v0/examples/registry.fictional.json
 ctx=fixtures/adapters/context.json
 inputs() {
   case $1 in
-    ais | cot | klv) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
+    ais | cot | klv | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     *) echo "fixtures/adapters/$1/in" ;;
   esac
 }
 outputs=()
-for f in adsb ais cat062 cot klv mavlink; do
+for f in adsb ais cat062 cot klv mavlink meshcore; do
   "$tak" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
     --msl-geoid egm96 $(inputs "$f") > "$work/cot-$f.jsonl"
   outputs+=("cot=$work/cot-$f.jsonl")
 done
-for f in adsb ais cat062 cot mavlink; do
+for f in adsb ais cat062 cot mavlink meshcore; do
   "$zmeta" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA \
     --producer packet-analyzer-pidgin --platform-id pidgin-ci $(inputs "$f") > "$work/zmeta-$f.jsonl"
   outputs+=("zmeta=$work/zmeta-$f.jsonl")
