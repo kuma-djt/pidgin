@@ -10,6 +10,7 @@
 | `cot` | One Cursor-on-Target `<event>` document | [MITRE CoT guide](https://www.mitre.org/sites/default/files/pdf/09_4937.pdf), CoT base-event and track schemas as published in [ATAK-CIV](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV) | [fields/cot.md](fields/cot.md) |
 | `klv` | One MISB ST 0601 UAS Datalink Local Set packet (the KLV metadata beside drone video): the platform's position, altitude, velocity and time; any other item carried as its bytes. A packet with its own Security Local Set (ST 0102) goes on only when the context's ST 0102 table maps it exactly to the ingest marking; one with no tail number or mission ID is quarantined | [MISB ST 0601](https://nsgreg.nga.mil/doc/view?i=5473), [MISB ST 0102](https://nsgreg.nga.mil/doc/view?i=5458) | [fields/klv.md](fields/klv.md) |
 | `mavlink` | One MAVLink 1 or MAVLink 2 frame carrying GLOBAL_POSITION_INT (#33), dated by the sender's latest SYSTEM_TIME (#2) earlier in the feed (`mavlink::Clocks`, read by `pidgin-tak` and `pidgin-zmeta`); any other message, or a signed frame, is quarantined with its reason | [MAVLink serialization](https://mavlink.io/en/guide/serialization.html), [GLOBAL_POSITION_INT](https://mavlink.io/en/messages/common.html#GLOBAL_POSITION_INT), [SYSTEM_TIME](https://mavlink.io/en/messages/common.html#SYSTEM_TIME) | [fields/mavlink.md](fields/mavlink.md) |
+| `meshcore` | One MeshCore packet as sent over the air (what MeshCore's KISS modem firmware hands its host) carrying a node advertisement: the node's key, clock, position and name. The Ed25519 signature is checked as the firmware checks it; a packet whose signature fails, or any other payload type, is quarantined with its reason | [MeshCore packet format](https://github.com/meshcore-dev/MeshCore/blob/0ec908371c9e3e6c9244edff323990cfcf794a88/docs/packet_format.md), [payloads](https://github.com/meshcore-dev/MeshCore/blob/0ec908371c9e3e6c9244edff323990cfcf794a88/docs/payloads.md#node-advertisement) | [fields/meshcore.md](fields/meshcore.md) |
 
 The Lattice SDK adapter is not built yet.
 
@@ -49,7 +50,7 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 | Envelope | CoT event |
 |---|---|
 | `identity.entity_id` | `uid` |
-| source `adsb`, `cat062`, `klv`, `mavlink` / `ais` | `type` `a-u-A` / `a-u-S` (unknown affiliation; never guessed) |
+| source `adsb`, `cat062`, `klv`, `mavlink` / `ais` / `meshcore` | `type` `a-u-A` / `a-u-S` / `a-u-G` (unknown affiliation; never guessed) |
 | `time.observed_at`, else `time.received_at` | `time`, `start` (observed_at named unknown in `<__pidgin>` when the second is used) |
 | `time.valid_until`, else observed + `--stale-after` | `stale` |
 | `space.position` | `point` `lat`, `lon`; no known position: refused |
@@ -81,8 +82,29 @@ A CoT source goes back out as the same event it came in as (the `cot` encoder), 
 
 Pidgin does not know the source's clock, so `timing_quality` is ZMeta's own degraded fallback (`UNKNOWN`, `UNSYNCED`, 60,000 ms). ZMeta has no field for security markings yet (its release labels are reserved, not defined), so they ride in the namespaced extension. `source.producer` must be one ZMeta's producer-authority policy allows for observations; the reference policy allows `packet-analyzer-*`. The `zmeta` CI job runs every adapter's fixtures and public examples through `pidgin-zmeta`, checks each event against outside decoders and the record's marking, and runs ZMeta's own `tools/validate.py --strict` and `tools/check_compat.py` at the pinned release ([../ci/zmeta_check.py](../ci/zmeta_check.py)); the `tak` job does the same for the SITL flight.
 
+## Sending to Ditto
+
+`pidgin_adapters::ditto` runs the same pipeline into [Ditto](https://ditto.com) documents, the peer-to-peer sync store some TAK and edge setups use. Each document is in the format of Ditto's own MIT-licensed CoT library, [`ditto_cot`](https://github.com/getditto-shared/ditto_cot) (schema version 2, pinned commit `ca5dbe7`), and is built from the CoT event the TAK egress writes for the same record, so a TAK user and a Ditto peer see the same event. `pidgin-ditto` prints one JSON line per input with every record's result and, for each one sent, `{"collection": .., "document": ..}`. A Ditto peer inserts it (`INSERT INTO <collection> DOCUMENTS (:doc) ON ID CONFLICT DO MERGE`, as `ditto_cot`'s integration guide does); the uid is the document ID, so each update replaces the entity's last position. Pidgin does not link Ditto's SDK, which is a closed binary under Ditto's own licence and needs a Ditto app ID and token.
+
+| CoT event (from the TAK egress) | Ditto document |
+|---|---|
+| `uid` | `_id` and `d` |
+| `type`, `how`, `version`, `access`, `opex`, `qos` | `w`, `p`, `g`, `q`, `s`, `t` (empty when the event has none) |
+| `time`, `start`, `stale` | `b`, `n`, `o`, in the declared `--time-units` (below); a time the unit cannot hold exactly is also kept in full in `r.__pidgin.exact_time` |
+| `point` `lat`, `lon`, `hae`, `ce`, `le` | `j`, `l`, `i`, `h`, `k` (9999999 stays unknown, as in CoT) |
+| `<detail>` children | `r`, read as `ditto_cot` reads them: attributes become a map of strings, text a string (or `_text` beside attributes), child elements nested maps |
+| `contact@callsign` | `e`, and `c` for a map item (the uid when there is none) |
+| `<__pidgin>` | `r.__pidgin`: record ID, source, the record's marking, field markings keyed by pointer, withheld fields, unknown and absent primitives, an altitude or course not in the event's reference, the markings exactly as the envelope holds them |
+| (the operator's `--peer-key`) | `a`; `_v` 2, `_c` 1, `_r` false, `source` `pidgin`, `f` true for a map item |
+
+The collection follows `ditto_cot`'s Java converter: map items (friendly, hostile and neutral atoms, `a-u-A`, `a-u-G`, `a-u-S`, location reports) go to `track` when they move or carry `<track>`, else to `map_items`; other atoms are generic documents in `generic`. Types that library stores as chat, file or API documents are refused with a reason. Ditto's detail map keeps one element per name and trims or drops some text, so a `<detail>` it cannot hold whole (a repeated element such as two `<link>`s, padded text, text beside child elements) is refused with a reason naming the element, never cut.
+
+Ditto's own references disagree on the unit of `b`, `n` and `o`: `ditto_cot`'s schema and docs say milliseconds for all three; its Java library (the one Android and ATAK use) writes `b` in milliseconds and `n`, `o` in microseconds; its Rust library uses microseconds for all three. `--time-units schema|java|rust` names which reader the mesh's peers run. It is required, never assumed.
+
+The `ditto` CI job runs every adapter's fixtures and public examples through `pidgin-ditto` under each of the three time units, checks each document against outside decoders (position, altitude, course, speed, the times read in the declared unit) and the record's marking, checks that a held record makes no document, and validates every document against `ditto_cot`'s own `mapitem` or `generic` schema with `common.schema.json` at the pinned commit ([../ci/ditto_check.py](../ci/ditto_check.py)). No Ditto peer runs in CI: proving a live sync needs Ditto's SDK and an account.
+
 ## Fixtures
 
-Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py); for KLV, klvdata's item encoders: [../ci/klv/fixtures.py](../ci/klv/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
+Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py); for KLV, klvdata's item encoders: [../ci/klv/fixtures.py](../ci/klv/fixtures.py); for MeshCore, advertisements laid out from MeshCore's documents and signed with the `cryptography` package's Ed25519: [../ci/meshcore/fixtures.py](../ci/meshcore/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
 
 To regenerate expected reports, field docs and declaration hashes after a deliberate change, run the adapter tests with `PIDGIN_BLESS=1`, then read the diff.

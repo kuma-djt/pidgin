@@ -3,7 +3,7 @@
 CI only, like ci/check_schemas.py: the decoders here are not dependencies of any crate, and
 none of them is Pidgin's. Each source is decoded by an outside decoder (pyais for AIS,
 libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, klvdata for MISB ST 0601
-KLV, the JSON parser for readsb's already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
+KLV, ci/meshcore/read.py with cryptography's Ed25519 for MeshCore advertisements, the JSON parser for readsb's already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
 look up which source record an event claims to be (its record ID).
 
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
@@ -28,6 +28,7 @@ The check fails (exit 1) unless, for every feed:
 import argparse
 import json
 import math
+import os
 import re
 import socket
 import ssl
@@ -45,6 +46,9 @@ import asterix.generated as asterix_gen
 from pymavlink.dialects.v20 import common as mavlink2
 from klvdata import misb0601
 from klvdata.klvparser import KLVParser
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "meshcore"))
+import read as meshcore  # noqa: E402  (ci/meshcore/read.py)
 
 UNKNOWN = 9999999.0
 KNOT = 1852 / 3600
@@ -269,7 +273,18 @@ def decode_klv(raw):
     return [out]
 
 
-DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv}
+def decode_meshcore(raw):
+    # One packet per unit, read by ci/meshcore/read.py from MeshCore's documents, its signature
+    # checked by cryptography's Ed25519. MeshCore gives no altitude, course or speed, and 0, 0
+    # means no location set.
+    a = meshcore.advert(raw)
+    if a is None or a["lat"] is None or (a["lat"], a["lon"]) == (0, 0):
+        return a and [expect(None, None, 0, f"meshcore:{a['public_key']}", time_ms=a["timestamp"] * 1000)]
+    return [expect(a["lat"] / 1e6, a["lon"] / 1e6, 1e-9, f"meshcore:{a['public_key']}", time_ms=a["timestamp"] * 1000)]
+
+
+DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
+            "meshcore": decode_meshcore}
 
 
 def outside(adapter, unit, clocks):

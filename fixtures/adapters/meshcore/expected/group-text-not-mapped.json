@@ -1,0 +1,18 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "322c00a2a21c4af59925fd18524b91b3ce6aa1f7360c9f32ad9ff946b839dab7",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "322c00a2a21c4af59925fd18524b91b3ce6aa1f7360c9f32ad9ff946b839dab7",
+      "raw_b64": "FQARAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJic=",
+      "reasons": [
+        {
+          "path": "/payload_type",
+          "code": "not_allowed_value",
+          "detail": "payload type 5 (GRP_TXT) is not mapped; this adapter reads ADVERT (4)"
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,7 @@ ctx=fixtures/adapters/context.json
 
 inputs() {
   case $1 in
-    ais | cot) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
+    ais | cot | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
     *) echo "fixtures/adapters/$1/in" ;;
   esac
@@ -28,7 +28,7 @@ zm() {
     --producer packet-analyzer-pidgin --platform-id pidgin-ci $(inputs "$1")
 }
 
-feeds="adsb ais cat062 cot mavlink"
+feeds="adsb ais cat062 cot mavlink meshcore"
 for f in $feeds; do
   zm "$f" $ctx > "$work/sent-$f.jsonl"
   # Same output on a second run, byte for byte.
