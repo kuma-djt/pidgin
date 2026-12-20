@@ -141,6 +141,31 @@ jobs:
       - name: Every feed into ZMeta, checked against the sources and ZMeta's validator
         run: ci/zmeta/prove.sh core/target/release/pidgin-zmeta "$RUNNER_TEMP/zmeta" "$RUNNER_TEMP/zmeta-prove"
 
+  ditto:
+    name: Ditto's CoT schema accepts Pidgin output
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install the outside decoders and a JSON Schema validator (CI only; not a dependency of any crate)
+        run: |
+          python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
+            "jsonschema==4.26.0" "referencing==0.37.0" \
+            "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511" \
+            "cryptography==51.0.1"
+      - name: Fetch Ditto's CoT library at the pinned commit
+        run: ci/ditto/fetch.sh "$RUNNER_TEMP/ditto_cot"
+      - name: Build pidgin-ditto
+        run: cargo build --manifest-path core/Cargo.toml --locked --release --bin pidgin-ditto
+      - name: Every feed into Ditto documents, checked against the sources and Ditto's schemas
+        run: ci/ditto/prove.sh core/target/release/pidgin-ditto "$RUNNER_TEMP/ditto_cot" "$RUNNER_TEMP/ditto-prove"
+
   aster:
     name: Pidgin output crosses an Aster mesh unchanged
     runs-on: ubuntu-latest

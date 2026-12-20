@@ -20,6 +20,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Live MAVLink over UDP into TAK in one command (`pidgin-tak --config`) | Alpha, see the [quickstart](docs/quickstart.md) and [known limits](docs/known-limits.md) |
 | Release binaries: static Linux x86-64 and ARM64 (Raspberry Pi), macOS ARM64, Windows x86-64, each built, tested and run in CI | Ready to cut, see [docs/releasing.md](docs/releasing.md) |
 | ZMeta egress: every feed to ZMeta observation events, accepted by ZMeta's own validator in CI | Working, `pidgin-zmeta` ([adapters/README.md](adapters/README.md#sending-to-zmeta)) |
+| Ditto egress: every feed to Ditto documents in the format of Ditto's own CoT library (`ditto_cot`), checked against its schemas and outside decoders in CI, so Ditto peers (ATAK through Ditto included) sync the same positions TAK gets. Pidgin writes the documents; a Ditto peer inserts them. Ditto's closed SDK is not linked | Alpha, `pidgin-ditto` ([adapters/README.md](adapters/README.md#sending-to-ditto)) |
 | Carried over Aster (Defense Unicorns' offline-first mesh): CoT and ZMeta published on one Aster node with no peer in reach arrive byte for byte on another, checked in CI; no adapter needed | Working, see [docs/aster.md](docs/aster.md) |
 | Semantic checks, harness CLI and full evidence report | Planned |
 
