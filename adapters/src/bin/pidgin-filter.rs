@@ -1,5 +1,5 @@
 //! `pidgin-filter --adapter <id> --registry <file> --context <file> [--forward udp:<host:port>]
-//!  (<file-or-dir>... | --listen udp:<host:port>) [--config <file>]`
+//!  (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]`
 //!
 //! Malformed? No passage. Checks every source unit the way Pidgin's ingest does (the adapter's
 //! decode, then the core's boundary validation) and lets a unit through only when every record
@@ -7,7 +7,8 @@
 //! With `--forward`, passed units go out as UDP datagrams to that address: live, the passed
 //! units of each datagram leave together in one datagram, in order; from files, one datagram
 //! per file. Live, each datagram is cut into units as `pidgin-tak --listen` cuts it (a MAVLink
-//! datagram into its frames).
+//! datagram into its frames); `--listen serial:<port>` reads a MeshCore companion radio, one
+//! unit per packet it hears, as in `pidgin-tak`.
 //!
 //! Stdout has one line per blocked unit, `{"input", "reasons": [...]}` (live, also
 //! `received_at` and the unit's bytes as `hex`), and a totals line,
@@ -43,7 +44,7 @@ use serde_json::{Value, json};
 use flags::Flags;
 use live::{Listener, hex, units};
 
-const USAGE: &str = "usage: pidgin-filter --adapter <id> --registry <file> --context <file> [--forward udp:<host:port>] (<file-or-dir>... | --listen udp:<host:port>) [--config <file>]";
+const USAGE: &str = "usage: pidgin-filter --adapter <id> --registry <file> --context <file> [--forward udp:<host:port>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
 const FLAGS: Flags = Flags {
     usage: USAGE,
     names: &["--adapter", "--registry", "--context", "--forward", "--listen", "--config"],
@@ -158,13 +159,9 @@ impl Filter<'_> {
         let mut feed = Listener::bind(addr, self.adapter.id())?;
         let (mut printed, mut last) = (Totals::default(), std::time::Instant::now());
         loop {
-            if let Some((at, peer, bytes)) = feed.next()? {
+            if let Some((at, from, bytes)) = feed.next()? {
                 let ctx = Context { received_at: Tri::Present(at), ..ctx.clone() };
-                self.datagram(
-                    json!({"input": format!("udp:{peer}"), "received_at": at}),
-                    &units(self.adapter, &bytes),
-                    &ctx,
-                )?;
+                self.datagram(json!({"input": from, "received_at": at}), &units(self.adapter, &bytes), &ctx)?;
             }
             if self.totals != printed && last.elapsed().as_secs() >= 1 {
                 self.totals.print()?;
