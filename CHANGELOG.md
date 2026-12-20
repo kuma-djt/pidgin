@@ -4,6 +4,7 @@ Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG
 
 ## Unreleased
 
+- **Pidgin output over Aster.** CoT and ZMeta from every feed, published on one [Aster](https://github.com/defenseunicorns/aster) node while it has no peer, arrive unchanged and signed by that node on another, proven on two real Aster nodes in CI. Aster carries any bytes, so this needs no adapter: [docs/aster.md](docs/aster.md) has the field mapping and a publish recipe with `asterctl`.
 - **MAVLink positions carry the drone's own time.** Each GLOBAL_POSITION_INT is dated from the same autopilot's latest SYSTEM_TIME earlier in the feed, from files as live, so ATAK shows when the drone reported the position, not when Pidgin received it. With no SYSTEM_TIME, a time of 0 or a reboot, the time stays unknown and the receive time is used, as before. Every MAVLink record ID changes with the field table.
 - **Malformed? No passage.** `pidgin-filter` checks every message on a live UDP feed the way Pidgin's ingest does, forwards the ones that pass unchanged, and blocks the rest before they cross the network, with a line per blocked message and running totals by reason. See [docs/edge-filter.md](docs/edge-filter.md).
 
