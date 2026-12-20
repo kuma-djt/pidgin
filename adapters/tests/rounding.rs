@@ -98,11 +98,12 @@ fn within(a: f64, b: f64, bound: f64) -> bool {
 }
 
 /// What a reader gets back for `pointer` in record `record`: the rounded value if reported.
+/// An absent course goes with a speed of 0, whose components are 0 at any angle, so it reads as 0.
 fn read_back(rounded: &[Rounded], env: &Envelope, record: usize, pointer: &str) -> f64 {
     rounded
         .iter()
         .find(|r| r.record == record && r.pointer == pointer)
-        .map_or_else(|| *slot(&mut env.clone(), pointer).expect("present"), |r| r.written.expect("written"))
+        .map_or_else(|| slot(&mut env.clone(), pointer).map_or(0.0, |v| *v), |r| r.written.expect("written"))
 }
 
 proptest! {
