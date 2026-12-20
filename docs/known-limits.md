@@ -20,9 +20,11 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Node advertisements only.** A MeshCore node shares its position in its advertisement, which it floods on its own schedule or when its owner sends one. Messages, channel traffic and telemetry are encrypted or carry no position, and are quarantined as not mapped.
 - **The position is what the node was told.** A repeater's position is typed in by its owner; a handheld's comes from its GPS only when location sharing is on. 0, 0 (no location set) and no location are sent as unknown, so TAK refuses them.
 - **The time is the node's own clock.** MeshCore's clock starts at 2024-05-15T10:52:31Z until a phone or GPS sets it, so a node never set reports a time in 2024; ATAK shows that event as stale.
-- **No name on the map yet.** The node's name is carried in the record, but the TAK event's `uid` is `meshcore:<public key>` and no callsign is sent.
+- **The name is the node's own.** The TAK callsign is whatever name the node's owner gave it, and two nodes can share a name; the event's `uid`, `meshcore:<public key>`, tells them apart. A name holding a control character is not sent as a callsign (XML cannot hold it) but stays in the record.
 - **A signature proves the key, not the person.** A position signed by a node's key came from whoever holds that key. Pidgin does not yet know which keys belong to whom; an allow list of keys is not built.
-- **Packets in, one per UDP datagram.** Bridge the KISS modem's serial frames to UDP yourself; there is no serial or KISS input yet.
+- **One radio on USB serial, or packets over UDP.** `--listen serial:<port>` reads a radio running MeshCore's USB companion firmware ([docs/meshcore-radio.md](meshcore-radio.md)); `--listen udp:` takes one packet per datagram. No KISS modem, Bluetooth or Wi-Fi companion input.
+- **Only what the companion radio passes on.** The firmware hands the host a heard packet only when it fits its 176-byte serial frame with three bytes of signal data, so an advertisement over 173 bytes (one that has crossed many repeaters on wide path hashes) never reaches Pidgin.
+- **Tested on a pseudo-terminal, not a radio.** CI plays the companion's serial stream from MeshCore's source; no real radio has been read yet. The Windows serial path (`mode`, `\\.\COM3`) is not run in CI at all.
 
 ## The edge filter
 
@@ -30,7 +32,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **A message passes whole or not at all.** An ADS-B `aircraft.json` document with one bad aircraft is blocked entirely, not trimmed.
 - **It checks form and range, not truth.** A well-formed, in-range position that is wrong still passes. Checks against physics and other feeds are planned, not built.
 - **Source authentication on MeshCore only.** A MeshCore advertisement passes only if its Ed25519 signature verifies. Nothing else checks who sent a message; signed MAVLink frames are blocked, not verified.
-- **UDP in, UDP out.** Live mode reads and forwards UDP datagrams only.
+- **UDP in, UDP out.** Live mode reads UDP datagrams, or a MeshCore radio on USB serial, and forwards UDP datagrams only.
 - **Datagrams are dropped, and counted, when it falls behind**, as in `pidgin-tak --listen` (above).
 
 ## Markings

@@ -18,6 +18,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run, sent as MAVLink and as KLV; MSL altitudes reach ATAK as height above the ellipsoid when the feed's geoid (EGM96) is declared | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
 | Edge filter: blocks malformed messages before they cross the network and counts what it blocked and why; passed messages go on unchanged (`pidgin-filter`) | Alpha, see [docs/edge-filter.md](docs/edge-filter.md) |
 | Live MAVLink over UDP into TAK in one command (`pidgin-tak --config`) | Alpha, see the [quickstart](docs/quickstart.md) and [known limits](docs/known-limits.md) |
+| A MeshCore radio on USB serial into TAK, node names as callsigns (`pidgin-tak --listen serial:`) | Alpha, proven in CI on a pseudo-terminal, no real radio yet; see the [MeshCore quickstart](docs/meshcore-radio.md) |
 | Release binaries: static Linux x86-64 and ARM64 (Raspberry Pi), macOS ARM64, Windows x86-64, each built, tested and run in CI | Ready to cut, see [docs/releasing.md](docs/releasing.md) |
 | ZMeta egress: every feed to ZMeta observation events, accepted by ZMeta's own validator in CI | Working, `pidgin-zmeta` ([adapters/README.md](adapters/README.md#sending-to-zmeta)) |
 | Ditto egress: every feed to Ditto documents in the format of Ditto's own CoT library (`ditto_cot`), checked against its schemas and outside decoders in CI, so Ditto peers (ATAK through Ditto included) sync the same positions TAK gets. Pidgin writes the documents; a Ditto peer inserts them. Ditto's closed SDK is not linked | Alpha, `pidgin-ditto` ([adapters/README.md](adapters/README.md#sending-to-ditto)) |
@@ -37,7 +38,7 @@ The runtime is **deterministic**: same input, same bytes out. No model, no clock
 
 ## Try it
 
-To put a MAVLink drone on a TAK Server, follow the [quickstart](docs/quickstart.md); it starts from a prebuilt binary, a Raspberry Pi included.
+To put a MAVLink drone on a TAK Server, follow the [quickstart](docs/quickstart.md); it starts from a prebuilt binary, a Raspberry Pi included. For a MeshCore LoRa mesh, plug in one radio and follow the [MeshCore quickstart](docs/meshcore-radio.md).
 
 To block malformed messages at the edge before they cross the network, see [docs/edge-filter.md](docs/edge-filter.md).
 
@@ -63,7 +64,7 @@ adapters/   one per public format: AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV
 tak/        pidgin-tak: sends to a TAK Server over TLS, from files or a live UDP feed
 examples/   ready-to-run configs (MAVLink to TAK, edge filter)
 fixtures/   test inputs with expected outcomes and a provenance manifest
-docs/       standing rules, PR gate, quickstart, edge filter, known limits, releasing
+docs/       standing rules, PR gate, quickstarts (MAVLink, MeshCore radio), edge filter, known limits, releasing
 ```
 
 ## Ground rules
