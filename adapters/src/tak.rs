@@ -2,8 +2,9 @@
 //!
 //! An envelope that came from CoT goes back out as the CoT adapter rebuilds it, so a TAK user
 //! sees the event as its source wrote it. Any other envelope becomes a new event built from
-//! its primitives alone, never from `payload.raw_b64` or extensions, so a field held at
-//! release cannot leak through the raw bytes. Every event carries a `<__pidgin>` element in
+//! its primitives alone, never from `payload.raw_b64`, so a field held at release cannot leak
+//! through the raw bytes; the one extension read is a track's name, as its callsign, from the
+//! released envelope (`CALLSIGNS`). Every event carries a `<__pidgin>` element in
 //! `<detail>`: the record ID, the source system, the record's marking, every field marking,
 //! the fields withheld at release, and what CoT cannot hold (an unknown speed, an altitude that
 //! is not HAE). Nothing is dropped without being named there. An MSL altitude becomes `hae` only
@@ -47,6 +48,11 @@ const TRACK_TYPES: &[(&str, &str)] = &[
     ("mavlink", "a-u-A"),
     ("meshcore", "a-u-G"),
 ];
+
+/// The extension that holds the name a source gives its track, shown in TAK as the callsign
+/// (`<contact callsign>`): a MeshCore node's own name. Read from the released envelope, so a
+/// name held at release is not there to show.
+const CALLSIGNS: &[(&str, &str)] = &[("meshcore", "/app_data/name")];
 
 /// What became of one record of a source unit on its way to TAK.
 pub type Sent = crate::Sent<String>;
@@ -172,6 +178,16 @@ fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reas
             }
         }
         out.push_str("/>");
+    }
+    let callsign = CALLSIGNS
+        .iter()
+        .find(|(s, _)| *s == env.source.system)
+        .and_then(|(_, p)| build::ext(env, p))
+        .and_then(Value::as_str)
+        // XML 1.0 cannot hold a control character, even escaped; such a name stays in the record.
+        .filter(|n| !n.is_empty() && !n.chars().any(|c| c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}')));
+    if let Some(name) = callsign {
+        out.push_str(&format!("<contact callsign='{}'/>", escape(name)));
     }
     out.push_str(tag);
     out.push_str("</detail></event>");

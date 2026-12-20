@@ -143,7 +143,11 @@ def compare(where, adapter, exp, doc, ctx, units):
     if record.get("marking") != ctx["marking"]:
         out.append(f"D3 {where}: marking in Ditto {record.get('marking')}, record marking {ctx['marking']}")
     sent = set(exp["detail"]) if adapter == "cot" else set()
-    allowed = sent | {"__pidgin", "track"} if adapter != "cot" else sent | {"__pidgin"}
+    allowed = sent | {"__pidgin", "track", "contact"} if adapter != "cot" else sent | {"__pidgin"}
+    if adapter != "cot":
+        got = (r.get("contact") or {}).get("callsign")
+        if got != exp["callsign"] or doc.get("e") != (exp["callsign"] or ""):
+            out.append(f"D2 {where}: callsign in Ditto {got!r} (e {doc.get('e')!r}), source name {exp['callsign']!r}")
     if set(r) - allowed:
         out.append(f"D3 {where}: detail in Ditto the source did not send: {sorted(set(r) - allowed)}")
     if sent - set(r):
