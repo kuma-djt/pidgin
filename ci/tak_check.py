@@ -380,7 +380,8 @@ def check(a):
                         if not events.get(rid):
                             ev = takproto.functions.xml2message(r["event"].encode()).cotEvent
                             fail.append(f"C1 {unit['input']}#{i}: sent record {rid} did not reach TAK once per send "
-                                        f"(uid {ev.uid}, start {ev.startTime} ms, unit {unit.get('hex', '')})")
+                                        f"(uid {ev.uid}, start {ev.startTime} ms, unit {unit.get('hex', '')}; "
+                                        f"its record ID is in the readback bytes {stream.count(rid.encode())} time(s))")
                             continue
                         fail += compare(f"{unit['input']}#{i}", adapter, expected[i], events[rid].pop(), marking, unit_ctx,
                                         a.geoid_dir)

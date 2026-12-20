@@ -21,6 +21,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | A MeshCore radio on USB serial into TAK, node names as callsigns (`pidgin-tak --listen serial:`) | Alpha, proven in CI on a pseudo-terminal, no real radio yet; see the [MeshCore quickstart](docs/meshcore-radio.md) |
 | Release binaries: static Linux x86-64 and ARM64 (Raspberry Pi), macOS ARM64, Windows x86-64, each built, tested and run in CI | Ready to cut, see [docs/releasing.md](docs/releasing.md) |
 | ZMeta egress: every feed to ZMeta observation events, accepted by ZMeta's own validator in CI | Working, `pidgin-zmeta` ([adapters/README.md](adapters/README.md#sending-to-zmeta)) |
+| Ditto egress: every feed to Ditto documents in the format of Ditto's own CoT library (`ditto_cot`), checked against its schemas and outside decoders in CI, so Ditto peers (ATAK through Ditto included) sync the same positions TAK gets. Pidgin writes the documents; a Ditto peer inserts them. Ditto's closed SDK is not linked | Alpha, `pidgin-ditto` ([adapters/README.md](adapters/README.md#sending-to-ditto)) |
 | Semantic checks, harness CLI and full evidence report | Planned |
 
 Phase 2 (a mapping compiler and cache) starts only if Phase 1 finds a taker.

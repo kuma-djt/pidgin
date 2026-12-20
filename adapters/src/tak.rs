@@ -17,7 +17,7 @@
 
 use pidgin_core::envelope::Marking;
 use pidgin_core::{Egress, Envelope, Instant, Reason, ReasonCode, Registry, Tri};
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use crate::build::{self, reason};
 use crate::cot::{Cot, UNKNOWN, escape};
@@ -236,6 +236,30 @@ fn pidgin_element(env: &Envelope, target: Target) -> String {
     }
     out.push_str("</__pidgin>");
     out
+}
+
+/// The record's provenance and markings as JSON, for targets that carry JSON beside the
+/// event (ZMeta's extensions, Ditto's detail map): record ID, source system, the record's
+/// marking, what the target cannot tell apart (unknown or absent), every field marking and
+/// the fields withheld at release, as they are in the envelope.
+pub(crate) fn provenance(env: &Envelope) -> Map<String, Value> {
+    let (unknown, absent) = unrepresented(env);
+    let mut record = Map::new();
+    record.insert("record_id".into(), json!(env.record_id));
+    record.insert("source".into(), json!(env.source.system));
+    record.insert("marking".into(), json!(env.releasability));
+    for (key, list) in [("unknown", unknown), ("absent", absent)] {
+        if !list.is_empty() {
+            record.insert(key.into(), json!(list));
+        }
+    }
+    if !env.field_markings.is_empty() {
+        record.insert("field_markings".into(), json!(env.field_markings));
+    }
+    if !env.withheld.is_empty() {
+        record.insert("withheld".into(), json!(env.withheld));
+    }
+    record
 }
 
 /// Primitives CoT cannot tell apart, as (unknown, absent) pointers. CoT has no unknown or
