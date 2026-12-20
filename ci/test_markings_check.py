@@ -5,7 +5,9 @@ Run from the repository root: python3 -m unittest ci/test_markings_check.py
 
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -77,6 +79,30 @@ class Compare(unittest.TestCase):
             return json.dumps({"evidence": {"held": held}, "records": [{"input": "v.json", "outcome": "released"}]})
 
         self.assertEqual(len(diff(release(False), release(True))[0]), 1)
+
+
+
+class Adapters(unittest.TestCase):
+    def test_an_adapter_new_on_the_pr_is_not_run_on_main(self):
+        # main's pidgin-adapt refuses an adapter it does not know, which would stop the whole check.
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as repo:
+            os.chdir(repo)
+            try:
+                def commit(adapter):
+                    os.makedirs(f"fixtures/adapters/{adapter}/in")
+                    open(f"fixtures/adapters/{adapter}/in/x.bin", "w").close()
+                    subprocess.run(["git", "add", "."], check=True)
+                    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", adapter],
+                                   check=True)
+
+                subprocess.run(["git", "init", "-q"], check=True)
+                commit("ais")
+                commit("meshcore")
+                self.assertEqual(markings_check.adapters(), ["ais", "meshcore"])
+                self.assertEqual(markings_check.adapters("HEAD~1"), ["ais"])
+            finally:
+                os.chdir(cwd)
 
 
 if __name__ == "__main__":

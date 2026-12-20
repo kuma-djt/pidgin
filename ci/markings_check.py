@@ -40,14 +40,14 @@ COT_MARKING = re.compile(r"<(?:field_)?marking\b[^>]*>|\bwithheld='[^']*'")
 NOT_OUT = {"quarantined", "refused"}
 
 
-def runs():
+def runs(adapters):
     """(name, binary, arguments) for every run, inputs taken from this tree."""
     conformance = ["fixtures/conformance", "spec/v0/examples/envelope.valid.json"]
     out = [("admit", "pidgin-admit", ["--registry", REG, *conformance])]
     for partner, scheme in [("SYL", "SYLDAVIA"), ("RUR", "RURITANIA")]:
         out.append((f"release-{partner}", "pidgin-release",
                     ["--registry", REG, "--partner", partner, "--scheme", scheme, *conformance]))
-    for adapter in sorted(os.path.basename(os.path.dirname(d)) for d in glob.glob("fixtures/adapters/*/in")):
+    for adapter in adapters:
         inputs = [f"fixtures/adapters/{adapter}/in", *glob.glob(f"fixtures/public/{adapter}")]
         for ctx, path in CONTEXTS.items():
             common = ["--adapter", adapter, "--registry", REG, "--context", path]
@@ -115,9 +115,17 @@ def compare(base, head):
     return diffs, only
 
 
-def run_all(bindir):
+def adapters(base=None):
+    """Adapters with fixtures in this tree, or in commit `base`: main's build knows only those."""
+    if base is None:
+        return sorted(os.path.basename(os.path.dirname(d)) for d in glob.glob("fixtures/adapters/*/in"))
+    tree = pr_gate.git("ls-tree", "-d", "--name-only", f"{base}:fixtures/adapters").split()
+    return [a for a in adapters() if a in tree]
+
+
+def run_all(bindir, adapters):
     out = {}
-    for name, binary, args in runs():
+    for name, binary, args in runs(adapters):
         p = subprocess.run([os.path.join(bindir, binary), *args], capture_output=True, text=True)
         if p.returncode != 0:
             sys.exit(f"{name}: {binary} exited {p.returncode}: {p.stderr.strip()}")
@@ -132,10 +140,10 @@ def main():
     ap.add_argument("--base", required=True, help="base commit, to see which files the PR changes")
     args = ap.parse_args()
 
-    base, head = run_all(args.base_bin), run_all(args.head_bin)
+    base, head = run_all(args.base_bin, adapters(args.base)), run_all(args.head_bin, adapters())
     lines, total, compared = [], 0, 0
-    for name in base:
-        diffs, only = compare(base[name], head[name])
+    for name in head:
+        diffs, only = compare(base.get(name, {}), head[name])
         compared += sum(1 for f in head[name].values() if f["result"] not in NOT_OUT)
         total += len(diffs)
         for (inp, n), b, h in diffs:
@@ -144,7 +152,7 @@ def main():
             lines.append(f"- `{name}`: {k} record(s) sent or held {what}, not compared")
     logic = sorted(p for p in pr_gate.changed_paths(args.base) if re.search(pr_gate.MARKINGS, p))
 
-    report = [f"## Markings unchanged\n\n{len(base)} runs, {compared} records sent or held, {total} differ from main."]
+    report = [f"## Markings unchanged\n\n{len(head)} runs, {compared} records sent or held, {total} differ from main."]
     report += lines
     if total and logic:
         report.append("\nThe PR changes marking logic, a hard stop: read the differences above before merging.\n")

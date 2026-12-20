@@ -128,8 +128,8 @@ class ReadsGit(unittest.TestCase):
                 os.chdir(cwd)
 
     def test_a_review_carries_over_a_merge_of_main_but_not_a_new_change(self):
-        def commit(path, text):
-            with open(path, "a", encoding="utf-8") as f:
+        def commit(path, text, mode="a"):
+            with open(path, mode, encoding="utf-8") as f:
                 f.write(text)
             pr_gate.git("add", path)
             pr_gate.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", path)
@@ -138,17 +138,19 @@ class ReadsGit(unittest.TestCase):
         def work():
             commit("main.txt", "1\n")
             pr_gate.git("checkout", "-q", "-b", "pr")
-            reviewed = commit("pr.txt", "a\n")
+            reviewed = commit("pr.txt", 'x = "a b"\n')
             pr_gate.git("checkout", "-q", "main")
             main = commit("main.txt", "2\n")
             pr_gate.git("checkout", "-q", "pr")
             pr_gate.git("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-edit", "main")
             updated = pr_gate.git("rev-parse", "HEAD").strip()
+            spaced = commit("pr.txt", 'x = "ab"\n', "w")
             pushed = commit("pr.txt", "b\n")
             review = [comment(state("completed", sha=reviewed))]
-            return (pr_gate.codex_status(review, updated, main), pr_gate.codex_status(review, pushed, main))
+            return [pr_gate.codex_status(review, c, main) for c in (updated, spaced, pushed)]
 
-        self.assertEqual(self.in_repo(work), ("completed", None))
+        # White space counts: inside a string it changes what the program holds (Codex on PR 16).
+        self.assertEqual(self.in_repo(work), ["completed", None, None])
 
     def test_unusual_file_names_keep_their_hard_stops(self):
         def work():

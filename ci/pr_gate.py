@@ -187,10 +187,11 @@ def check_threads(repo, number):
 def same_change(a, b, base):
     """Whether commits a and b make the same change to `base`'s history: true for a branch only
     brought up to date with main since a, false when either commit is missing or changes nothing
-    (a commit already in main makes no change, so it cannot vouch for one that does)."""
+    (a commit already in main makes no change, so it cannot vouch for one that does). White space
+    counts: it can change what a string holds."""
     def patch_id(commit):
         diff = git("diff", git("merge-base", base, commit).strip(), commit)
-        out = subprocess.run(["git", "patch-id", "--stable"], input=diff, capture_output=True, text=True).stdout
+        out = subprocess.run(["git", "patch-id", "--verbatim"], input=diff, capture_output=True, text=True).stdout
         return out.split()[:1]
 
     try:
