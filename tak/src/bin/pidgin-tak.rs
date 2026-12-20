@@ -1,6 +1,6 @@
 //! `pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id>
 //!  --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem>
-//!  --cert <pem> --key <pem>] (<file-or-dir>... | --listen udp:<host:port>) [--config <file>]`
+//!  --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]`
 //!
 //! Runs every input through ingest, release toward one partner, and the TAK mapping
 //! (`pidgin_adapters::tak`), and writes one JSON line per input to stdout, in sorted path
@@ -16,7 +16,9 @@
 //! the datagram is one unit), stamped with the time it arrived, and each unit's line also holds
 //! that time (`received_at`) and the unit's bytes (`hex`), so a quarantined unit keeps its
 //! source. Units are read in order, so a MAVLink feed's SYSTEM_TIME frames date the positions
-//! after them (`pidgin_adapters::mavlink::Clocks`), from files as live. With `--send`, it pings TAK at most once a second while events are unconfirmed and
+//! after them (`pidgin_adapters::mavlink::Clocks`), from files as live. `--listen serial:<port>`
+//! (`/dev/ttyUSB0`, `COM3`) reads a MeshCore companion radio on that serial port instead: each
+//! packet the radio hears is one unit, stamped when it arrived (`--adapter meshcore`). With `--send`, it pings TAK at most once a second while events are unconfirmed and
 //! prints `confirmed <n> events` to stderr on each answer.
 //!
 //! `--config <file>` reads flags from a JSON object, keys without the dashes
@@ -52,7 +54,7 @@ use serde_json::{Value, json};
 use flags::Flags;
 use live::{Listener, hex, units};
 
-const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen udp:<host:port>) [--config <file>]";
+const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
 const FLAGS: Flags =
     Flags { usage: USAGE, names: NAMES, files: &["--registry", "--context", "--ca", "--cert", "--key"] };
 const NAMES: &[&str] = &[
@@ -172,11 +174,11 @@ impl Feed<'_> {
         let mut counts = BTreeMap::new();
         let (mut confirmed, mut last_ping) = (0, std::time::Instant::now());
         loop {
-            if let Some((at, peer, bytes)) = feed.next()? {
+            if let Some((at, from, bytes)) = feed.next()? {
                 ctx.received_at = Tri::Present(at);
                 for unit in units(self.adapter, &bytes) {
                     ctx.mavlink_clocks.read(unit);
-                    let line = json!({"input": format!("udp:{peer}"), "received_at": at, "hex": hex(unit)});
+                    let line = json!({"input": from, "received_at": at, "hex": hex(unit)});
                     self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
                 }
             }
@@ -259,7 +261,7 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::mpsc;
 
-    use live::{BACKLOG, read};
+    use live::{BACKLOG, companion, read};
 
     /// The fixtures are single frames written by pymavlink's encoder (ci/mavlink/fixtures.py).
     /// Back to back in one datagram, every whole frame comes out as it went in, signed or not,
@@ -287,14 +289,49 @@ mod tests {
         assert_eq!(units(mavlink, b"\xfd\x40"), vec![b"\xfd\x40".as_slice()]);
     }
 
+    /// A frame as MeshCore's ArduinoSerialInterface::writeFrame writes it: `>`, the length
+    /// little-endian, the frame.
+    fn frame(body: &[u8]) -> Vec<u8> {
+        [&b">"[..], &(body.len() as u16).to_le_bytes(), body].concat()
+    }
+
+    /// A companion radio's stream: boot text, a `PUSH_CODE_ADVERT` (0x80, the key alone), a
+    /// stray `>` with no length a frame can have, then the over-the-air advertisement in a
+    /// `PUSH_CODE_LOG_RX_DATA` frame (MyMesh::logRxRaw: 0x88, SNR times 4, RSSI, the packet).
+    /// However the bytes come off the port, one at a time or all at once, the packet comes out
+    /// once, whole, and every other byte is counted.
+    #[test]
+    fn a_companion_stream_gives_each_heard_packet_whatever_the_reads() {
+        let file =
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/public/meshcore/meshcore-decoder-readme-advert.bin");
+        let packet = fs::read(file).unwrap();
+        let heard = frame(&[&[0x88, 0x28, 0xA6][..], &packet].concat());
+        let other = [&b"boot ok\r\n"[..], &frame(&[0x80; 33]), b">\x00\x00", b">\xff\x01"].concat();
+        let stream = [&other[..], &heard, b">\x10"].concat();
+        for chunk in [1, 7, stream.len()] {
+            let (mut buf, mut packets, mut skipped) = (Vec::new(), Vec::new(), 0);
+            for piece in stream.chunks(chunk) {
+                buf.extend_from_slice(piece);
+                let (p, n) = companion(&mut buf);
+                packets.extend(p);
+                skipped += n;
+            }
+            assert_eq!(packets, vec![packet.clone()], "reads of {chunk}");
+            assert_eq!(skipped, other.len() as u64, "reads of {chunk}");
+            assert_eq!(buf, b">\x10", "a frame not yet whole waits for the next read");
+        }
+    }
+
     /// The shipped examples name only real flags, and their registry and context exist.
     #[test]
     fn the_example_configs_read() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/mavlink-to-tak");
-        for name in ["dry-run.json", "mavlink-to-tak.json"] {
-            let flags: BTreeMap<_, _> = FLAGS.config(&dir.join(name)).unwrap().into_iter().collect();
-            assert_eq!(flags["--adapter"], "mavlink");
-            assert!(Path::new(&flags["--registry"]).is_file() && Path::new(&flags["--context"]).is_file());
+        for (adapter, example) in [("mavlink", "mavlink-to-tak"), ("meshcore", "meshcore-to-tak")] {
+            let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples").join(example);
+            for name in ["dry-run.json".to_owned(), format!("{example}.json")] {
+                let flags: BTreeMap<_, _> = FLAGS.config(&dir.join(name)).unwrap().into_iter().collect();
+                assert_eq!(flags["--adapter"], adapter);
+                assert!(Path::new(&flags["--registry"]).is_file() && Path::new(&flags["--context"]).is_file());
+            }
         }
     }
 
