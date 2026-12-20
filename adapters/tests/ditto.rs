@@ -133,10 +133,12 @@ fn detail_the_ditto_map_cannot_hold_whole_is_refused_never_cut() {
         "<detail><link uid='a'/><link uid='b'/></detail>",
         "<detail><remarks> padded </remarks></detail>",
         "<detail><a>text<b/></a></detail>",
+        "<detail label='important'><remarks>hi</remarks></detail>",
+        "<detail>message<remarks>hi</remarks></detail>",
     ] {
         let results = cot("a-f-G", detail, TimeUnits::Java);
         let [Sent::Refused { reasons, .. }] = results.as_slice() else { panic!("{detail}: {results:?}") };
-        assert!(reasons[0].path.starts_with("/event/detail/"), "{detail}: {reasons:?}");
+        assert!(reasons[0].path.starts_with("/event/detail"), "{detail}: {reasons:?}");
     }
 }
 

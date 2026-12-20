@@ -200,6 +200,14 @@ fn from_event(env: &Envelope, xml: &str, target: &Target) -> Result<Value, Reaso
         ));
     }
 
+    // r is a map of <detail>'s children: nothing holds attributes or text on <detail> itself.
+    if detail.is_some_and(|d| !d.attrs.is_empty() || !d.text.trim().is_empty()) {
+        return Err(reason(
+            ReasonCode::NotAllowedValue,
+            "/event/detail",
+            "a Ditto CoT document has no field for attributes or text on <detail> itself",
+        ));
+    }
     let mut r = Map::new();
     let mut record = provenance(env);
     for child in detail.map_or(&[][..], |d| &d.children[..]) {
