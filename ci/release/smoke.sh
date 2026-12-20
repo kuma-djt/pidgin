@@ -10,8 +10,10 @@
 # 2. pidgin-tak sends over TLS with a client certificate to ci/tak/stand_in.py, from files and
 #    live over UDP (--listen), and the stand-in counts every event sent. The real TAK Server
 #    proof is the `tak` job; this proves TLS and the ping wait work in each build.
+# 3. On Linux and macOS, pidgin-tak --listen serial: reads a MeshCore companion radio played on
+#    a pseudo-terminal by ci/meshcore/companion.py.
 set -euo pipefail
-trap 'tail -n 20 "$work"/stand-in.log "$work"/live.log 2> /dev/null || true' ERR
+trap 'tail -n 20 "$work"/stand-in.log "$work"/live.log "$work"/serial.log 2> /dev/null || true' ERR
 pkg=$1
 work=$2  # relative, so Git Bash on Windows hands native programs paths they can read
 mkdir -p "$work"
@@ -86,3 +88,26 @@ gap = max(b - a for a, b in zip(t, t[1:]))
 print(f"largest gap between arrivals: {gap:.3f} s")
 sys.exit(0 if len(t) == int(sys.argv[2]) and gap < 1 else "live: frames lost or stamped late while waiting on TAK")
 PY
+
+# A MeshCore companion radio on USB serial, played on a pseudo-terminal (none on Windows):
+# this build sets the port with the system's stty and reads every heard packet, in order.
+if [[ -z $ext ]]; then
+  python ci/meshcore/companion.py --wait "$work/serial.log" --out "$work/companion.json" \
+    fixtures/adapters/meshcore/in/*.bin > "$work/radio.log" 2>&1 &
+  radio=$!
+  for _ in $(seq 30); do [ -s "$work/radio.log" ] && break; sleep 1; done
+  # The quickstart's one command (docs/meshcore-radio.md), with the packaged example.
+  "$pkg/pidgin-tak" --config "$pkg/examples/meshcore-to-tak/dry-run.json" \
+    --listen "serial:$(head -n 1 "$work/radio.log")" > "$work/serial.jsonl" 2> "$work/serial.log" &
+  pid=$!
+  for _ in $(seq 60); do grep -q streamed "$work/radio.log" && break; sleep 1; done
+  sleep 2
+  kill $pid $radio
+  python - "$work/companion.json" "$work/serial.jsonl" <<'PY'
+import json, sys
+radio = json.load(open(sys.argv[1]))
+units = [l["hex"] for l in map(json.loads, open(sys.argv[2])) if "records" in l]
+print(f"serial: {len(radio['packets'])} packets heard, {len(units)} units out")
+sys.exit(0 if units == radio["packets"] else "serial: the units out are not the packets heard, in order")
+PY
+fi

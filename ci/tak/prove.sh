@@ -52,7 +52,7 @@ tak() {
     --key "$certs/sender.nopass.key" $(inputs "$1")
 }
 
-python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 120 --host 127.0.0.1 --port 8089 \
+python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 150 --host 127.0.0.1 --port 8089 \
   --server-name takserver --ca "$certs/ca.pem" --cert "$certs/listener.pem" --key "$certs/listener.nopass.key" \
   > "$work/listen.log" 2>&1 &
 listener=$!
@@ -115,7 +115,42 @@ if units != frames:
     sys.exit(f"live: {len(frames)} frames replayed, {len(units)} units out, not the same frames in order")
 PY
 
+# A MeshCore companion radio on USB serial, played on a pseudo-terminal by
+# ci/meshcore/companion.py from MeshCore's own frame format: boot text, the radio's other
+# frames and every packet it heard, into pidgin-tak --listen serial:, which sets the port with
+# stty, takes each heard packet as one unit and confirms with TAK.
+mc="$(ls fixtures/adapters/meshcore/in/*.bin fixtures/public/meshcore/*.bin)"
+python3 ci/meshcore/companion.py --wait "$work/serial.log" --out "$work/companion.json" $mc > "$work/radio.log" 2>&1 &
+radio=$!
+for _ in $(seq 30); do [ -s "$work/radio.log" ] && break; sleep 1; done
+"$bin" --adapter meshcore --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
+  --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
+  --key "$certs/sender.nopass.key" --listen "serial:$(head -n 1 "$work/radio.log")" \
+  > "$work/live-meshcore.jsonl" 2> "$work/serial.log" &
+pid=$!
+for _ in $(seq 60); do grep -q streamed "$work/radio.log" && break; sleep 1; done
+units() { grep -c '"records"' "$work/live-meshcore.jsonl" || true; }
+packets=$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["packets"]))' "$work/companion.json")
+for _ in $(seq 30); do [ "$(units)" -ge "$packets" ] && break; sleep 1; done
+sent=$(grep -o '"result":"sent"' "$work/live-meshcore.jsonl" | wc -l)
+for _ in $(seq 60); do grep -qx "confirmed $sent events" "$work/serial.log" && break; sleep 1; done
+kill $pid $radio
+echo "serial: $packets packets heard, $(units) units out, $sent sent; $(tail -n 1 "$work/serial.log")"
+grep -qx "confirmed $sent events" "$work/serial.log"
+# Every heard packet came out as one unit, the same bytes in the same order, and every other
+# byte on the line was counted as skipped: nothing lost, split, joined or made up.
+python3 - "$work/companion.json" "$work/live-meshcore.jsonl" <<'PY'
+import json, sys
+radio = json.load(open(sys.argv[1]))
+lines = [json.loads(line) for line in open(sys.argv[2])]
+units = [l["hex"] for l in lines if "records" in l]
+skipped = sum(l.get("skipped_bytes", 0) for l in lines)
+if units != radio["packets"] or skipped != radio["skipped"]:
+    sys.exit(f"serial: {len(radio['packets'])} packets and {radio['skipped']} other bytes written, "
+             f"{len(units)} units out and {skipped} bytes skipped, not the same")
+PY
+
 wait $listener
 python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx --geoid-dir "$geoid" \
-  --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) "mavlink=$work/live-mavlink.jsonl" \
+  --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) "mavlink=$work/live-mavlink.jsonl" "meshcore=$work/live-meshcore.jsonl" \
   --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)
