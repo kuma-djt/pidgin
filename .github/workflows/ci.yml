@@ -125,7 +125,7 @@ jobs:
         working-directory: .
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      BINS: --bin pidgin-admit --bin pidgin-release --bin pidgin-adapt --bin pidgin-tak --bin pidgin-zmeta
+      BINS: --bin pidgin-admit --bin pidgin-release --bin pidgin-adapt --bin pidgin-tak --bin pidgin-zmeta --bin pidgin-ditto
     steps:
       - uses: actions/checkout@v5
         with:
@@ -139,7 +139,7 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
           cargo build --manifest-path "$RUNNER_TEMP/base/core/Cargo.toml" --target-dir core/target --locked $BINS
           mkdir "$RUNNER_TEMP/base-bin"
-          cp core/target/debug/pidgin-{admit,release,adapt,tak,zmeta} "$RUNNER_TEMP/base-bin/"
+          cp core/target/debug/pidgin-{admit,release,adapt,tak,zmeta,ditto} "$RUNNER_TEMP/base-bin/"
           cargo build --manifest-path core/Cargo.toml --locked $BINS
       - name: Test the check
         run: python -m unittest ci/test_markings_check.py

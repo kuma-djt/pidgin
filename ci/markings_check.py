@@ -1,10 +1,11 @@
 """Markings unchanged: the marking on every output record is the same on the PR as on main.
 
 Runs every feed through both builds, on the PR's own inputs: pidgin-admit and pidgin-release
-over the conformance fixtures, and each adapter's fixtures through pidgin-adapt, pidgin-tak and
-pidgin-zmeta under three contexts (releasable, held, and an ST 0102 table loaded). For each
-record that leaves or is held in both builds it compares the result (sent, released or held),
-every marking it carries (envelope, CoT `<marking>` and `<field_marking>`, ZMeta extension),
+over the conformance fixtures, and each adapter's fixtures through pidgin-adapt, pidgin-tak,
+pidgin-zmeta and pidgin-ditto under three contexts (releasable, held, and an ST 0102 table
+loaded). For each record that leaves or is held in both builds it compares the result (sent,
+released or held), every marking it carries (envelope, CoT `<marking>` and `<field_marking>`,
+ZMeta extension, Ditto `__pidgin`),
 why it was held, and which fields were withheld (release evidence, CoT and ZMeta metadata).
 
 A difference fails the check unless the PR changes marking logic (pr_gate.MARKINGS), which is a
@@ -57,6 +58,9 @@ def runs(adapters):
                  [*common, *TOWARD, "--stale-after", "60", "--msl-geoid", "egm96", *inputs]),
                 (f"zmeta-{adapter}-{ctx}", "pidgin-zmeta",
                  [*common, *TOWARD, "--producer", "pidgin-ci", "--platform-id", "pidgin-ci", *inputs]),
+                (f"ditto-{adapter}-{ctx}", "pidgin-ditto",
+                 [*common, *TOWARD, "--stale-after", "60", "--msl-geoid", "egm96", "--peer-key", "pidgin-ci",
+                  "--time-units", "schema", *inputs]),
             ]
     return out
 
