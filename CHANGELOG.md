@@ -4,6 +4,7 @@ Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG
 
 ## Unreleased
 
+- **MeshCore radios over USB.** `pidgin-tak --listen serial:<port>` reads a MeshCore radio running the USB companion firmware, plugged into a Pi, Mac or Windows machine: every node advertisement it hears goes to TAK, named by the node's own name as its callsign. Pidgin only reads the radio. See [docs/meshcore-radio.md](docs/meshcore-radio.md).
 - **MeshCore radio positions into TAK and ZMeta.** A MeshCore node's advertisement (its key, position, name and clock, flooded over LoRa mesh) becomes a CoT event (`a-u-G`) or a ZMeta observation, checked on the official TAK Server and by ZMeta's validator in CI. Its Ed25519 signature is checked as MeshCore's firmware checks it, so a forged or altered position is quarantined, not shown.
 - **MAVLink positions carry the drone's own time.** Each GLOBAL_POSITION_INT is dated from the same autopilot's latest SYSTEM_TIME earlier in the feed, from files as live, so ATAK shows when the drone reported the position, not when Pidgin received it. With no SYSTEM_TIME, a time of 0 or a reboot, the time stays unknown and the receive time is used, as before. Every MAVLink record ID changes with the field table.
 - **Malformed? No passage.** `pidgin-filter` checks every message on a live UDP feed the way Pidgin's ingest does, forwards the ones that pass unchanged, and blocks the rest before they cross the network, with a line per blocked message and running totals by reason. See [docs/edge-filter.md](docs/edge-filter.md).
