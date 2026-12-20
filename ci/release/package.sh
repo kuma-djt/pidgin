@@ -14,9 +14,9 @@ for b in pidgin-tak pidgin-filter pidgin-zmeta pidgin-ditto pidgin-adapt pidgin-
   cp "core/target/$target/release/$b$ext" "$dir/"
 done
 cp README.md LICENSE CHANGELOG.md "$dir/"
-cp docs/quickstart.md docs/edge-filter.md docs/known-limits.md "$dir/docs/"
+cp docs/quickstart.md docs/meshcore-radio.md docs/edge-filter.md docs/known-limits.md "$dir/docs/"
 cp spec/v0/examples/registry.fictional.json "$dir/spec/v0/examples/"
-cp -r examples/mavlink-to-tak examples/edge-filter "$dir/examples/"
+cp -r examples/mavlink-to-tak examples/meshcore-to-tak examples/edge-filter "$dir/examples/"
 (cd core && python ../ci/release/third_party.py --target "$target" --out "../$dir/THIRD-PARTY-LICENSES.txt")
 # The binaries embed GeographicLib's EGM96 grid; its source and licence ride along.
 printf '\n' >> "$dir/THIRD-PARTY-LICENSES.txt"

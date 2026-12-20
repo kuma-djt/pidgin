@@ -72,6 +72,9 @@ def main(out):
         "location-not-set.bin": advert(4, T + 180, app_data(CHAT, 0, 0, name="RUR-NEW")),
         # Direct route, no name, south and west of the prime meridian and equator.
         "direct-no-name.bin": advert(5, T + 240, app_data(CHAT, -12_345_678, -98_765_432), route=2),
+        # A name with a bell character in it: valid UTF-8, so the node is taken, but XML cannot
+        # hold it, so TAK gets no callsign; the name stays in the record.
+        "name-with-control-character.bin": advert(8, T + 300, app_data(CHAT, 47_606_209, -122_332_071, name="RUR\x07BELL")),
     }
     good = files["chat-node-located.bin"]
     files["truncated.bin"] = good[:60]

@@ -1,0 +1,4 @@
+{
+  "received_at": {"$unknown": true},
+  "marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]}
+}

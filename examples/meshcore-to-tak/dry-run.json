@@ -1,0 +1,8 @@
+{
+  "adapter": "meshcore",
+  "registry": "../../spec/v0/examples/registry.fictional.json",
+  "context": "context.json",
+  "partner": "RUR",
+  "scheme": "RURITANIA",
+  "stale-after": 3600
+}

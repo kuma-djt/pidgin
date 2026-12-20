@@ -15,7 +15,7 @@ arrived (`received_at`); the check decodes those bytes and uses that time.
 The check fails (exit 1) unless, for every feed:
   C1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
      refused, and every record sent is relayed by TAK exactly once;
-  C2 TAK shows what the source said: identity, position, altitude, course, speed and time match
+  C2 TAK shows what the source said: identity, callsign, position, altitude, course, speed and time match
      the outside decode within the field's resolution, and what the source did not know or did
      not send, or gave against another reference, is named in <__pidgin>, never shown as a
      value. An MSL altitude, sent with the EGM96 geoid declared, keeps its MSL value in
@@ -35,6 +35,7 @@ import ssl
 import subprocess
 import sys
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -80,9 +81,9 @@ def listen(a):
 
 
 def expect(lat, lon, pos_tol, uid, hae=None, alt_state="absent", alt_tol=0.0, course=None, speed=None,
-           tol=1e-9, time_ms=None, observed="present"):
+           tol=1e-9, time_ms=None, observed="present", callsign=None):
     return dict(uid=uid, lat=lat, lon=lon, pos_tol=pos_tol, hae=hae, alt_state=alt_state, alt_tol=alt_tol,
-                course=course, speed=speed, tol=tol, time_ms=time_ms, observed=observed)
+                course=course, speed=speed, tol=tol, time_ms=time_ms, observed=observed, callsign=callsign)
 
 
 def decode_ais(raw):
@@ -276,11 +277,17 @@ def decode_klv(raw):
 def decode_meshcore(raw):
     # One packet per unit, read by ci/meshcore/read.py from MeshCore's documents, its signature
     # checked by cryptography's Ed25519. MeshCore gives no altitude, course or speed, and 0, 0
-    # means no location set.
+    # means no location set. The node's name is its callsign, unless XML 1.0 cannot hold it (a
+    # control character, U+FFFE or U+FFFF).
     a = meshcore.advert(raw)
-    if a is None or a["lat"] is None or (a["lat"], a["lon"]) == (0, 0):
-        return a and [expect(None, None, 0, f"meshcore:{a['public_key']}", time_ms=a["timestamp"] * 1000)]
-    return [expect(a["lat"] / 1e6, a["lon"] / 1e6, 1e-9, f"meshcore:{a['public_key']}", time_ms=a["timestamp"] * 1000)]
+    if a is None:
+        return None
+    uid, name = f"meshcore:{a['public_key']}", a["name"]
+    xml_safe = name and not any(unicodedata.category(c) == "Cc" or c in "\ufffe\uffff" for c in name)
+    if a["lat"] is None or (a["lat"], a["lon"]) == (0, 0):
+        return [expect(None, None, 0, uid, time_ms=a["timestamp"] * 1000)]
+    return [expect(a["lat"] / 1e6, a["lon"] / 1e6, 1e-9, uid, time_ms=a["timestamp"] * 1000,
+                   callsign=name if xml_safe else None)]
 
 
 DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
@@ -345,6 +352,8 @@ def check(a):
             with open(path) as f:
                 for line in f:
                     unit = json.loads(line)
+                    if "records" not in unit:
+                        continue  # a live feed's count of dropped datagrams or skipped serial bytes
                     recs = unit["records"]
                     expected = outside(adapter, unit, clocks)
                     # A live feed stamps each unit with the time it arrived.
@@ -438,7 +447,12 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
     want = {"scheme": marking["scheme"], "level": marking["level"], "rel_to": " ".join(marking.get("rel_to", [])) or None}
     if got != want:
         out.append(f"C3 {where}: marking at TAK {got}, record marking {want}")
-    allowed = SERVER_DETAIL | {"__pidgin"} | (set(exp["detail"]) if adapter == "cot" else {"track"})
+    if adapter != "cot":
+        contact = xml.find("detail/contact")
+        got = None if contact is None else contact.get("callsign")
+        if got != exp["callsign"]:
+            out.append(f"C2 {where}: callsign at TAK {got!r}, source name {exp['callsign']!r}")
+    allowed = SERVER_DETAIL | {"__pidgin"} | (set(exp["detail"]) if adapter == "cot" else {"track", "contact"})
     extra = {c.tag for c in xml.find("detail")} - allowed
     if extra:
         out.append(f"C3 {where}: detail elements at TAK that were not sent: {sorted(extra)}")
