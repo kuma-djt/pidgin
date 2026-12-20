@@ -186,14 +186,16 @@ def check_threads(repo, number):
 
 def same_change(a, b, base):
     """Whether commits a and b make the same change to `base`'s history: true for a branch only
-    brought up to date with main since a, false when either commit is missing."""
+    brought up to date with main since a, false when either commit is missing or changes nothing
+    (a commit already in main makes no change, so it cannot vouch for one that does)."""
     def patch_id(commit):
         diff = git("diff", git("merge-base", base, commit).strip(), commit)
         out = subprocess.run(["git", "patch-id", "--stable"], input=diff, capture_output=True, text=True).stdout
         return out.split()[:1]
 
     try:
-        return patch_id(a) == patch_id(b)
+        change = patch_id(a)
+        return bool(change) and change == patch_id(b)
     except subprocess.CalledProcessError:
         return False
 

@@ -4,8 +4,8 @@ Runs every feed through both builds, on the PR's own inputs: pidgin-admit and pi
 over the conformance fixtures, and each adapter's fixtures through pidgin-adapt, pidgin-tak and
 pidgin-zmeta under three contexts (releasable, held, and an ST 0102 table loaded). For each
 record that leaves or is held in both builds it compares the result (sent, released or held),
-every marking it carries (envelope, CoT `<marking>`, ZMeta extension), why it was held, and
-which fields were withheld.
+every marking it carries (envelope, CoT `<marking>` and `<field_marking>`, ZMeta extension),
+why it was held, and which fields were withheld (release evidence, CoT and ZMeta metadata).
 
 A difference fails the check unless the PR changes marking logic (pr_gate.MARKINGS), which is a
 hard stop: the maintainer reads the differences listed here and merges by hand. Records only
@@ -34,8 +34,9 @@ CONTEXTS = {
     "st0102": "ci/markings/context.st0102.json",
 }
 TOWARD = ["--partner", "RUR", "--scheme", "RURITANIA"]
-MARKING_KEYS = {"marking", "releasability", "field_markings"}
-COT_MARKING = re.compile(r"<marking\b[^>]*>")
+MARKING_KEYS = {"marking", "releasability", "field_markings", "withheld"}
+# CoT: the record's <marking>, each <field_marking pointer=...>, and <__pidgin withheld='...'>.
+COT_MARKING = re.compile(r"<(?:field_)?marking\b[^>]*>|\bwithheld='[^']*'")
 NOT_OUT = {"quarantined", "refused"}
 
 
@@ -61,7 +62,7 @@ def runs():
 
 
 def markings(value):
-    """Every marking inside a record, as sorted canonical JSON or CoT text."""
+    """Every marking and withheld-field list inside a record, as sorted canonical JSON or CoT text."""
     found = []
     if isinstance(value, dict):
         for k, v in value.items():

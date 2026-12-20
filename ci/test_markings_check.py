@@ -56,6 +56,21 @@ class Compare(unittest.TestCase):
         moved = {**env, "envelope": {"releasability": {"level": "OPEN"}, "field_markings": {"/space": {}}}}
         self.assertEqual(len(diff(json.dumps(env), json.dumps(moved))[0]), 1)
 
+    def test_cot_field_markings_and_withheld_fields_are_read(self):
+        field = "<marking level='OPEN'/><field_marking pointer='/space/position' level='{}'/>"
+        self.assertEqual(len(diff(tak(sent(field.format("OPEN"))), tak(sent(field.format("SEALED"))))[0]), 1)
+        record = "<__pidgin record_id='r1' withheld='{}'>"
+        moved = sent()
+        moved["event"] = moved["event"].replace("<__pidgin record_id='r1'>", record.format("/space/position"))
+        self.assertEqual(len(diff(tak(sent()), tak(moved))[0]), 1)
+
+    def test_zmeta_withheld_fields_are_read(self):
+        def zmeta(withheld):
+            ext = {"vendor.pidgin.record": {"marking": {"level": "OPEN"}, "withheld": withheld}}
+            return tak({"event": {"payload": {"extensions": ext}}, "result": "sent"})
+
+        self.assertEqual(len(diff(zmeta(["/space/position"]), zmeta([]))[0]), 1)
+
     def test_a_field_newly_withheld_by_release_is_a_difference(self):
         def release(withheld):
             held = [{"input": "v.json", "scope": "field", "path": "/space/position", "code": "c"}] if withheld else []
