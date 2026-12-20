@@ -269,6 +269,13 @@ jobs:
         run: |
           ci/tak/prove.sh core/target/release/pidgin-tak "$RUNNER_TEMP/takrun/certs/files" "$RUNNER_TEMP/prove" \
             "$RUNNER_TEMP/flight" "$RUNNER_TEMP/geoid"
+      - name: TAK Server found a how in every event
+        # TAK logs "cot2protoBuf failed to find CotEvent.how!" for each event it relays with no
+        # how (StreamingProtoBufHelper), and its federation refuses such an event.
+        run: |
+          log="$RUNNER_TEMP/takrun/logs/takserver-messaging.log"
+          test -s "$log"
+          if grep -n "failed to find CotEvent.how" "$log"; then exit 1; fi
       - name: The SITL flight into ZMeta, checked against pymavlink and ZMeta's validator
         run: |
           ci/zmeta/fetch.sh "$RUNNER_TEMP/zmeta"

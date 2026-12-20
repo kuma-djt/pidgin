@@ -5,7 +5,7 @@ pyais, libasterix, takproto, pymavlink, klvdata, ci/meshcore/read.py and the JSO
 Pidgin's output is only used to look up which source record a document claims to be (its
 r.__pidgin.record_id). Field meanings are those of ditto_cot's schema/common.schema.json at the
 pinned commit: _id and d the uid, j l i the point's lat, lon and hae, b n o the time, start and
-stale, w the type, r the detail.
+stale, w the type, p how the position was obtained, r the detail.
 
     ditto_check.py --ditto-cot DIR --context FILE --time-units schema|java|rust
                    --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
@@ -13,7 +13,7 @@ stale, w the type, r the detail.
 The check fails (exit 1) unless, for every feed:
   D1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
      refused, every refusal has a reason, and the document names its record;
-  D2 the document says what the source said: uid, position, altitude, course, speed and time
+  D2 the document says what the source said: uid, how (tak_check.HOW), position, altitude, course, speed and time
      match the outside decode within the field's resolution, the times read in the declared
      unit. An MSL altitude keeps its value and reference in r.__pidgin.altitude with the geoid
      named (hae = MSL + EGM96 is checked against GeographicLib in the TAK job, which writes the
@@ -35,7 +35,7 @@ from jsonschema import Draft7Validator
 from referencing import Registry, Resource
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tak_check import UNKNOWN, ms, outside  # noqa: E402
+from tak_check import HOW, UNKNOWN, ms, outside  # noqa: E402
 
 # Units per second of (b, n and o), as each Ditto reference reads them.
 UNITS = {"schema": (1_000, 1_000), "java": (1_000, 1_000_000), "rust": (1_000_000, 1_000_000)}
@@ -101,6 +101,10 @@ def compare(where, adapter, exp, doc, ctx, units):
 
     if doc.get("_id") != exp["uid"] or doc.get("d") != exp["uid"]:
         out.append(f"D2 {where}: _id {doc.get('_id')!r} and d {doc.get('d')!r} in Ditto, source uid {exp['uid']!r}")
+    how, how_absent = exp.get("how", HOW.get(adapter)), exp.get("how_absent", False)
+    if doc.get("p") != how or how_absent != ("/event/@how" in named("absent")):
+        out.append(f"D2 {where}: how (p) in Ditto {doc.get('p')!r}, r.__pidgin absent {named('absent')}; "
+                   f"source {how!r}, absent at the source: {how_absent}")
     near("lat (j)", doc.get("j"), exp["lat"], exp["pos_tol"])
     near("lon (l)", doc.get("l"), exp["lon"], exp["pos_tol"])
     if exp["alt_state"] == "present":
