@@ -11,7 +11,7 @@
       "title": "MeshCore payloads, node advertisement and its app data",
       "url": "https://github.com/meshcore-dev/MeshCore/blob/0ec908371c9e3e6c9244edff323990cfcf794a88/docs/payloads.md#node-advertisement"
     },
-    "schema_hash": "sha256:d228440cf5d58b12fb455502c60dd12769baeb53609fc2d6f29969ccdeb18b37"
+    "schema_hash": "sha256:824b28394c2efbfd27c648074c60303b85e1b1eb48414d33b190042757a38583"
   },
   "target": {
     "spec_version": "0.2.0"

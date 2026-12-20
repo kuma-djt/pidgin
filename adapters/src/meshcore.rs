@@ -146,7 +146,7 @@ const FIELDS: &[FieldRule] = &[
     FieldRule {
         pointer: "/timestamp",
         target: Target::Primitive("time.observed_at"),
-        meaning: "uint32, seconds since the Unix epoch on the node's own clock when it made the advertisement. The firmware's clock starts at 2024-05-15T20:52:31Z until something sets it, so a node never set reports a time after that",
+        meaning: "uint32, seconds since the Unix epoch on the node's own clock when it made the advertisement. The firmware's clock starts at 2024-05-15T10:52:31Z until something sets it, so a node never set reports a time after that",
         specials: &[],
     },
     FieldRule {
