@@ -643,6 +643,100 @@ fn scan_detail(b: &[u8], start: usize) -> Result<DetailScan, Reason> {
     Ok(DetailScan { end: s.i, tracks })
 }
 
+/// One element of a parsed CoT event: what other targets (Ditto) read it as.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Element {
+    pub name: String,
+    /// Attributes in document order, values with references replaced.
+    pub attrs: Vec<(String, String)>,
+    pub children: Vec<Element>,
+    /// Character data directly inside, CDATA included, references replaced; comments left out.
+    pub text: String,
+}
+
+/// The `<event>` element of an event this crate wrote (or any well-formed event under the
+/// same limits as the decoder: no DTD, nesting at most `MAX_DEPTH` deep).
+pub(crate) fn tree(b: &[u8]) -> Result<Element, Reason> {
+    let mut s = Scan { b, i: 0 };
+    let skip_misc = |s: &mut Scan<'_>| -> Result<(), Reason> {
+        loop {
+            s.ws();
+            let close = if s.starts("<?") {
+                "?>"
+            } else if s.starts("<!--") {
+                "-->"
+            } else {
+                return Ok(());
+            };
+            s.i = s.find(s.i + 2, close).ok_or_else(|| bad("", "unterminated declaration or comment"))? + close.len();
+        }
+    };
+    skip_misc(&mut s)?;
+    let root = element(&mut s, "", 1)?;
+    skip_misc(&mut s)?;
+    if s.i != b.len() {
+        return Err(bad("", "content after the root element"));
+    }
+    Ok(root)
+}
+
+fn element(s: &mut Scan<'_>, parent: &str, depth: usize) -> Result<Element, Reason> {
+    s.expect(b'<', parent, "an element")?;
+    let name = s.name(parent)?;
+    let path = format!("{parent}/{name}");
+    let (attrs, closed) = s.attrs(&path)?;
+    let mut el = Element {
+        name,
+        attrs: attrs.into_iter().map(|a| (a.name, a.value)).collect(),
+        children: Vec::new(),
+        text: String::new(),
+    };
+    if closed {
+        return Ok(el);
+    }
+    loop {
+        match s.peek() {
+            None => return Err(bad(&path, "the element is not closed")),
+            Some(b'<') if s.starts("</") => {
+                s.i += 2;
+                let end = s.name(&path)?;
+                s.ws();
+                s.expect(b'>', &path, "> after an end tag name")?;
+                if end != el.name {
+                    return Err(bad(&path, format!("</{end}> does not close <{}>", el.name)));
+                }
+                return Ok(el);
+            }
+            Some(b'<') if s.starts("<!--") => {
+                s.i = s.find(s.i + 4, "-->").ok_or_else(|| bad(&path, "unterminated comment"))? + 3;
+            }
+            Some(b'<') if s.starts("<![CDATA[") => {
+                let end = s.find(s.i + 9, "]]>").ok_or_else(|| bad(&path, "unterminated CDATA section"))?;
+                el.text.push_str(&text(&s.b[s.i + 9..end]));
+                s.i = end + 3;
+            }
+            Some(b'<') if s.starts("<!") || s.starts("<?") => {
+                return Err(reason(ReasonCode::NotAllowedValue, &path, "DTDs and processing instructions are refused"));
+            }
+            Some(b'<') => {
+                if depth >= MAX_DEPTH {
+                    return Err(reason(
+                        ReasonCode::OutOfRange,
+                        &path,
+                        format!("more than {MAX_DEPTH} levels of elements"),
+                    ));
+                }
+                el.children.push(element(s, &path, depth + 1)?);
+            }
+            Some(_) => {
+                let end = s.b[s.i..].iter().position(|&c| c == b'<').map_or(s.b.len(), |k| s.i + k);
+                el.text.push_str(&decode_refs(&s.b[s.i..end], &path)?);
+                s.i = end;
+            }
+        }
+    }
+}
+
 /// `<detail>` as carried: the element text with track@course and track@speed values cut out.
 #[derive(Debug, Clone)]
 struct Detail {
