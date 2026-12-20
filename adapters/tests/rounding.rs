@@ -76,6 +76,7 @@ fn half_step(adapter: &str, env: &Envelope, pointer: &str) -> Option<f64> {
         ("klv", ALT) => 19_900.0 / 65_535.0,
         ("mavlink", LAT | LON) => 1e-7,
         ("mavlink", ALT) => 1e-3,
+        ("meshcore", LAT | LON) => 1e-6,
         ("cot", _) => {
             let attr = match pointer {
                 LAT => "/event/point/@lat",
@@ -174,7 +175,7 @@ fn with(adapter: &str, pointer: &str) -> (Vec<Envelope>, usize) {
 /// The property above is not vacuous: each stepped adapter rounds and reports one value.
 #[test]
 fn each_stepped_adapter_reports_a_rounding() {
-    for adapter in ["ais", "cat062", "cot", "klv", "mavlink"] {
+    for adapter in ["ais", "cat062", "cot", "klv", "mavlink", "meshcore"] {
         let (mut envs, k) = with(adapter, LAT);
         let lat = slot(&mut envs[k], LAT).unwrap();
         *lat += 3e-11;

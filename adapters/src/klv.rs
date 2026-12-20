@@ -21,6 +21,7 @@ use pidgin_core::envelope::{Altitude, Course, Position, Space};
 use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
+use crate::bits::{hex, unhex};
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
 use crate::{Adapter, Context, Decoded, PublicSpec, st0102, velocity};
@@ -297,16 +298,6 @@ fn int(v: &[u8], signed: bool) -> i64 {
     let u = v.iter().fold(0u64, |a, &b| a << 8 | u64::from(b));
     let shift = 64 - 8 * v.len() as u32;
     if signed { ((u << shift) as i64) >> shift } else { u as i64 }
-}
-
-fn hex(v: &[u8]) -> String {
-    v.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn unhex(s: &str) -> Option<Vec<u8>> {
-    (s.len() % 2 == 0)
-        .then(|| (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect())
-        .flatten()
 }
 
 /// The pair of items at `a` and `b`, read as integers: both or neither, as ST 0601 sends them.

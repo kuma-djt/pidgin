@@ -19,7 +19,7 @@ use pidgin_core::envelope::{Altitude, Course, Position, Space};
 use pidgin_core::{Envelope, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
-use crate::bits::{BitReader, BitWriter};
+use crate::bits::{BitReader, BitWriter, hex, unhex};
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
 use crate::velocity;
@@ -549,17 +549,6 @@ struct Block {
     records: Vec<Rec>,
 }
 
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
-fn unhex(s: &str) -> Option<Vec<u8>> {
-    if s.len() % 2 != 0 || !s.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')) {
-        return None;
-    }
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()
-}
-
 /// Read one fixed-length item.
 fn read_fixed(name: &str, subs: &[(&'static str, K)], data: &[u8], p: &str) -> Result<Vec<(String, Raw)>, Reason> {
     let bits: usize = subs.iter().map(|(_, k)| kind_bits(*k)).sum();
@@ -1061,12 +1050,5 @@ mod tests {
         for subs in TRACK_STATUS {
             assert_eq!(subs.iter().map(|(_, k)| kind_bits(*k)).sum::<usize>(), 7);
         }
-    }
-
-    #[test]
-    fn hex_round_trips_and_rejects_upper_case() {
-        assert_eq!(unhex(&hex(&[0, 0xab, 0xff])), Some(vec![0, 0xab, 0xff]));
-        assert_eq!(unhex("AB"), None);
-        assert_eq!(unhex("abc"), None);
     }
 }

@@ -10,6 +10,7 @@
 | `cot` | One Cursor-on-Target `<event>` document | [MITRE CoT guide](https://www.mitre.org/sites/default/files/pdf/09_4937.pdf), CoT base-event and track schemas as published in [ATAK-CIV](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV) | [fields/cot.md](fields/cot.md) |
 | `klv` | One MISB ST 0601 UAS Datalink Local Set packet (the KLV metadata beside drone video): the platform's position, altitude, velocity and time; any other item carried as its bytes. A packet with its own Security Local Set (ST 0102) goes on only when the context's ST 0102 table maps it exactly to the ingest marking; one with no tail number or mission ID is quarantined | [MISB ST 0601](https://nsgreg.nga.mil/doc/view?i=5473), [MISB ST 0102](https://nsgreg.nga.mil/doc/view?i=5458) | [fields/klv.md](fields/klv.md) |
 | `mavlink` | One MAVLink 1 or MAVLink 2 frame carrying GLOBAL_POSITION_INT (#33), dated by the sender's latest SYSTEM_TIME (#2) earlier in the feed (`mavlink::Clocks`, read by `pidgin-tak` and `pidgin-zmeta`); any other message, or a signed frame, is quarantined with its reason | [MAVLink serialization](https://mavlink.io/en/guide/serialization.html), [GLOBAL_POSITION_INT](https://mavlink.io/en/messages/common.html#GLOBAL_POSITION_INT), [SYSTEM_TIME](https://mavlink.io/en/messages/common.html#SYSTEM_TIME) | [fields/mavlink.md](fields/mavlink.md) |
+| `meshcore` | One MeshCore packet as sent over the air (what MeshCore's KISS modem firmware hands its host) carrying a node advertisement: the node's key, clock, position and name. The Ed25519 signature is checked as the firmware checks it; a packet whose signature fails, or any other payload type, is quarantined with its reason | [MeshCore packet format](https://github.com/meshcore-dev/MeshCore/blob/0ec908371c9e3e6c9244edff323990cfcf794a88/docs/packet_format.md), [payloads](https://github.com/meshcore-dev/MeshCore/blob/0ec908371c9e3e6c9244edff323990cfcf794a88/docs/payloads.md#node-advertisement) | [fields/meshcore.md](fields/meshcore.md) |
 
 The Lattice SDK adapter is not built yet.
 
@@ -49,7 +50,7 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 | Envelope | CoT event |
 |---|---|
 | `identity.entity_id` | `uid` |
-| source `adsb`, `cat062`, `klv`, `mavlink` / `ais` | `type` `a-u-A` / `a-u-S` (unknown affiliation; never guessed) |
+| source `adsb`, `cat062`, `klv`, `mavlink` / `ais` / `meshcore` | `type` `a-u-A` / `a-u-S` / `a-u-G` (unknown affiliation; never guessed) |
 | `time.observed_at`, else `time.received_at` | `time`, `start` (observed_at named unknown in `<__pidgin>` when the second is used) |
 | `time.valid_until`, else observed + `--stale-after` | `stale` |
 | `space.position` | `point` `lat`, `lon`; no known position: refused |
@@ -83,6 +84,6 @@ Pidgin does not know the source's clock, so `timing_quality` is ZMeta's own degr
 
 ## Fixtures
 
-Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py); for KLV, klvdata's item encoders: [../ci/klv/fixtures.py](../ci/klv/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
+Each adapter's fixtures are in `fixtures/adapters/<id>/in/`, with the expected report for each in `fixtures/adapters/<id>/expected/`. They are synthetic, made by a generator written separately from the adapter (for MAVLink, pymavlink's own encoder: [../ci/mavlink/fixtures.py](../ci/mavlink/fixtures.py); for KLV, klvdata's item encoders: [../ci/klv/fixtures.py](../ci/klv/fixtures.py); for MeshCore, advertisements laid out from MeshCore's documents and signed with the `cryptography` package's Ed25519: [../ci/meshcore/fixtures.py](../ci/meshcore/fixtures.py)). Tests check every expected report, a lossless rate of 100% on every fixture that round-trips, and that every fixture has a manifest entry. CI runs `pidgin-adapt` twice over each adapter's fixtures and compares the output hashes.
 
 To regenerate expected reports, field docs and declaration hashes after a deliberate change, run the adapter tests with `PIDGIN_BLESS=1`, then read the diff.
