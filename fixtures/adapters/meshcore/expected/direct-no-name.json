@@ -4,13 +4,13 @@
   "outcomes": [
     {
       "outcome": "accepted",
-      "input_sha256": "67aacb55ea521455066becdaa4f2a48eaa7be57eae471b4c8a19dca744ae871e",
+      "input_sha256": "50a67421574c84ffab6bdca57d831f0be572531add74001022498dee5641cd93",
       "envelope": {
         "spec_version": "0.2.0",
-        "record_id": "01a27c26-19dc-76be-bce7-b1a95befed56",
+        "record_id": "01a27c26-19dc-7c04-abff-a7fde4d36301",
         "source": {
           "system": "meshcore",
-          "schema_hash": "sha256:8c48519bddf4b2fca8376a74a69b04cb32492752c88f719953675ea97b0df3e5"
+          "schema_hash": "sha256:d228440cf5d58b12fb455502c60dd12769baeb53609fc2d6f29969ccdeb18b37"
         },
         "mapping": {
           "id": "meshcore-to-pidgin",
@@ -48,7 +48,7 @@
           "chain": [
             {
               "step": "decode:meshcore",
-              "mapping_hash": "sha256:88595b427751d9a8e423467398e99efa26b2ca2bf69b46e4c5531d877b0d0172"
+              "mapping_hash": "sha256:c137bc99b40a219d9f6e2ce8b26a841b1fe59c50783fa4889acf051907400ae0"
             }
           ]
         },

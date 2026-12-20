@@ -75,6 +75,11 @@ def main(out):
     }
     good = files["chat-node-located.bin"]
     files["truncated.bin"] = good[:60]
+    # Someone moves the patrol 1 degree north and keeps its signature: it no longer verifies.
+    forged = bytearray(good)
+    lat_at = len(good) - len("RUR-PATROL-1") - 8
+    forged[lat_at:lat_at + 4] = struct.pack("<i", -32_865_143)
+    files["forged-position.bin"] = bytes(forged)
     files["latitude-out-of-range.bin"] = advert(6, T, app_data(CHAT, 90_000_001, 0))
     # 33 bytes of app data: the firmware signs and reads only 32.
     files["app-data-too-long.bin"] = advert(7, T, app_data(CHAT, 1, 1, name="X" * 24))

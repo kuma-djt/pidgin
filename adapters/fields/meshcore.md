@@ -22,7 +22,7 @@ Public sources:
 | `/path` | extensions | The hashes of the repeaters the packet has passed, as lower-case hex | `empty`: value. no hops: heard straight from the node |
 | `/public_key` | `identity.native_id` | The node's Ed25519 public key, 32 bytes, as lower-case hex: the node itself. identity.entity_id is meshcore:<key> | none |
 | `/timestamp` | `time.observed_at` | uint32, seconds since the Unix epoch on the node's own clock when it made the advertisement. The firmware's clock starts at 2024-05-15T20:52:31Z until something sets it, so a node never set reports a time after that | none |
-| `/signature` | extensions | Ed25519 signature, 64 bytes as lower-case hex, by the public key over the key, the timestamp and the app data | none |
+| `/signature` | extensions | Ed25519 signature, 64 bytes as lower-case hex, by the public key over the key, the timestamp and the app data | `does not verify`: quarantined. not signed by the key's holder, or changed since: the firmware drops it too |
 | `/app_data/flags` | extensions | Bits 0-3 the node type (1 chat, 2 repeater, 3 room server, 4 sensor); bit 4 location, bit 5 feature 1, bit 6 feature 2, bit 7 name present | none |
 | `/app_data/lat` | `space.position` | int32, latitude in millionths of a degree. MeshCore names no datum; read as WGS 84, as GPS gives it | `missing`: unknown. the location flag is clear: the node does not say where it is. space.position is unknown<br>`0 with lon 0`: unknown. the firmware sends 0, 0 when no location is set; space.position is unknown, never a point at 0, 0<br>`beyond 90000000`: quarantined. not a latitude |
 | `/app_data/lon` | `space.position` | int32, longitude in millionths of a degree | `beyond 180000000`: quarantined. not a longitude |

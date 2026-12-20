@@ -1,0 +1,18 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "2d99a2eadcaa8beb1e3667514c38da5dcede3a6be4fb538e4c73b3851b3fdeaf",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "2d99a2eadcaa8beb1e3667514c38da5dcede3a6be4fb538e4c73b3851b3fdeaf",
+      "raw_b64": "EQCKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXADJJWv5xqCABCvkKsFM5OMk23JhvB8x2AZfSH6A0TFkJHIw6e66qRJmjjkbfcVAbx9Xo6Qnf7NVBsaXAeygL29ReTgCkYmECv6sRwMJUlVSLVBBVFJPTC0x",
+      "reasons": [
+        {
+          "path": "/signature",
+          "code": "not_allowed_value",
+          "detail": "the signature does not verify against the public key over the key, the timestamp and the app data"
+        }
+      ]
+    }
+  ]
+}

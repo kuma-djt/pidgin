@@ -12,9 +12,15 @@
 //! the app data: flags, then the latitude and longitude in millionths of a degree, two reserved
 //! features and the node's name, each there only when its flag says so. All integers are
 //! little-endian.
+//!
+//! The signature is checked before anything is read from the app data, as the firmware checks
+//! it before taking an advertisement (ed25519-dalek, strict: a small-order key or a malleable
+//! signature fails too). A packet whose signature fails is quarantined: anyone can write a
+//! packet with someone else's key and position, only the key's holder can sign it.
 
 use std::collections::BTreeMap;
 
+use ed25519_dalek::{Signature, VerifyingKey};
 use pidgin_core::envelope::{Position, Space};
 use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri};
 use serde_json::Value;
@@ -147,7 +153,11 @@ const FIELDS: &[FieldRule] = &[
         pointer: "/signature",
         target: Target::Passthrough,
         meaning: "Ed25519 signature, 64 bytes as lower-case hex, by the public key over the key, the timestamp and the app data",
-        specials: &[],
+        specials: &[special(
+            "does not verify",
+            Means::Rejected,
+            "not signed by the key's holder, or changed since: the firmware drops it too",
+        )],
     },
     FieldRule {
         pointer: "/app_data/flags",
@@ -292,6 +302,16 @@ fn parse(src: &[u8]) -> Result<Advert, Vec<Reason>> {
             ReasonCode::OutOfRange,
             "/app_data",
             format!("{} bytes of app data; the firmware signs and reads only the first 32", app_data.len()),
+        );
+    }
+    let signed = [&public_key[..], &timestamp, app_data].concat();
+    let genuine = VerifyingKey::from_bytes(&public_key)
+        .and_then(|k| k.verify_strict(&signed, &Signature::from_bytes(&signature)));
+    if genuine.is_err() {
+        return fail(
+            ReasonCode::NotAllowedValue,
+            "/signature",
+            "the signature does not verify against the public key over the key, the timestamp and the app data".into(),
         );
     }
     let Some([flags]) = r.take() else { return short("/app_data/flags") };
@@ -524,5 +544,27 @@ impl Adapter for Meshcore {
         }
         out.extend(a.name.map(|n| ("/app_data/name".to_owned(), n)));
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The over-the-air advertisement (meshcore-decoder's README) with one bit of any byte of its
+    /// payload flipped: the key, the time, the signature or the app data. Every one is refused,
+    /// so no position can be moved, renamed or re-dated under a node's key. The header and path
+    /// are outside the signature in MeshCore too, as repeaters rewrite them.
+    #[test]
+    fn a_flipped_bit_anywhere_in_a_signed_advertisement_is_refused() {
+        let file =
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/public/meshcore/meshcore-decoder-readme-advert.bin");
+        let src = std::fs::read(file).unwrap();
+        assert!(parse(&src).is_ok());
+        for byte in 2..src.len() {
+            let mut flipped = src.clone();
+            flipped[byte] ^= 1 << (byte % 8);
+            assert!(parse(&flipped).is_err(), "byte {byte} flipped, accepted");
+        }
     }
 }
