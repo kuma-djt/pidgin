@@ -279,6 +279,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: CHANGELOG.md has a section for the version in core/Cargo.toml
+        working-directory: .
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -n 1)
           grep -qx "## v$version" CHANGELOG.md || { echo "CHANGELOG.md has no '## v$version'"; exit 1; }
