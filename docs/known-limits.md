@@ -32,11 +32,12 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 
 - **Built and tested in CI, not yet on a Pi.** The ARM64 binary is tested on an ARM64 server. The steps for a real Pi are in [pi-test.md](https://github.com/kuma-djt/pidgin/blob/main/docs/pi-test.md).
 - **64-bit only.** No build for 32-bit Raspberry Pi OS, Intel Macs or ARM Windows; build from source there.
+- **A rare gap in the TAK proof, cause not yet known.** On two CI runs, 1 or 2 of about 400 live MAVLink events that Pidgin sent to TAK never reached the client reading them back from TAK. File feeds have shown no gap. The check now names any missing event so the cause can be traced.
 - **The official TAK Server proof runs on Linux x86-64.** The other platforms send over TLS to a stand-in that answers TAK's ping ([ci/tak/stand_in.py](../ci/tak/stand_in.py)), not to TAK itself.
 
 ## Pidgin as a whole
 
-- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink). Pointing Pidgin at a feed it has no adapter for does not work yet.
+- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV). Pointing Pidgin at a feed it has no adapter for does not work yet.
 - **No Lattice or Maven output yet.** TAK (CoT) is the only target that sends.
 - **Semantic checks are planned, not built.** Units, datum and references are declared per adapter; the checks that test a declaration against physics are not in the runtime yet.
 - **The spec is a draft** (envelope 0.2.0) and may change before 1.0.

@@ -2,10 +2,13 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
-## Unreleased
+## v0.2.0
+
+Second alpha, still a pre-release. What's new since v0.1.0 (19 December) is below. Not fit for operational use, and not yet run on a physical Raspberry Pi: read [docs/known-limits.md](docs/known-limits.md) first. To try it on a Pi 5, follow [docs/pi-test.md](docs/pi-test.md).
 
 - **MAVLink positions carry the drone's own time.** Each GLOBAL_POSITION_INT is dated from the same autopilot's latest SYSTEM_TIME earlier in the feed, from files as live, so ATAK shows when the drone reported the position, not when Pidgin received it. With no SYSTEM_TIME, a time of 0 or a reboot, the time stays unknown and the receive time is used, as before. Every MAVLink record ID changes with the field table.
 - **Malformed? No passage.** `pidgin-filter` checks every message on a live UDP feed the way Pidgin's ingest does, forwards the ones that pass unchanged, and blocks the rest before they cross the network, with a line per blocked message and running totals by reason. See [docs/edge-filter.md](docs/edge-filter.md).
+- **Step-by-step Pi 5 test.** [docs/pi-test.md](docs/pi-test.md) goes from a blank SD card to a simulated drone on ATAK. Its script, `ci/release/pi_check.sh`, downloads a published release, checks it, and confirms the Pi gives the same output bytes as every CI platform; CI runs it on an ARM64 server for each release.
 
 ## v0.1.0
 
