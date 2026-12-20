@@ -25,7 +25,7 @@ use pidgin_core::{Egress, Envelope, Instant, Reason, ReasonCode, Registry, Tri};
 use serde_json::{Map, Value, json};
 
 use crate::build::reason;
-use crate::tak::{fraction_digits, unrepresented};
+use crate::tak::{fraction_digits, provenance};
 use crate::time::format_rfc3339_utc;
 use crate::{Adapter, Context};
 
@@ -119,23 +119,6 @@ pub fn event(env: &Envelope, target: &Target) -> Result<Value, Reason> {
         }
     };
 
-    let (unknown, absent) = unrepresented(env);
-    let mut record = Map::new();
-    record.insert("record_id".into(), json!(env.record_id));
-    record.insert("source".into(), json!(env.source.system));
-    record.insert("marking".into(), json!(env.releasability));
-    for (key, list) in [("unknown", unknown), ("absent", absent)] {
-        if !list.is_empty() {
-            record.insert(key.into(), json!(list));
-        }
-    }
-    if !env.field_markings.is_empty() {
-        record.insert("field_markings".into(), json!(env.field_markings));
-    }
-    if !env.withheld.is_empty() {
-        record.insert("withheld".into(), json!(env.withheld));
-    }
-
     payload.insert("modality".into(), json!("NETWORK"));
     payload.insert("features".into(), Value::Object(features));
     payload.insert("geo".into(), Value::Object(geo));
@@ -143,7 +126,7 @@ pub fn event(env: &Envelope, target: &Target) -> Result<Value, Reason> {
         "timing_quality".into(),
         json!({"time_source": "UNKNOWN", "sync_state": "UNSYNCED", "est_error_ms": UNSYNCED_ERROR_MS, "last_sync_ts": ts}),
     );
-    payload.insert("extensions".into(), json!({ EXTENSION: record }));
+    payload.insert("extensions".into(), json!({ EXTENSION: provenance(env) }));
 
     let mut header = json!({
         "event_id": env.record_id,
