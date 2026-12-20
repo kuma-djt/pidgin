@@ -1,0 +1,82 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "20c92477ffe1f46ae3331cfcfa71986ea5ef2f8ee42f9b6f8bd832e4d693d1cb",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "9aac2de1163d5669ea4b3d2f91ce6dcbfedb1b696f6fda0e8705cf3d386a9171",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7066-98fd-55f9ff238308",
+        "source": {
+          "system": "meshcore",
+          "schema_hash": "sha256:824b28394c2efbfd27c648074c60303b85e1b1eb48414d33b190042757a38583"
+        },
+        "mapping": {
+          "id": "meshcore-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshcore:ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshcore",
+              "native_id": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638520,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": "meshcore:ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+          "chain": [
+            {
+              "step": "decode:meshcore",
+              "mapping_hash": "sha256:af914b3c06705b1047d4b3ce4d736898e8372b3fccc398aa11478b284c43f580"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "EQDtSSjGKNHCxurpAziQWZVhKVknOlxj+TY2wUYUrIc30XjJJWsbSsGMjn6Mb2eUHzqXiwVmJCXVxtnLhEvsQkX1vyU7QGvspyqVuZSHMJlSISdhWW7EioDmly6vDxqOGidFJdIGgVJVUi1RVUlFVA==",
+          "extensions": {
+            "/app_data/flags": 129,
+            "/app_data/name": "RUR-QUIET",
+            "/path": "",
+            "/path_hash_size": 1,
+            "/route_type": 1,
+            "/signature": "1b4ac18c8e7e8c6f67941f3a978b05662425d5c6d9cb844bec4245f5bf253b406beca72a95b99487309952212761596ec48a80e6972eaf0f1a8e1a274525d206"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 8,
+    "fields_recovered": 8,
+    "differences": []
+  }
+}

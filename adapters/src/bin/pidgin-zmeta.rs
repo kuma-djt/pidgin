@@ -54,7 +54,7 @@ fn run() -> Result<(), String> {
     let adapter = by_id(&need("--adapter")?).ok_or(USAGE)?;
     let reg = inputs::registry(&need("--registry")?)?;
     let ctx_path = need("--context")?;
-    let ctx = fs::read(&ctx_path)
+    let mut ctx = fs::read(&ctx_path)
         .map_err(|e| e.to_string())
         .and_then(|b| Context::from_json(&b))
         .map_err(|e| format!("context {ctx_path}: {e}"))?;
@@ -73,6 +73,7 @@ fn run() -> Result<(), String> {
     let mut counts = BTreeMap::<&str, usize>::new();
     let mut out = io::stdout().lock();
     for (name, bytes) in inputs::read_all(&paths)? {
+        ctx.mavlink_clocks.read(&bytes);
         let records = zmeta::unit(adapter, &bytes, &ctx, &reg, &egress, &target);
         for r in &records {
             let result = match r {

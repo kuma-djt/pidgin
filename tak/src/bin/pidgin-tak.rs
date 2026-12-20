@@ -15,7 +15,8 @@
 //! datagram is cut into source units (a MAVLink datagram into its frames; for any other adapter
 //! the datagram is one unit), stamped with the time it arrived, and each unit's line also holds
 //! that time (`received_at`) and the unit's bytes (`hex`), so a quarantined unit keeps its
-//! source. With `--send`, it pings TAK at most once a second while events are unconfirmed and
+//! source. Units are read in order, so a MAVLink feed's SYSTEM_TIME frames date the positions
+//! after them (`pidgin_adapters::mavlink::Clocks`), from files as live. With `--send`, it pings TAK at most once a second while events are unconfirmed and
 //! prints `confirmed <n> events` to stderr on each answer.
 //!
 //! `--config <file>` reads flags from a JSON object, keys without the dashes
@@ -24,31 +25,37 @@
 //!
 //! Exit codes: 0 when every input was processed (and sent), 2 on usage, I/O or TLS errors.
 
+#[path = "../../../adapters/src/bin/common/flags.rs"]
+mod flags;
 #[path = "../../../core/pidgin-core/src/bin/common/inputs.rs"]
 mod inputs;
+#[path = "../../../adapters/src/bin/common/live.rs"]
+mod live;
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpStream, UdpSocket};
-use std::path::Path;
+use std::net::TcpStream;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{self, SyncSender, TrySendError};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use pidgin_adapters::geoid::Geoid;
 use pidgin_adapters::tak::{self, Sent, Target};
 use pidgin_adapters::{Adapter, Context, by_id};
-use pidgin_core::{Egress, Instant, Registry, Tri};
+use pidgin_core::{Egress, Registry, Tri};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use serde_json::{Value, json};
 
+use flags::Flags;
+use live::{Listener, hex, units};
+
 const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen udp:<host:port>) [--config <file>]";
-const FLAGS: &[&str] = &[
+const FLAGS: Flags =
+    Flags { usage: USAGE, names: NAMES, files: &["--registry", "--context", "--ca", "--cert", "--key"] };
+const NAMES: &[&str] = &[
     "--adapter",
     "--registry",
     "--context",
@@ -64,8 +71,6 @@ const FLAGS: &[&str] = &[
     "--listen",
     "--config",
 ];
-/// Flags that name a file, read relative to the config file that gives them.
-const FILE_FLAGS: &[&str] = &["--registry", "--context", "--ca", "--cert", "--key"];
 
 type Server = StreamOwned<ClientConnection, TcpStream>;
 
@@ -80,7 +85,7 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let (flags, paths) = parse(std::env::args().skip(1))?;
+    let (flags, paths) = FLAGS.parse(std::env::args().skip(1))?;
     let need = |name: &str| flags.get(name).map(String::as_str).ok_or_else(|| USAGE.to_owned());
     let adapter = by_id(need("--adapter")?).ok_or(USAGE)?;
     let reg = inputs::registry(need("--registry")?)?;
@@ -108,10 +113,11 @@ fn run() -> Result<(), String> {
     };
     let feed = Feed { adapter, reg: &reg, egress: &egress, target };
     match (flags.get("--listen"), paths.is_empty()) {
-        (Some(addr), true) => feed.listen(addr, &ctx, server),
+        (Some(addr), true) => feed.listen(addr, ctx, server),
         (None, false) => {
-            let mut counts = BTreeMap::<&str, usize>::new();
+            let (mut ctx, mut counts) = (ctx, BTreeMap::<&str, usize>::new());
             for (name, bytes) in inputs::read_all(&paths)? {
+                ctx.mavlink_clocks.read(&bytes);
                 feed.unit(json!({"input": name}), &bytes, &ctx, &mut counts, server.as_mut())?;
             }
             if let Some(server) = server {
@@ -161,39 +167,18 @@ impl Feed<'_> {
     }
 
     /// Read datagrams from `addr` until stopped, each unit stamped with the time it arrived.
-    /// A thread of its own takes datagrams off the socket and stamps them, so waiting on TAK
-    /// never stops the feed being read or delays its times.
-    fn listen(&self, addr: &str, ctx: &Context, mut server: Option<Server>) -> Result<(), String> {
-        let addr = addr.strip_prefix("udp:").ok_or("--listen takes udp:<host:port>")?;
-        let socket = UdpSocket::bind(addr).map_err(|e| format!("listen {addr}: {e}"))?;
-        eprintln!("{}: listening on udp:{}", self.adapter.id(), socket.local_addr().map_err(|e| e.to_string())?);
-        let (tx, rx) = mpsc::sync_channel(BACKLOG);
-        let dropped = Arc::new(AtomicU64::new(0));
-        std::thread::spawn({
-            let dropped = dropped.clone();
-            move || read(&socket, &tx, &dropped)
-        });
+    fn listen(&self, addr: &str, mut ctx: Context, mut server: Option<Server>) -> Result<(), String> {
+        let mut feed = Listener::bind(addr, self.adapter.id())?;
         let mut counts = BTreeMap::new();
-        let (mut confirmed, mut last_ping, mut reported) = (0, std::time::Instant::now(), 0);
+        let (mut confirmed, mut last_ping) = (0, std::time::Instant::now());
         loop {
-            let lost = dropped.load(Ordering::Relaxed);
-            if lost > reported {
-                let line = json!({"input": format!("udp:{addr}"), "dropped": lost - reported, "reason": "backlog full: output fell behind the feed"});
-                writeln!(io::stdout().lock(), "{line}").map_err(|e| format!("write failed: {e}"))?;
-                eprintln!("dropped {} datagrams: output fell behind the feed", lost - reported);
-                reported = lost;
-            }
-            match rx.recv_timeout(Duration::from_secs(1)) {
-                Ok(datagram) => {
-                    let (at, peer, bytes) = datagram.map_err(|e| format!("listen {addr}: {e}"))?;
-                    let ctx = Context { received_at: Tri::Present(at), ..ctx.clone() };
-                    for unit in units(self.adapter, &bytes) {
-                        let line = json!({"input": format!("udp:{peer}"), "received_at": at, "hex": hex(unit)});
-                        self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
-                    }
+            if let Some((at, peer, bytes)) = feed.next()? {
+                ctx.received_at = Tri::Present(at);
+                for unit in units(self.adapter, &bytes) {
+                    ctx.mavlink_clocks.read(unit);
+                    let line = json!({"input": format!("udp:{peer}"), "received_at": at, "hex": hex(unit)});
+                    self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
                 }
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(format!("listen {addr}: stopped")),
             }
             let sent = counts.get("sent").copied().unwrap_or(0);
             if let Some(server) = server.as_mut().filter(|_| sent > confirmed && last_ping.elapsed().as_secs() >= 1) {
@@ -203,68 +188,6 @@ impl Feed<'_> {
             }
         }
     }
-}
-
-/// Datagrams read but not yet written out. When stdout or TAK falls behind the feed, the
-/// backlog stops here, and each datagram past it is dropped and counted, never queued without
-/// bound: a Pi has little memory, and a live track is worth more fresh than complete.
-const BACKLOG: usize = 1024;
-
-type Datagram = Result<(Instant, SocketAddr, Vec<u8>), String>;
-
-/// Take datagrams off `socket` until it fails or the receiver is gone, each stamped with the
-/// time it arrived. One that finds the backlog full is counted in `dropped`.
-fn read(socket: &UdpSocket, tx: &SyncSender<Datagram>, dropped: &AtomicU64) {
-    let mut buf = vec![0u8; 65_536];
-    loop {
-        // The transport stamps the time; the adapters never read a clock. To the millisecond:
-        // CoT readers such as takproto refuse a time with nine fractional digits, and a host
-        // clock is not good to a nanosecond anyway.
-        let datagram = socket.recv_from(&mut buf).map_err(|e| e.to_string()).and_then(|(n, peer)| {
-            let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?;
-            let at =
-                Instant::new(since.as_secs(), since.subsec_millis() * 1_000_000).ok_or("the clock is out of range")?;
-            Ok((at, peer, buf[..n].to_vec()))
-        });
-        if datagram.is_err() {
-            let _ = tx.send(datagram);
-            return;
-        }
-        match tx.try_send(datagram) {
-            Ok(()) => {}
-            Err(TrySendError::Full(_)) => {
-                dropped.fetch_add(1, Ordering::Relaxed);
-            }
-            Err(TrySendError::Disconnected(_)) => return,
-        }
-    }
-}
-
-/// The source units in one datagram. MAVLink frames are cut by their own length fields
-/// (MAVLink 1: `0xFE`, 8 bytes around the payload; MAVLink 2: `0xFD`, 12, plus a 13-byte
-/// signature when incompat flag 1 is set); bytes that do not start a frame, and a frame cut
-/// short, go to the adapter as one unit, to be quarantined there. Any other adapter reads the
-/// whole datagram as one unit.
-fn units<'a>(adapter: &dyn Adapter, mut datagram: &'a [u8]) -> Vec<&'a [u8]> {
-    if adapter.id() != "mavlink" {
-        return vec![datagram];
-    }
-    let mut out = Vec::new();
-    while !datagram.is_empty() {
-        let len = match datagram {
-            [0xFE, len, ..] => 8 + *len as usize,
-            [0xFD, len, flags, ..] => 12 + *len as usize + if flags & 1 == 1 { 13 } else { 0 },
-            _ => datagram.len(),
-        };
-        let (unit, rest) = datagram.split_at(len.min(datagram.len()));
-        out.push(unit);
-        datagram = rest;
-    }
-    out
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// TAK's ping. The server answers it with a pong (`t-x-c-t-r`) after the events sent before it,
@@ -300,57 +223,6 @@ fn close(mut server: Server) -> io::Result<()> {
     server.flush()
 }
 
-/// Flags (each takes one value, `--config` adding those of its file) and the remaining paths.
-fn parse(args: impl Iterator<Item = String>) -> Result<(BTreeMap<String, String>, Vec<String>), String> {
-    let (mut flags, mut paths) = (BTreeMap::new(), Vec::new());
-    let mut set = |name: String, v: String| match flags.insert(name, v) {
-        Some(_) => Err(USAGE.to_owned()),
-        None => Ok(()),
-    };
-    let mut args = args.into_iter();
-    while let Some(a) = args.next() {
-        if a == "--config" {
-            let path = args.next().ok_or(USAGE)?;
-            for (name, v) in config(Path::new(&path)).map_err(|e| format!("config {path}: {e}"))? {
-                set(name, v)?;
-            }
-        } else if FLAGS.contains(&a.as_str()) {
-            let v = args.next().ok_or(USAGE)?;
-            set(a, v)?;
-        } else if a.starts_with("--") {
-            return Err(USAGE.into());
-        } else {
-            paths.push(a);
-        }
-    }
-    Ok((flags, paths))
-}
-
-/// The flags a config file gives, file paths made relative to the file's folder.
-fn config(path: &Path) -> Result<Vec<(String, String)>, String> {
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
-    let Value::Object(obj) = serde_json::from_slice(&bytes).map_err(|e| e.to_string())? else {
-        return Err("must be a JSON object".into());
-    };
-    let dir = path.parent().unwrap_or(Path::new(""));
-    obj.into_iter()
-        .map(|(k, v)| {
-            let name = format!("--{k}");
-            let v = match v {
-                Value::String(s) => s,
-                Value::Number(n) => n.to_string(),
-                _ => return Err(format!("{k:?} must be a string or a number")),
-            };
-            match name.as_str() {
-                "--config" => Err("a config cannot name another config".into()),
-                f if FILE_FLAGS.contains(&f) => Ok((name, dir.join(v).to_string_lossy().into_owned())),
-                f if FLAGS.contains(&f) => Ok((name, v)),
-                _ => Err(format!("{k:?} is not a flag")),
-            }
-        })
-        .collect()
-}
-
 /// A TLS stream to the server, trusting only `ca` and presenting `cert` and `key`.
 fn connect(addr: &str, server_name: &str, ca: &str, cert: &str, key: &str) -> Result<Server, String> {
     let pem = |path: &str, e: rustls::pki_types::pem::Error| format!("{path}: {e}");
@@ -382,6 +254,12 @@ fn connect(addr: &str, server_name: &str, ca: &str, cert: &str, key: &str) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::UdpSocket;
+    use std::path::Path;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::mpsc;
+
+    use live::{BACKLOG, read};
 
     /// The fixtures are single frames written by pymavlink's encoder (ci/mavlink/fixtures.py).
     /// Back to back in one datagram, every whole frame comes out as it went in, signed or not,
@@ -414,7 +292,7 @@ mod tests {
     fn the_example_configs_read() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/mavlink-to-tak");
         for name in ["dry-run.json", "mavlink-to-tak.json"] {
-            let flags: BTreeMap<_, _> = config(&dir.join(name)).unwrap().into_iter().collect();
+            let flags: BTreeMap<_, _> = FLAGS.config(&dir.join(name)).unwrap().into_iter().collect();
             assert_eq!(flags["--adapter"], "mavlink");
             assert!(Path::new(&flags["--registry"]).is_file() && Path::new(&flags["--context"]).is_file());
         }
@@ -426,13 +304,13 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let file = dir.join("feed.json");
         fs::write(&file, r#"{"adapter": "mavlink", "registry": "reg.json", "stale-after": 30}"#).unwrap();
-        let (flags, _) = parse(["--config".to_owned(), file.to_string_lossy().into_owned()].into_iter()).unwrap();
+        let (flags, _) = FLAGS.parse(["--config".to_owned(), file.to_string_lossy().into_owned()].into_iter()).unwrap();
         assert_eq!(flags["--registry"], dir.join("reg.json").to_string_lossy());
         assert_eq!(flags["--stale-after"], "30");
         let twice = ["--adapter", "ais", "--config", &file.to_string_lossy()].map(str::to_owned);
-        assert!(parse(twice.into_iter()).is_err());
+        assert!(FLAGS.parse(twice.into_iter()).is_err());
         fs::write(&file, r#"{"listen": "udp:0.0.0.0:14550", "partners": "x"}"#).unwrap();
-        assert!(config(&file).unwrap_err().contains("partners"));
+        assert!(FLAGS.config(&file).unwrap_err().contains("partners"));
     }
 
     /// A feed faster than the output: nothing reads the backlog, and every datagram past it is

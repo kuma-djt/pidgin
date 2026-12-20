@@ -1,0 +1,82 @@
+{
+  "adapter": "meshcore",
+  "input_sha256": "955c3f8ca3826233bce456dbf7eb18ba916b54ec81d61e53cbb9a5090cadfa0d",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "5fa925e538bf33c0cd6e9edcb3b6b82c0376364f6e7a088441f346d69f650587",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7661-9f75-b6e858f00700",
+        "source": {
+          "system": "meshcore",
+          "schema_hash": "sha256:824b28394c2efbfd27c648074c60303b85e1b1eb48414d33b190042757a38583"
+        },
+        "mapping": {
+          "id": "meshcore-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshcore:6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshcore",
+              "native_id": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638640,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -12.345678,
+            "lon_deg": -98.765432
+          }
+        },
+        "provenance": {
+          "originator": "meshcore:6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+          "chain": [
+            {
+              "step": "decode:meshcore",
+              "mapping_hash": "sha256:af914b3c06705b1047d4b3ce4d736898e8372b3fccc398aa11478b284c43f580"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "EgBuehzdKbC3j9E69MVZj+/07yqXFm48pvLk+/zNgFBb8fDJJWtsLA9aZGQV9xXStMEs8OK69AKatAz3IT8mBc/pMB01MKE72/ZXW767LRC/k1LJ5N+bU7SxMO+jn02V5i0QeQwEEbKeQ/+I9Rz6",
+          "extensions": {
+            "/app_data/flags": 17,
+            "/path": "",
+            "/path_hash_size": 1,
+            "/route_type": 2,
+            "/signature": "6c2c0f5a646415f715d2b4c12cf0e2baf4029ab40cf7213f2605cfe9301d3530a13bdbf6575bbebb2d10bf9352c9e4df9b53b4b130efa39f4d95e62d10790c04"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 9,
+    "fields_recovered": 9,
+    "differences": []
+  }
+}

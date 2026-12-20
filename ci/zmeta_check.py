@@ -1,8 +1,8 @@
 """Check Pidgin's ZMeta output against the sources and against ZMeta's own validator.
 
 CI only, like ci/tak_check.py, whose outside decoders this reuses: pyais, libasterix, takproto,
-pymavlink and the JSON parser read each source unit, and Pidgin's output is only used to look
-up which source record an event claims to be (its event ID is the record ID).
+pymavlink, ci/meshcore/read.py and the JSON parser read each source unit, and Pidgin's output
+is only used to look up which source record an event claims to be (its event ID is the record ID).
 
     zmeta_check.py --zmeta DIR --context FILE --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
 
@@ -53,11 +53,12 @@ def check(a):
         for spec in specs:
             adapter, path = spec.split("=", 1)
             c = counts.setdefault(f"{kind} {adapter}", {"in": 0, "sent": 0, "quarantined": 0, "held": 0, "refused": 0})
+            clocks = {}
             with open(path) as f:
                 for line in f:
                     unit = json.loads(line)
                     recs = unit["records"]
-                    expected = outside(adapter, unit)
+                    expected = outside(adapter, unit, clocks)
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"

@@ -23,6 +23,7 @@ pub mod fields;
 pub mod geoid;
 pub mod klv;
 pub mod mavlink;
+pub mod meshcore;
 pub mod roundtrip;
 pub mod st0102;
 pub mod tak;
@@ -56,6 +57,9 @@ pub struct Context {
     /// How the operator's registry scheme writes MISB ST 0102 markings, for KLV packets that
     /// carry their own. Optional; without it those packets are quarantined.
     pub st0102: Option<st0102::Table>,
+    /// Each MAVLink sender's clock, from the SYSTEM_TIME frames earlier in the feed. The
+    /// transport reads every unit into it, in order, before decoding the unit; never configured.
+    pub mavlink_clocks: mavlink::Clocks,
 }
 
 impl Context {
@@ -86,7 +90,7 @@ impl Context {
             None => None,
             Some(t) => Some(serde_json::from_value(t.clone()).map_err(|e| format!("st0102: {e}"))?),
         };
-        Ok(Context { received_at, marking, st0102 })
+        Ok(Context { received_at, marking, st0102, mavlink_clocks: mavlink::Clocks::default() })
     }
 }
 
@@ -130,7 +134,7 @@ pub trait Adapter: Sync {
 
 /// Every adapter this crate ships, sorted by id.
 pub fn all() -> &'static [&'static dyn Adapter] {
-    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot, &klv::Klv, &mavlink::Mavlink]
+    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot, &klv::Klv, &mavlink::Mavlink, &meshcore::Meshcore]
 }
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {

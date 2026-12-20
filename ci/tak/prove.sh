@@ -39,7 +39,7 @@ python3 ci/klv/from_mavlink.py "$flight" "$work/klv-flight"
 
 inputs() {
   case $1 in
-    ais | cot) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
+    ais | cot | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     cat062) echo "fixtures/adapters/cat062/in $gpl" ;;
     klv) echo "fixtures/adapters/klv/in fixtures/public/klv $work/klv-flight" ;;
     mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
@@ -58,7 +58,7 @@ python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 120 --host 1
 listener=$!
 for _ in $(seq 30); do grep -q listening "$work/listen.log" && break; sleep 1; done
 
-feeds="adsb ais cat062 cot klv mavlink"
+feeds="adsb ais cat062 cot klv mavlink meshcore"
 for f in $feeds; do
   tak "$f" $ctx > "$work/sent-$f.jsonl"
   # Held toward RUR: the context marks every record releasable to SYL only.
@@ -70,6 +70,21 @@ for f in $feeds; do
   "$bin" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
     --msl-geoid egm96 $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
 done
+
+# The flight dates its own positions: once SITL's GPS gives the autopilot a time, its SYSTEM_TIME
+# frames tie the boot clock to UTC, so its GLOBAL_POSITION_INT frames after that reach TAK with
+# their observation time known. tak_check compares each time with pymavlink's reading.
+python3 - "$work/sent-mavlink.jsonl" <<'PY'
+import json, sys
+dated = 0
+for line in open(sys.argv[1]):
+    unit = json.loads(line)
+    if "/frame-" in unit["input"]:
+        dated += sum(r["result"] == "sent" and "/time/observed_at" not in r["event"] for r in unit["records"])
+print(f"flight: {dated} positions sent with the drone's own time")
+if not dated:
+    sys.exit("flight: no position reached TAK with its observation time")
+PY
 
 # A live feed: the same flight replayed over UDP, several frames per datagram, into
 # pidgin-tak --listen, which cuts the frames, stamps each with its arrival time and confirms

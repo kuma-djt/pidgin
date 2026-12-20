@@ -6,12 +6,12 @@
   },
   "source": {
     "system": "mavlink",
-    "format": "MAVLink 1 and MAVLink 2 frames carrying GLOBAL_POSITION_INT (#33), one frame per unit, unsigned",
+    "format": "MAVLink 1 and MAVLink 2 frames carrying GLOBAL_POSITION_INT (#33), one frame per unit, unsigned; SYSTEM_TIME (#2) frames earlier in the feed give each sender's clock",
     "public_spec": {
       "title": "MAVLink common message set, GLOBAL_POSITION_INT (#33)",
       "url": "https://mavlink.io/en/messages/common.html#GLOBAL_POSITION_INT"
     },
-    "schema_hash": "sha256:521293117f121670cb7eb6cb4c1c9bbcebf0b40295f4f0ce25edf26abaf1ad3d"
+    "schema_hash": "sha256:161bd7f5febecfc3f11397c0011f7d82358c75c0a13b9eb7eeddc252dae69957"
   },
   "target": {
     "spec_version": "0.2.0"
@@ -24,6 +24,20 @@
     ]
   },
   "fields": [
+    {
+      "target": "time.observed_at",
+      "source": [
+        "/payload/derived_observed_at"
+      ],
+      "declared": {
+        "epoch_unit": "us",
+        "zone": "UTC"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
     {
       "target": "identity.native_id",
       "source": [

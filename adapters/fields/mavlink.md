@@ -9,6 +9,8 @@ Public sources:
 - [MAVLink Developer Guide, Serialization (packet format, CRC, payload truncation)](https://mavlink.io/en/guide/serialization.html)
 - [MAVLink common message set, GLOBAL_POSITION_INT (#33)](https://mavlink.io/en/messages/common.html#GLOBAL_POSITION_INT)
 - [ArduPilot Copter-4.6.3, GCS_MAVLINK::send_global_position_int: sends the last location, all zeros before the first fix](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/GCS_MAVLink/GCS_Common.cpp#L5866-L5889)
+- [MAVLink common message set, SYSTEM_TIME (#2)](https://mavlink.io/en/messages/common.html#SYSTEM_TIME)
+- [ArduPilot Copter-4.6.3, GCS_MAVLINK::send_system_time: UTC from the RTC (0 when it has none) and millis() since boot](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/GCS_MAVLink/GCS_Common.cpp#L2049-L2063)
 
 | Source field | Goes to | Meaning | Special values |
 |---|---|---|---|
@@ -19,8 +21,9 @@ Public sources:
 | `/seq` | extensions | Packet sequence number, 0 to 255, per sender | none |
 | `/sysid` | `identity.native_id` | System ID of the sender: one vehicle. identity.entity_id is mavlink:<sysid> | none |
 | `/compid` | extensions | Component ID of the sender within the vehicle (1 is the autopilot) | none |
-| `/msgid` | framing (rebuilt) | Message ID: 33, GLOBAL_POSITION_INT | `other`: quarantined. not mapped by this adapter; the message ID is named |
-| `/payload/time_boot_ms` | extensions | Milliseconds since the sender booted. Not a time of day, so time.observed_at is unknown | none |
+| `/msgid` | framing (rebuilt) | Message ID: 33, GLOBAL_POSITION_INT | `2`: quarantined. SYSTEM_TIME: read as the sender's clock before decoding (Clocks), never a record<br>`other`: quarantined. not mapped by this adapter; the message ID is named |
+| `/payload/time_boot_ms` | extensions | Milliseconds since the sender booted: the time of the position on the sender's boot clock. ArduPilot sends the time it sends the message | none |
+| `/payload/derived_observed_at` | `time.observed_at` | Not a source field: time_boot_ms as a UTC time, from the latest SYSTEM_TIME (#2) earlier in the feed from the same system and component: its time_unix_usec plus (time_boot_ms - its time_boot_ms) ms, to the microsecond | `no SYSTEM_TIME yet`: unknown. nothing ties the boot clock to a time of day<br>`time_unix_usec 0`: unknown. the sender has no clock yet (ArduPilot sends 0 before GPS or a ground station sets it); an earlier pairing is dropped<br>`before the SYSTEM_TIME`: unknown. time_boot_ms is less than the SYSTEM_TIME's: the sender rebooted, or frames arrived out of order. Never dated backwards |
 | `/payload/lat` | `space.position` | Latitude, degE7 (1e-7 degree), WGS 84 | `0 with lon 0`: unknown. MAVLink defines no unknown value; ArduPilot sends its last location, all zeros, before its first fix. space.position is unknown, never a point at 0, 0<br>`beyond 900000000`: quarantined. not a latitude |
 | `/payload/lon` | `space.position` | Longitude, degE7 (1e-7 degree), WGS 84 | `beyond 1800000000`: quarantined. not a longitude |
 | `/payload/alt` | `space.altitude` | Altitude above mean sea level, mm. The reference is MSL, never assumed to be HAE | none |
@@ -31,4 +34,4 @@ Public sources:
 | `/payload/derived_course` | `space.course` | Not a source field: course over ground derived as the bearing of (vy east, vx north), degrees from true north | `0,0`: absent. vx and vy both zero: no direction of motion, so course is omitted |
 | `/payload/vz` | extensions | Ground speed downwards, cm/s | none |
 | `/payload/hdg` | extensions | Vehicle heading (yaw), cdeg, 0 to 35999. Where the nose points, not the course over ground | `65535`: value. UINT16_MAX: heading unknown. Carried as is, never read as a heading<br>`36000 to 65534`: quarantined. not a heading |
-| `/crc` | framing (rebuilt) | CRC-16/MCRF4XX of the frame after the magic byte, then CRC_EXTRA 104 | `mismatch`: quarantined. the frame is corrupt |
+| `/crc` | framing (rebuilt) | CRC-16/MCRF4XX of the frame after the magic byte, then CRC_EXTRA (104 for #33, 137 for #2) | `mismatch`: quarantined. the frame is corrupt |
