@@ -16,7 +16,7 @@ ctx=fixtures/adapters/context.json
 
 inputs() {
   case $1 in
-    ais | cot) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
+    ais | cot | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     *) echo "fixtures/adapters/$1/in" ;;
   esac
 }
@@ -25,7 +25,7 @@ dd() {
     --msl-geoid egm96 --peer-key pidgin-ci --time-units "$3" $(inputs "$1")
 }
 
-feeds="adsb ais cat062 cot klv mavlink"
+feeds="adsb ais cat062 cot klv mavlink meshcore"
 for units in schema java rust; do
   for f in $feeds; do
     dd "$f" $ctx $units > "$work/sent-$units-$f.jsonl"

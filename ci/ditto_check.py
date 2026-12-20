@@ -1,7 +1,7 @@
 """Check Pidgin's Ditto documents against the sources and against Ditto's own CoT schemas.
 
 CI only, like ci/zmeta_check.py, whose outside decoders (from ci/tak_check.py) this reuses:
-pyais, libasterix, takproto, pymavlink, klvdata and the JSON parser read each source unit, and
+pyais, libasterix, takproto, pymavlink, klvdata, ci/meshcore/read.py and the JSON parser read each source unit, and
 Pidgin's output is only used to look up which source record a document claims to be (its
 r.__pidgin.record_id). Field meanings are those of ditto_cot's schema/common.schema.json at the
 pinned commit: _id and d the uid, j l i the point's lat, lon and hae, b n o the time, start and

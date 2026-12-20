@@ -1,5 +1,6 @@
-//! Big-endian bit fields, most significant bit first, as AIS and ASTERIX lay them out.
-//! Reads past the end return `None`; nothing panics.
+//! Big-endian bit fields, most significant bit first, as AIS and ASTERIX lay them out, and
+//! the lower-case hex that carries raw bytes in extensions. Reads past the end return `None`;
+//! nothing panics.
 
 #[derive(Debug, Clone)]
 pub struct BitReader<'a> {
@@ -82,9 +83,29 @@ impl BitWriter {
     }
 }
 
+/// Lower-case hex, two digits a byte.
+pub fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// The bytes of lower-case hex; `None` for anything else.
+pub fn unhex(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 || !s.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')) {
+        return None;
+    }
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hex_round_trips_and_rejects_upper_case() {
+        assert_eq!(unhex(&hex(&[0, 0xab, 0xff])), Some(vec![0, 0xab, 0xff]));
+        assert_eq!(unhex("AB"), None);
+        assert_eq!(unhex("abc"), None);
+    }
 
     #[test]
     fn signed_and_unsigned_round_trip() {

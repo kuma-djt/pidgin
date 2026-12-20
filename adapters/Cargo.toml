@@ -1,6 +1,6 @@
 [package]
 name = "pidgin-adapters"
-description = "Pidgin adapters for public formats: CoT, AIS, ADS-B, ASTERIX CAT062, MAVLink, KLV (MISB ST 0601)"
+description = "Pidgin adapters for public formats: CoT, AIS, ADS-B, ASTERIX CAT062, MAVLink, KLV (MISB ST 0601), MeshCore"
 workspace = "../core"
 version.workspace = true
 edition.workspace = true
@@ -9,8 +9,10 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-# Pure Rust only; see docs/standing-rules.md rule 24. Nothing beyond what pidgin-core uses.
+# Pure Rust only; see docs/standing-rules.md rule 24. Beyond what pidgin-core uses, only
+# ed25519-dalek, to check the signature on a MeshCore advertisement as the firmware does.
 base64 = "0.23"
+ed25519-dalek = { version = "3.0.0", default-features = false }
 pidgin-core = { path = "../core/pidgin-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
