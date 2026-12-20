@@ -272,6 +272,17 @@ jobs:
             ci/release/pi_check.sh "$(basename "$f" .sha256)"
           done
 
+  changelog:
+    # release.yml refuses a tag whose version has no changelog section; this finds that on the PR.
+    name: changelog names the crate version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: CHANGELOG.md has a section for the version in core/Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -n 1)
+          grep -qx "## v$version" CHANGELOG.md || { echo "CHANGELOG.md has no '## v$version'"; exit 1; }
+
   pure-rust:
     name: dependencies are pure Rust
     runs-on: ubuntu-latest
