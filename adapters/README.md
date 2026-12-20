@@ -51,6 +51,7 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 |---|---|
 | `identity.entity_id` | `uid` |
 | source `adsb`, `cat062`, `klv`, `mavlink` / `ais` / `meshcore` | `type` `a-u-A` / `a-u-S` / `a-u-G` (unknown affiliation; never guessed) |
+| source `cat062`, `mavlink` / `adsb`, `ais`, `klv`, `meshcore` | `how` `m-f` (fused: a CAT062 system track and MAVLink's GLOBAL_POSITION_INT say so) / `h-g-i-g-o` (the source does not say how its position was fixed; TAK Server's own default). A CoT source keeps its own `how`; one with none gets `h-g-i-g-o`, named in `<__pidgin absent='/event/@how'>` |
 | `time.observed_at`, else `time.received_at` | `time`, `start` (observed_at named unknown in `<__pidgin>` when the second is used) |
 | `time.valid_until`, else observed + `--stale-after` | `stale` |
 | `space.position` | `point` `lat`, `lon`; no known position: refused |
