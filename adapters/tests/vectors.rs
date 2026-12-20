@@ -5,7 +5,7 @@
 mod common;
 
 use pidgin_adapters::{Decoded, by_id};
-use pidgin_core::Outcome;
+use pidgin_core::{Envelope, Outcome};
 use serde_json::Value;
 
 use common::{context, registry};
@@ -273,4 +273,38 @@ fn cot_example_from_the_takproto_tests() {
     // Every field comes back; the whitespace before <event> does not (named in the report).
     let rt = pidgin_adapters::run(by_id("cot").unwrap(), &src, &context(), &registry()).round_trip.expect("accepted");
     assert_eq!(rt.fields_recovered, rt.fields_total);
+}
+
+/// A MeshCore repeater's advertisement heard over the air (meshcore-decoder's README and
+/// tests/advert.test.ts, MIT): its expected values are that decoder's, written independently of
+/// this adapter. Timestamp 0x68CE7CF6 is 1758455660 s, 2025-09-21T11:54:20Z.
+#[test]
+fn meshcore_advert_heard_over_the_air() {
+    let src = common::read("fixtures/public/meshcore/meshcore-decoder-readme-advert.bin");
+    let env = envelope("meshcore", &src);
+
+    let key = "7e7662676f7f0850a8a355baafbfc1eb7b4174c340442d7d7161c9474a2c9400";
+    assert_eq!(env["identity"]["entity_id"], format!("meshcore:{key}"));
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 1_758_455_660_u64, "ns": 0}));
+    close(&env["space"]["position"]["lat_deg"], 47.543968);
+    close(&env["space"]["position"]["lon_deg"], -122.108616);
+    let ext = &env["payload"]["extensions"];
+    assert_eq!(ext["/app_data/name"], "WW7STR/PugetMesh Cougar");
+    assert_eq!(ext["/app_data/flags"], 0x92, "repeater, location, name");
+    assert_eq!(ext["/route_type"], 1, "flood");
+}
+
+/// The same advertisement with its latitude moved one step (a millionth of a degree) after
+/// decoding: its signature no longer covers it, so encoding refuses it where it would otherwise
+/// write a packet every MeshCore node drops.
+#[test]
+fn meshcore_refuses_to_encode_a_moved_position_under_the_old_signature() {
+    let src = common::read("fixtures/public/meshcore/meshcore-decoder-readme-advert.bin");
+    let mut env = envelope("meshcore", &src);
+    let adapter = by_id("meshcore").expect("adapter");
+    let encode = |v: &Value| adapter.encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
+    assert_eq!(encode(&env).expect("unchanged encodes"), src);
+    env["space"]["position"]["lat_deg"] = Value::from(47.543969);
+    let reasons = encode(&env).expect_err("moved position refused");
+    assert_eq!(reasons[0].path, "/signature");
 }
