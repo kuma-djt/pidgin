@@ -5,7 +5,7 @@
 mod common;
 
 use pidgin_adapters::{Decoded, by_id};
-use pidgin_core::Outcome;
+use pidgin_core::{Envelope, Outcome};
 use serde_json::Value;
 
 use common::{context, registry};
@@ -292,4 +292,19 @@ fn meshcore_advert_heard_over_the_air() {
     assert_eq!(ext["/app_data/name"], "WW7STR/PugetMesh Cougar");
     assert_eq!(ext["/app_data/flags"], 0x92, "repeater, location, name");
     assert_eq!(ext["/route_type"], 1, "flood");
+}
+
+/// The same advertisement with its latitude moved one step (a millionth of a degree) after
+/// decoding: its signature no longer covers it, so encoding refuses it where it would otherwise
+/// write a packet every MeshCore node drops.
+#[test]
+fn meshcore_refuses_to_encode_a_moved_position_under_the_old_signature() {
+    let src = common::read("fixtures/public/meshcore/meshcore-decoder-readme-advert.bin");
+    let mut env = envelope("meshcore", &src);
+    let adapter = by_id("meshcore").expect("adapter");
+    let encode = |v: &Value| adapter.encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
+    assert_eq!(encode(&env).expect("unchanged encodes"), src);
+    env["space"]["position"]["lat_deg"] = Value::from(47.543969);
+    let reasons = encode(&env).expect_err("moved position refused");
+    assert_eq!(reasons[0].path, "/signature");
 }

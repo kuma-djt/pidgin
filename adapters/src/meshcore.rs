@@ -514,6 +514,9 @@ impl Adapter for Meshcore {
                 build::ext(env, "/app_data/name").and_then(Value::as_str).ok_or_else(|| missing("/app_data/name"))?;
             out.extend(name.as_bytes());
         }
+        // The signature is carried, not made: a packet whose fields changed since it was signed
+        // is refused here, as any MeshCore node would refuse it.
+        parse(&out)?;
         Ok(out)
     }
 
