@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prove Pidgin's output on a real TAK Server: every feed through pidgin-tak over TLS, read back
-# by a second client, checked by ci/tak_check.py against outside decoders. CI only.
+# by another client, checked by ci/tak_check.py against outside decoders. CI only.
 #
 #   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir> <geoid dir>
 #
@@ -52,17 +52,44 @@ tak() {
     --key "$certs/sender.nopass.key" $(inputs "$1")
 }
 
-python3 ci/tak_check.py listen --out "$work/readback.xml" --seconds 120 --host 127.0.0.1 --port 8089 \
-  --server-name takserver --ca "$certs/ca.pem" --cert "$certs/listener.pem" --key "$certs/listener.nopass.key" \
-  > "$work/listen.log" 2>&1 &
-listener=$!
-for _ in $(seq 30); do grep -q listening "$work/listen.log" && break; sleep 1; done
+# One readback client per sending run, connected only while that run's events arrive. TAK Server
+# stops flushing each event to a client once it has written it 250 events a minute per server
+# core, and then skips writes to that client while its unflushed bytes are over the high-water
+# mark (NioNettyHandlerBase.setupFlushHandler, NioNettyTlsServerHandler.setWriter). On a freshly
+# started TAK Server, one client reading every run (~1,660 events in under a minute) now and then
+# never received a live event TAK had confirmed; with a client per run, kept under that rate, none
+# was lost. settle fails a run that sends more than that rate.
+listen() {
+  python3 ci/tak_check.py listen --out "$work/readback-$1.xml" --seconds 600 --host 127.0.0.1 --port 8089 \
+    --server-name takserver --ca "$certs/ca.pem" --cert "$certs/listener.pem" --key "$certs/listener.nopass.key" \
+    > "$work/listen-$1.log" 2>&1 &
+  listener=$!
+  for _ in $(seq 30); do grep -q listening "$work/listen-$1.log" && break; sleep 1; done
+}
+# Stop the run's client once it holds as many events as the run sent and has read nothing for 2 s,
+# so a late event that should not be there still lands in its readback; give up waiting after 60 s.
+settle() {
+  local file="$work/readback-$1.xml" want size=-1
+  want=$({ grep -o '"result":"sent"' "$2" || true; } | wc -l)
+  if [ "$want" -gt $((250 * $(nproc))) ]; then
+    echo "$1: $want events for one readback client, over TAK's $((250 * $(nproc))) a minute here" >&2
+    exit 1
+  fi
+  for _ in $(seq 300); do [ "$(grep -o '<__pidgin' "$file" | wc -l)" -ge "$want" ] && break; sleep 0.2; done
+  while [ "$(stat -c %s "$file")" != "$size" ]; do size=$(stat -c %s "$file"); sleep 2; done
+  kill "$listener" || true
+  wait "$listener" || true
+}
 
 feeds="adsb ais cat062 cot klv mavlink meshcore"
 for f in $feeds; do
+  listen "sent-$f"
   tak "$f" $ctx > "$work/sent-$f.jsonl"
+  settle "sent-$f" "$work/sent-$f.jsonl"
   # Held toward RUR: the context marks every record releasable to SYL only.
+  listen "held-$f"
   tak "$f" ci/tak/context.held.json > "$work/held-$f.jsonl"
+  settle "held-$f" "$work/held-$f.jsonl"
 done
 
 # C4: what was sent is the same as a dry run, byte for byte.
@@ -90,6 +117,7 @@ PY
 # pidgin-tak --listen, which cuts the frames, stamps each with its arrival time and confirms
 # with TAK. Checked below like the rest, from the bytes and time on each line.
 live() { grep -c . "$work/live-mavlink.jsonl" || true; }
+listen live-mavlink
 "$bin" --adapter mavlink --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
   --msl-geoid egm96 \
   --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
@@ -101,6 +129,7 @@ frames=$(ls "$flight" | wc -l)
 for _ in $(seq 60); do [ "$(live)" -ge "$frames" ] && break; sleep 1; done
 sent=$(grep -o '"result":"sent"' "$work/live-mavlink.jsonl" | wc -l)
 for _ in $(seq 60); do grep -qx "confirmed $sent events" "$work/live.log" && break; sleep 1; done
+settle live-mavlink "$work/live-mavlink.jsonl"
 kill $pid
 echo "live: $frames frames in, $(live) units out, $sent sent; $(tail -n 1 "$work/live.log")"
 grep -qx "confirmed $sent events" "$work/live.log"
@@ -115,7 +144,7 @@ if units != frames:
     sys.exit(f"live: {len(frames)} frames replayed, {len(units)} units out, not the same frames in order")
 PY
 
-wait $listener
+cat "$work"/readback-*.xml > "$work/readback.xml"
 python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx --geoid-dir "$geoid" \
   --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) "mavlink=$work/live-mavlink.jsonl" \
   --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)
