@@ -16,6 +16,7 @@ Usage (from the repository root):
   python3 ci/pr_gate.py                     # in CI: reads the PR from GITHUB_EVENT_PATH
   python3 ci/pr_gate.py --body FILE --base REF   # locally: skips threads and codex
   python3 ci/pr_gate.py --ready N           # is PR N ready to merge, as GitHub shows it now?
+  python3 ci/pr_gate.py --ready N --update  # the same, first merging main into PR N if it is behind
 --ready exits 0 when PR N can merge with no hard stop, 2 when it can merge but has hard
 stops (a maintainer merges it), 1 when it cannot merge yet.
 Standard library and the gh CLI only; CI-only, like ci/check_schemas.py. Exit 1 on any failure.
@@ -44,19 +45,26 @@ SHORTCUTS = {
 }
 GATE_FILES = {"ci/pr_gate.py", "ci/test_pr_gate.py", "docs/pr-gate.md"}
 
+# Files that hold marking logic: admit's marking checks, the registry, the release engine, the
+# ST 0102 table reader, and the tests and fixtures that pin them. Every other change is held to
+# "markings unchanged" (ci/markings_check.py): the same marking on every output record as main.
+MARKINGS = (
+    r"^core/pidgin-core/src/(envelope|registry|release)\.rs$|^adapters/src/st0102\.rs$"
+    r"|^core/pidgin-core/tests/release\.rs$|^adapters/tests/st0102\.rs$"
+    r"|^fixtures/conformance/.*marking|^ci/markings/"
+)
 # Hard stops: a PR touching any of these waits for a maintainer, never for auto-merge.
 HARD_STOP_PATHS = {
     r"^ci/deps\.allow$|(^|/)Cargo\.toml$": "a dependency",
     r"^spec/": "the spec",
     r"^docs/standing-rules\.md$": "a standing rule or rule exception",
-    r"^core/pidgin-core/src/(release|registry)\.rs$": "markings code",
-    r"^ci/pr_gate\.py$|^\.github/workflows/pr-gate\.yml$": "the gate itself",
+    MARKINGS: "markings code",
+    r"^ci/(pr_gate|markings_check)\.py$|^\.github/workflows/pr-gate\.yml$": "the gate itself",
 }
 # (pattern in a changed line, paths it applies to, added "+" or also removed "-", what it means)
 HARD_STOP_LINES = [
     (r"gate: allow", r"", "+", "a `gate: allow` exception"),
     (r"\bSPEC_VERSION\b", r"", "+-", "the spec version"),
-    (r"(?i)marking", r"\.rs$", "+-", "markings code"),
     # A package can join an install on a continuation line, so a pinned package spec counts too.
     (r"pip install|apt-get install|\"[\w.\[\]-]+ ?(==|@ )", r"^\.github/workflows/", "+", "a CI dependency"),
 ]
@@ -176,10 +184,28 @@ def check_threads(repo, number):
     return errors
 
 
-def codex_status(comments, head):
+def same_change(a, b, base):
+    """Whether commits a and b make the same change to `base`'s history: true for a branch only
+    brought up to date with main since a, false when either commit is missing or changes nothing
+    (a commit already in main makes no change, so it cannot vouch for one that does). White space
+    counts: it can change what a string holds."""
+    def patch_id(commit):
+        diff = git("diff", git("merge-base", base, commit).strip(), commit)
+        out = subprocess.run(["git", "patch-id", "--verbatim"], input=diff, capture_output=True, text=True).stdout
+        return out.split()[:1]
+
+    try:
+        change = patch_id(a)
+        return bool(change) and change == patch_id(b)
+    except subprocess.CalledProcessError:
+        return False
+
+
+def codex_status(comments, head, base):
     """Status of Codex's review of commit `head`, from the state block in its summary comment.
 
-    None when Codex's latest review is of another commit, or it has posted no summary: Codex
+    A review of an earlier commit counts when the PR makes the same change at both, as after
+    merging main into the branch; otherwise None, as when Codex has posted no summary. Codex
     reviews the commit a PR opens with, and a later push needs "@codex review". Only Codex's
     own comment counts, so a pasted copy of the block cannot pass for it.
     """
@@ -187,14 +213,15 @@ def codex_status(comments, head):
         m = CODEX_STATE.search(c["body"] or "")
         if c["user"]["login"] == CODEX and c["user"]["type"] == "Bot" and m:
             review = json.loads(m.group(1))["code_review"]
-            return review["status"] if review["commit_sha"] == head else None
+            reviewed = review["commit_sha"]
+            return review["status"] if reviewed == head or same_change(reviewed, head, base) else None
     return None
 
 
-def check_codex(repo, number, head, wait):
+def check_codex(repo, number, head, base, wait):
     deadline = time.monotonic() + wait
     while True:
-        status = codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments"), head)
+        status = codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments"), head, base)
         if status == "completed":
             return []
         if time.monotonic() >= deadline:
@@ -243,24 +270,30 @@ def red_checks(check_runs):
     )
 
 
-def ready(repo, number):
-    """Whether PR `number` can merge now, read from GitHub, not from local results."""
+def ready(repo, number, update):
+    """Whether PR `number` can merge now, read from GitHub, not from local results.
+
+    With `update`, a PR behind main is brought up to date by merging main into it, and the
+    checks rerun on the result. Codex's review carries over when the PR's change is the same.
+    """
     pr = gh(f"repos/{repo}/pulls/{number}")
-    head = pr["head"]["sha"]
+    head, base = pr["head"]["sha"], pr["base"]["sha"]
+    git("fetch", "-q", "origin", base, f"pull/{number}/head")
     errors = []
     if pr["state"] != "open":
         errors.append(f"PR is {pr['state']}.")
-    if pr["mergeable_state"] != "clean":
+    if pr["mergeable_state"] == "behind" and update:
+        gh("-X", "PUT", f"repos/{repo}/pulls/{number}/update-branch", "-f", f"expected_head_sha={head}")
+        errors.append("PR was behind main; merged main into it. Run again once its checks finish.")
+    elif pr["mergeable_state"] != "clean":
         errors.append(f"GitHub shows mergeable_state {pr['mergeable_state']!r}, not 'clean'.")
     runs = gh_pages(f"repos/{repo}/commits/{head}/check-runs", "check_runs")
     if not runs:
         errors.append(f"no checks have run on {head[:7]}.")
     errors += [f"check not green on {head[:7]}: {r}" for r in red_checks(runs)]
-    if codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments"), head) != "completed":
+    if codex_status(gh_pages(f"repos/{repo}/issues/{number}/comments"), head, base) != "completed":
         errors.append(f"Codex's review of {head[:7]} has not finished.")
 
-    base = pr["base"]["sha"]
-    git("fetch", "-q", "origin", base, f"pull/{number}/head")
     paths = changed_paths(base, head)
     stops = hard_stops(paths, changed_lines(paths, base, head))
     for e in errors:
@@ -282,10 +315,11 @@ def main():
     ap.add_argument("--body", help="file holding the PR body (local runs)")
     ap.add_argument("--base", help="base ref to diff against (local runs)")
     ap.add_argument("--ready", type=int, metavar="N", help="is PR N ready to merge on GitHub now?")
+    ap.add_argument("--update", action="store_true", help="with --ready: merge main into PR N if it is behind")
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "kuma-djt/pidgin"))
     args = ap.parse_args()
     if args.ready:
-        sys.exit(ready(args.repo, args.ready))
+        sys.exit(ready(args.repo, args.ready, args.update))
 
     failures = {}
     if args.body:
@@ -299,7 +333,7 @@ def main():
         body = pr["body"] or ""
         base = pr["base"]["sha"]
         # Codex first: the wait can be long, and threads are read after it, when they are current.
-        failures["codex"] = check_codex(args.repo, pr["number"], pr["head"]["sha"], CODEX_WAIT_SECONDS)
+        failures["codex"] = check_codex(args.repo, pr["number"], pr["head"]["sha"], base, CODEX_WAIT_SECONDS)
         failures["threads"] = check_threads(args.repo, pr["number"])
     paths = changed_paths(base)
     lines = changed_lines(paths, base)

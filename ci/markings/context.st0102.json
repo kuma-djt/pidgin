@@ -1,0 +1,13 @@
+{
+  "received_at": {"s": 1797379201, "ns": 500000000},
+  "marking": {"scheme": "RURITANIA", "level": "OPEN"},
+  "st0102": {
+    "scheme": "RURITANIA",
+    "coding_method": 7,
+    "classifying_countries": ["//USA"],
+    "levels": {"1": "OPEN"},
+    "sci_shi": {},
+    "caveats": {},
+    "releasing": {"RUR": "RUR", "SYL": "SYL"}
+  }
+}
