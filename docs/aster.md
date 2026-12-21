@@ -11,7 +11,7 @@ Pidgin and Aster do different jobs. Pidgin turns a feed into a target format (Co
 | payload | The CoT event exactly as `pidgin-tak` wrote it, or the ZMeta event from `pidgin-zmeta` | Byte for byte what TAK or ZMeta would get directly |
 | topic, scope | Whatever your mission grants, e.g. `pidgin.cot` in `mission/team-a` | Aster's authorization is per topic and scope |
 | logical key | `cot/<record_id>` or `zmeta/<record_id>` | The record ID ties the Event back to Pidgin's report of that record |
-| lifetime (`--ttl-ms`) | `--stale-after` × 1000 | A position nobody received in time expires instead of arriving stale after a long disconnect |
+| lifetime (`--ttl-ms`) | `--stale-after` × 1000 | Caps how long the Event lives on the mesh after you publish it. Aster counts this from publication and never reads the payload, so it does not track the CoT's own `stale` time: a record published late (replayed, or held up before publishing) can still arrive after its `stale`. The receiver's TAK client applies `stale` as usual |
 | priority | `routine` | Raise it only if your mission says so |
 
 Only sent records are published. Held, refused and quarantined records never leave Pidgin, as with every other target.
@@ -52,5 +52,6 @@ These are the same bytes the `tak` and `zmeta` jobs prove TAK Server and ZMeta's
 - Aster calls itself an evaluation-stage reference implementation, not a production-authorized system. Read its [security gates](https://github.com/defenseunicorns/aster/blob/fdaad17fb73081972b911ece97778e2d6ec0a3cf/docs/security.md) before planning a deployment.
 - CI uses Aster's playground provisioning (`aster playground-init`): unprotected reference keys and the one topic and scope it grants (`mesh.messages` in `demo/playground`). A real mission provisions its own keys and grants.
 - CI runs both nodes on one machine over loopback. It does not test relays, radio carriers (Aster also has Bluetooth), or a real network.
+- The lifetime above does not enforce CoT freshness: it starts when the Event is published, not when the position was observed.
 - `asterctl` limits a payload to 64 KiB; every Pidgin event is far smaller. Event lifetimes are honored on Linux.
 - Pidgin does not link Aster or speak its API itself; `asterctl` does the publishing. If a one-command path from a live feed to Aster is wanted, that is the next step, not this one.
