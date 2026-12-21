@@ -7,7 +7,7 @@
 #   ci/kitchen.sh --ready N --repo kuma-djt/pidgin     # can PR N merge, as GitHub shows it now?
 #   ci/kitchen.sh fetch                                # only fetch the kit (for ci/test_gate.py)
 set -eu
-KITCHEN_SHA=334fcfe93544e667d08171a1a1898d1d3e247bd7
+KITCHEN_SHA=6444812cbebe54605126308664d18002c58c9bb4
 dir=.kitchen
 if [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)" != "$KITCHEN_SHA" ]; then
   rm -rf "$dir"
