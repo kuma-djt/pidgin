@@ -8,13 +8,13 @@ released or held), every marking it carries (envelope, CoT `<marking>` and `<fie
 ZMeta extension, Ditto `__pidgin`),
 why it was held, and which fields were withheld (release evidence, CoT and ZMeta metadata).
 
-A difference fails the check unless the PR changes marking logic (pr_gate.MARKINGS), which is a
+A difference fails the check unless the PR changes marking logic ("markings code" in gate.toml), which is a
 hard stop: the maintainer reads the differences listed here and merges by hand. Records only
 one build sends or holds (a new fixture, a packet newly parsed) are counted, not compared.
 
   python3 ci/markings_check.py --base-bin DIR --head-bin DIR --base REF
 
-Standard library only; CI-only, like ci/pr_gate.py. Exit 1 on an unexplained difference.
+Standard library only; CI-only. Exit 1 on an unexplained difference.
 """
 
 import argparse
@@ -24,9 +24,13 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from collections import defaultdict
 
-import pr_gate
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The files that hold marking logic: the same list the gate holds as a hard stop.
+with open(os.path.join(ROOT, "gate.toml"), "rb") as f:
+    MARKINGS = "|".join(tomllib.load(f)["hard_stops"]["markings code"])
 
 REG = "spec/v0/examples/registry.fictional.json"
 CONTEXTS = {
@@ -39,6 +43,15 @@ MARKING_KEYS = {"marking", "releasability", "field_markings", "withheld"}
 # CoT: the record's <marking>, each <field_marking pointer=...>, and <__pidgin withheld='...'>.
 COT_MARKING = re.compile(r"<(?:field_)?marking\b[^>]*>|\bwithheld='[^']*'")
 NOT_OUT = {"quarantined", "refused"}
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+def changed_paths(base):
+    """Every path the PR touches, by name from git: empty files and any file name count."""
+    return set(filter(None, git("diff", "--name-only", "-z", "--no-renames", f"{base}...HEAD").split("\0")))
 
 
 def runs(adapters):
@@ -123,7 +136,7 @@ def adapters(base=None):
     """Adapters with fixtures in this tree, or in commit `base`: main's build knows only those."""
     if base is None:
         return sorted(os.path.basename(os.path.dirname(d)) for d in glob.glob("fixtures/adapters/*/in"))
-    tree = pr_gate.git("ls-tree", "-d", "--name-only", f"{base}:fixtures/adapters").split()
+    tree = git("ls-tree", "-d", "--name-only", f"{base}:fixtures/adapters").split()
     return [a for a in adapters() if a in tree]
 
 
@@ -154,7 +167,7 @@ def main():
             lines.append(f"- `{name}` {inp} record {n}:\n  - main: `{json.dumps(b)}`\n  - PR: `{json.dumps(h)}`")
         for what, k in only.items():
             lines.append(f"- `{name}`: {k} record(s) sent or held {what}, not compared")
-    logic = sorted(p for p in pr_gate.changed_paths(args.base) if re.search(pr_gate.MARKINGS, p))
+    logic = sorted(p for p in changed_paths(args.base) if re.search(MARKINGS, p))
 
     report = [f"## Markings unchanged\n\n{len(head)} runs, {compared} records sent or held, {total} differ from main."]
     report += lines
