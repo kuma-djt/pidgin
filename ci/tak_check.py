@@ -15,7 +15,7 @@ arrived (`received_at`); the check decodes those bytes and uses that time.
 The check fails (exit 1) unless, for every feed:
   C1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
      refused, and every record sent is relayed by TAK exactly once;
-  C2 TAK shows what the source said: identity, callsign, position, altitude, course, speed and time match
+  C2 TAK shows what the source said: identity, how the position was obtained (HOW), callsign, position, altitude, course, speed and time match
      the outside decode within the field's resolution, and what the source did not know or did
      not send, or gave against another reference, is named in <__pidgin>, never shown as a
      value. An MSL altitude, sent with the EGM96 geoid declared, keeps its MSL value in
@@ -56,6 +56,16 @@ KNOT = 1852 / 3600
 FOOT = 0.3048
 # Detail elements a TAK Server adds to what it relays.
 SERVER_DETAIL = {"_flow-tags_"}
+# How each source's position was obtained, as its own spec says, in MITRE CoTtypes.xml codes. A
+# CoT source keeps its own. m-f (fused): ASTERIX CAT062 is the SDPS's multi-sensor system track;
+# MAVLink common.xml calls GLOBAL_POSITION_INT "the filtered global position (e.g. fused GPS and
+# accelerometers)". AIS messages 1-3 and 18 do not name the fixing device (message 5 does, apart),
+# ADS-B and MISB ST 0601 do not name the navigation source, and a MeshCore node's location may
+# be typed in, so those are h-g-i-g-o, what TAK Server writes for a message with no how
+# (CommonUtil.saToCot). So is a CoT source with none, and <__pidgin> names it absent.
+UNKNOWN_HOW = "h-g-i-g-o"
+HOW = {"adsb": UNKNOWN_HOW, "ais": UNKNOWN_HOW, "cat062": "m-f", "klv": UNKNOWN_HOW, "mavlink": "m-f",
+       "meshcore": UNKNOWN_HOW}
 
 
 def listen(a):
@@ -168,6 +178,8 @@ def decode_cot(raw):
                  alt_tol=1e-9, course=attr("course"), speed=attr("speed"), time_ms=ev.startTime)
     out["detail"] = sorted(c.tag for c in detail) if detail is not None else []
     out["send_ms"] = ev.sendTime
+    out["how"] = ev.how or UNKNOWN_HOW
+    out["how_absent"] = not ev.how
     return [out]
 
 
@@ -406,6 +418,10 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
     names = lambda attr: (tag.get(attr) or "").split()
     if ev.uid != exp["uid"]:
         out.append(f"C2 {where}: uid at TAK {ev.uid!r}, source {exp['uid']!r}")
+    how, how_absent = exp.get("how", HOW.get(adapter)), exp.get("how_absent", False)
+    if ev.how != how or how_absent != ("/event/@how" in names("absent")):
+        out.append(f"C2 {where}: how at TAK {ev.how!r}, <__pidgin> absent {names('absent')}; "
+                   f"source {how!r}, absent at the source: {how_absent}")
     near("lat", ev.lat, exp["lat"], exp["pos_tol"])
     near("lon", ev.lon, exp["lon"], exp["pos_tol"])
     if exp["alt_state"] == "present":

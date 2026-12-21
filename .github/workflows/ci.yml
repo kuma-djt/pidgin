@@ -202,6 +202,51 @@ jobs:
       - name: Every feed into Ditto documents, checked against the sources and Ditto's schemas
         run: ci/ditto/prove.sh core/target/release/pidgin-ditto "$RUNNER_TEMP/ditto_cot" "$RUNNER_TEMP/ditto-prove"
 
+  aster:
+    name: Pidgin output crosses an Aster mesh unchanged
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    env:
+      # Defense Unicorns' Aster (Apache-2.0): built here, never a dependency of any crate. Bump on purpose.
+      ASTER_REPO: https://github.com/defenseunicorns/aster
+      ASTER_COMMIT: fdaad17fb73081972b911ece97778e2d6ec0a3cf
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Fetch Aster source
+        run: |
+          git init -q aster && cd aster
+          git fetch -q --depth 1 "$ASTER_REPO" "$ASTER_COMMIT"
+          git checkout -q FETCH_HEAD
+      - uses: actions/cache@v4
+        id: asterbuild
+        with:
+          path: aster-bin
+          key: aster-${{ env.ASTER_COMMIT }}
+      - name: Build Aster's node, agent and CLI (its own pinned Rust; libdbus is for its Bluetooth carrier)
+        if: steps.asterbuild.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libdbus-1-dev pkg-config
+          cd aster && cargo build --locked --release -p aster-node --bin aster -p aster-agent --bin aster-agent \
+            -p asterctl --bin asterctl
+          mkdir -p ../aster-bin && cp target/release/aster target/release/aster-agent target/release/asterctl ../aster-bin/
+      - name: Build pidgin-tak and pidgin-zmeta
+        run: cargo build --manifest-path core/Cargo.toml --locked --release --bin pidgin-tak --bin pidgin-zmeta
+      - name: Every feed's CoT and ZMeta published offline on one Aster node, checked on another
+        run: ci/aster/prove.sh aster-bin core/target/release/pidgin-tak core/target/release/pidgin-zmeta "$RUNNER_TEMP/aster"
+      - name: Keep what was published and the node logs, to trace a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aster-prove
+          path: ${{ runner.temp }}/aster
+          retention-days: 14
+
   tak:
     name: TAK Server reads Pidgin output
     runs-on: ubuntu-latest
@@ -299,6 +344,13 @@ jobs:
         run: |
           ci/tak/prove.sh core/target/release/pidgin-tak "$RUNNER_TEMP/takrun/certs/files" "$RUNNER_TEMP/prove" \
             "$RUNNER_TEMP/flight" "$RUNNER_TEMP/geoid"
+      - name: TAK Server found a how in every event
+        # TAK logs "cot2protoBuf failed to find CotEvent.how!" for each event it relays with no
+        # how (StreamingProtoBufHelper), and its federation refuses such an event.
+        run: |
+          log="$RUNNER_TEMP/takrun/logs/takserver-messaging.log"
+          test -s "$log"
+          if grep -n "failed to find CotEvent.how" "$log"; then exit 1; fi
       - name: The SITL flight into ZMeta, checked against pymavlink and ZMeta's validator
         run: |
           ci/zmeta/fetch.sh "$RUNNER_TEMP/zmeta"

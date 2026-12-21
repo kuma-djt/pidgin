@@ -31,6 +31,8 @@ fn every_record_ends_in_exactly_one_result_and_every_event_is_one_well_formed_ev
             }
             assert!(event.ends_with("</__pidgin></detail></event>"), "{path}: {event}");
             assert!(event.contains(&format!("record_id='{record_id}'")), "{path}: {event}");
+            // TAK Server logs an error for an event with no how, and its federation refuses one.
+            assert_eq!(event.matches(" how='").count(), 1, "{path}: {event}");
         }
     }
     assert!(sent > 0, "no fixture reached TAK");
@@ -50,11 +52,16 @@ fn a_partner_the_marking_does_not_name_gets_nothing() {
 
 /// One CoT event with `detail` as its <detail>, through the TAK egress.
 fn cot_with_detail(detail: &str) -> Vec<Sent> {
+    cot_event(" how='m-g'", detail)
+}
+
+/// One CoT event with `how` (an attribute, or nothing) and `detail`, through the TAK egress.
+fn cot_event(how: &str, detail: &str) -> Vec<Sent> {
     let reg = registry();
     let egress = Egress::new("RUR", "RURITANIA", &reg).expect("fixture partner is valid");
     let src = format!(
         "<event version='2.0' uid='U1' type='a-f-G' time='2026-12-16T00:03:00Z' start='2026-12-16T00:03:00Z' \
-         stale='2026-12-16T00:08:00Z' how='m-g'><point lat='46' lon='-0.5' hae='15' ce='1' le='1'/>{detail}</event>"
+         stale='2026-12-16T00:08:00Z'{how}><point lat='46' lon='-0.5' hae='15' ce='1' le='1'/>{detail}</event>"
     );
     let cot: &dyn Adapter = by_id("cot").expect("cot adapter");
     tak::unit(cot, src.as_bytes(), &context(), &reg, &egress, TARGET)
@@ -78,6 +85,19 @@ fn a_source_already_carrying_pidgin_metadata_is_refused() {
         assert!(matches!(results.as_slice(), [Sent::Refused { .. }]), "{detail}: {results:?}");
     }
     assert!(matches!(cot_with_detail("<detail><__pidgin_x/></detail>").as_slice(), [Sent::Sent { .. }]));
+}
+
+#[test]
+fn a_cot_source_keeps_its_how_and_one_with_none_gets_the_unknown_one_named_absent() {
+    let event = |how| match cot_event(how, "").as_slice() {
+        [Sent::Sent { event, .. }] => event.clone(),
+        other => panic!("one event sent: {other:?}"),
+    };
+    let kept = event(" how='h-e'");
+    assert!(kept.contains(" how='h-e'") && !kept.contains("absent="), "{kept}");
+    let event = event("");
+    assert!(event.starts_with("<event how='h-g-i-g-o' "), "{event}");
+    assert!(event.contains(" absent='/event/@how'"), "{event}");
 }
 
 /// The value of `attr='...'` in the first element `elem` of `event`.

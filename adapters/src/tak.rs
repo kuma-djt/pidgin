@@ -37,17 +37,30 @@ pub struct Target {
     pub msl_geoid: Option<Geoid>,
 }
 
-/// The CoT type for a track from each source that has no CoT type of its own: an atom (`a`)
-/// of unknown affiliation (`u`) in the source's battle dimension (`A` air, `S` sea surface,
-/// `G` ground), as in the MITRE CoT guide. Affiliation is never guessed.
-const TRACK_TYPES: &[(&str, &str)] = &[
-    ("adsb", "a-u-A"),
-    ("ais", "a-u-S"),
-    ("cat062", "a-u-A"),
-    ("klv", "a-u-A"),
-    ("mavlink", "a-u-A"),
-    ("meshcore", "a-u-G"),
+/// The CoT type and `how` for a track from each source that has no CoT event of its own.
+///
+/// The type is an atom (`a`) of unknown affiliation (`u`) in the source's battle dimension (`A`
+/// air, `S` sea surface, `G` ground), as in the MITRE CoT guide. Affiliation is never guessed.
+///
+/// `how` says how the position was obtained, in MITRE's `CoTtypes.xml` codes. A source claims
+/// only what its own format states: a CAT062 system track is the output of the SDPS multi-sensor
+/// tracker, and MAVLink's GLOBAL_POSITION_INT is "the filtered global position (e.g. fused GPS
+/// and accelerometers)", so both are `m-f` (machine, fused). AIS (from whatever fixing device
+/// the ship has, named only in another message), ADS-B and KLV (from the platform's navigation
+/// source, unnamed) and MeshCore (from a GPS or typed in by hand) do not say, so they get
+/// `h-g-i-g-o`: MITRE's code for a position from a non-CoT source of unvouched quality, and
+/// what TAK Server itself writes when a message gives no `how`.
+const TRACK_TYPES: &[(&str, &str, &str)] = &[
+    ("adsb", "a-u-A", UNKNOWN_HOW),
+    ("ais", "a-u-S", UNKNOWN_HOW),
+    ("cat062", "a-u-A", "m-f"),
+    ("klv", "a-u-A", UNKNOWN_HOW),
+    ("mavlink", "a-u-A", "m-f"),
+    ("meshcore", "a-u-G", UNKNOWN_HOW),
 ];
+
+/// `how` for a position whose source does not say how it was obtained.
+const UNKNOWN_HOW: &str = "h-g-i-g-o";
 
 /// The extension that holds the name a source gives its track, shown in TAK as the callsign
 /// (`<contact callsign>`): a MeshCore node's own name. Read from the released envelope, so a
@@ -87,6 +100,12 @@ pub fn event(env: &Envelope, target: Target) -> Result<String, Vec<Reason>> {
         }
         let xml = String::from_utf8(Cot.encode(std::slice::from_ref(env))?)
             .map_err(|_| vec![reason(ReasonCode::NotAllowedValue, "", "rebuilt CoT is not UTF-8")])?;
+        // CoT's schema and TAK Server require how; a source that sent none gets the unknown one,
+        // and <__pidgin> names it absent.
+        let xml = match build::ext(env, "/event/@how") {
+            Some(_) => xml,
+            None => xml.replacen("<event ", &format!("<event how='{UNKNOWN_HOW}' "), 1),
+        };
         // The canonical form ends with the carried <detail>, if any, then </event>.
         let body = xml.strip_suffix("</event>").unwrap_or(&xml);
         let unplaced = || vec![reason(ReasonCode::NotAllowedValue, "/event/detail", "rebuilt <detail> not at the end")];
@@ -108,11 +127,11 @@ pub fn event(env: &Envelope, target: Target) -> Result<String, Vec<Reason>> {
 }
 
 fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reason> {
-    let cot_type = TRACK_TYPES
+    let (cot_type, how) = TRACK_TYPES
         .iter()
-        .find(|(s, _)| *s == env.source.system)
+        .find(|(s, ..)| *s == env.source.system)
         .filter(|_| env.identity.kind == "track")
-        .map(|(_, t)| *t)
+        .map(|(_, t, h)| (*t, *h))
         .ok_or_else(|| reason(ReasonCode::NotAllowedValue, "/identity/kind", "TAK egress carries tracks only"))?;
     // CoT's time is when the event was generated. When the source gave no full observation
     // time (AIS sends only the second, CAT062 only the time of day), the event was generated
@@ -163,7 +182,7 @@ fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reas
     };
     let observed = time(observed)?;
     let mut out = format!(
-        "<event version='2.0' uid='{}' type='{cot_type}' time='{observed}' start='{observed}' stale='{}'>\
+        "<event version='2.0' uid='{}' type='{cot_type}' how='{how}' time='{observed}' start='{observed}' stale='{}'>\
          <point lat='{}' lon='{}' hae='{hae}' ce='{UNKNOWN}' le='{UNKNOWN}' /><detail>",
         escape(&env.identity.entity_id),
         time(stale)?,
@@ -264,9 +283,14 @@ pub(crate) fn provenance(env: &Envelope) -> Map<String, Value> {
 
 /// Primitives CoT cannot tell apart, as (unknown, absent) pointers. CoT has no unknown or
 /// absent observation time, speed or course, and writes hae 9999999 for both an unknown and
-/// an absent altitude, so the event names which one it was.
+/// an absent altitude, so the event names which one it was. A CoT source's missing how is
+/// named too, since the event fills it.
 pub(crate) fn unrepresented(env: &Envelope) -> (Vec<&'static str>, Vec<&'static str>) {
     let (mut unknown, mut absent) = (Vec::new(), Vec::new());
+    // A CoT source with no how: the event carries the unknown one in its place.
+    if env.source.system == "cot" && build::ext(env, "/event/@how").is_none() {
+        absent.push("/event/@how");
+    }
     match env.time.observed_at {
         Tri::Unknown => unknown.push("/time/observed_at"),
         Tri::Absent => absent.push("/time/observed_at"),
