@@ -1,0 +1,64 @@
+# Pidgin's kitchen gate. docs/pr-gate.md says why each line is here; changing this file is a hard stop.
+
+[kitchen]
+version = 1
+autonomy = "drive"
+
+[checks]
+# What CONTRIBUTING.md asks for before a PR. CI runs these and much more (docs/pr-gate.md).
+run = [
+  "cd core && cargo fmt --all --check",
+  "cd core && cargo clippy --locked --all-targets -- -D warnings",
+  "cd core && cargo test --locked",
+  "cd core && PROPTEST_CASES=20000 cargo test --release --test fuzz",
+]
+
+[hard_stops]
+"a dependency" = ['^ci/deps\.allow$', '(^|/)Cargo\.toml$']
+"the spec" = ['^spec/']
+# Files that hold marking logic: admit's marking checks, the registry, the release engine, the
+# ST 0102 table reader, and the tests and fixtures that pin them. Every other change is held to
+# "markings unchanged" (ci/markings_check.py): the same marking on every output record as main.
+"markings code" = [
+  '^core/pidgin-core/src/(envelope|registry|release)\.rs$',
+  '^adapters/src/st0102\.rs$',
+  '^core/pidgin-core/tests/release\.rs$',
+  '^adapters/tests/st0102\.rs$',
+  '^fixtures/conformance/.*marking',
+  '^ci/markings/',
+]
+"the gate itself" = ['^ci/kitchen\.sh$', '^ci/markings_check\.py$', '^\.github/workflows/pr-gate\.yml$']
+
+[[hard_stop_lines]]
+pattern = "gate: allow"
+means = "a `gate: allow` exception"
+
+[[hard_stop_lines]]
+pattern = '\bSPEC_VERSION\b'
+signs = "+-"
+means = "the spec version"
+
+# A package can join an install on a continuation line, so a pinned package spec counts too.
+[[hard_stop_lines]]
+pattern = 'pip install|apt-get install|"[\w.\[\]-]+ ?(==|@ )'
+paths = '^\.github/workflows/'
+means = "a CI dependency"
+
+[shortcuts]
+# Shortcuts a reviewer would otherwise have to spot by eye. A line may keep one only with
+# "gate: allow <reason>" on it, so the exception is in the diff for review.
+'\btodo!\(|\bunimplemented!\(' = "unfinished code"
+'\bdbg!\(' = "debug output"
+'#!?\[allow\(' = "a silenced lint"
+'\b(TODO|FIXME|XXX)\b' = "a deferred fix"
+'proptest_config|with_cases' = "a fuzz case count that overrides CI's"
+
+[lines]
+exempt = ["ci/test_gate.py"]
+
+[review]
+codex_wait_minutes = 30
+
+[look]
+# Pidgin has no user interface; its output formats are held by the spec and the schemas.
+paths = []
