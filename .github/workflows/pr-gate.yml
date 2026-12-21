@@ -30,9 +30,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - name: Test the gate
-        run: python -m unittest ci/test_pr_gate.py
+      - name: Fetch the kitchen gate at its pinned commit
+        run: ci/kitchen.sh fetch
+      - name: Test the gate and Pidgin's settings
+        run: |
+          (cd .kitchen/kitchen && python -m unittest test_check.py test_gate.py)
+          python -m unittest ci/test_gate.py
+      - name: The kitchen kit is present
+        run: python .kitchen/kitchen/check.py .
       - name: Gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python ci/pr_gate.py
+        run: ci/kitchen.sh

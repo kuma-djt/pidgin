@@ -10,3 +10,5 @@ target/
 examples/*/certs/
 # Python bytecode from running the CI scripts
 __pycache__/
+# The kitchen kit, fetched at its pinned commit by ci/kitchen.sh
+/.kitchen/
