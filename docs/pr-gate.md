@@ -10,8 +10,9 @@ When a review misses something, add a row to the ledger below and close it with 
 |---|---|---|
 | Claims are anchored | `pr-gate` job, `ci/pr_gate.py` | The PR body has no `## Claims` section, a claim has no `Anchor:`, or an anchor names no test function, CI job or file in the tree. |
 | Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Resolving sends no event, so rerun the job after resolving. |
-| Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the head commit has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. Codex reviews only the commit a PR opens with, so after every push comment `@codex review`. |
+| Codex has reviewed | `pr-gate` job, `check_codex` | Codex's review of the head commit has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. A review of an earlier commit still counts when the PR's own change is the same at both (`same_change`, by `git patch-id`), as after merging main into the branch. Codex reviews only the commit a PR opens with, so after any other push comment `@codex review`. |
 | No shortcuts | `pr-gate` job | An added line holds `todo!`, `unimplemented!`, `dbg!`, `#[allow(...)]`, TODO/FIXME/XXX, or a proptest case override. A line can keep one with `gate: allow <reason>` on it. |
+| Markings unchanged | `markings` job, `ci/markings_check.py` | Built from main and from the PR, every feed runs through `pidgin-admit`, `pidgin-release`, `pidgin-adapt`, `pidgin-tak`, `pidgin-zmeta` and `pidgin-ditto` under three contexts (releasable, held, ST 0102 table loaded), and a record both builds send or hold differs in result, marking, held reason or withheld fields, while the PR changes no marking-logic file. With a marking-logic file changed, the job passes and lists the differences for the maintainer. |
 | Published schemas match | `schemas` job | Any example, fixture, declaration, adapter output or released envelope fails `spec/v0/*.schema.json`. |
 | Sweep size pinned | `record_markings_match_the_oracle_exhaustively` | The release sweep stops covering exactly 4,564 cases with 1,184 released. Changing the rules means changing these numbers on purpose. |
 | The gate does what it says | `pr-gate` job, `ci/test_pr_gate.py` | Hard stops, Codex's status, newest-run selection or the shortcut check stop matching hand-written diffs, comments and check runs. |
@@ -33,6 +34,8 @@ python3 ci/pr_gate.py --ready N
 
 It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the newest run of every check on the head commit is green (an older red run doesn't count, a newer one does), and Codex's review of the head commit has finished. Exit 0: ready, no hard stops. Exit 2: ready, and a maintainer merges it. Exit 1: not ready, with the reasons.
 
+`--ready N --update` first merges main into a PR that is behind it (the ruleset requires an up-to-date branch), then reports not ready while the checks rerun. Run it again when they finish: Codex's review carries over, because the PR's own change is the same.
+
 ## Hard stops
 
 However green the checks, these always wait for a maintainer to merge by hand. The gate lists them on every run and `--ready` exits 2 for them. They never fail the gate.
@@ -43,8 +46,8 @@ However green the checks, these always wait for a maintainer to merge by hand. T
 | A `gate: allow` exception | An added line holding `gate: allow`. |
 | A standing rule or rule exception | A change to `docs/standing-rules.md`. |
 | The spec or its version | A change under `spec/`, or a changed line naming `SPEC_VERSION`. |
-| Markings code | A change to `release.rs` or `registry.rs` in `pidgin-core`, or a changed Rust line that mentions a marking. |
-| The gate itself | A change to `ci/pr_gate.py` or `.github/workflows/pr-gate.yml`. |
+| Markings code | A change to a file that holds marking logic (`MARKINGS` in `ci/pr_gate.py`): `envelope.rs`, `registry.rs` or `release.rs` in `pidgin-core`, the ST 0102 reader `adapters/src/st0102.rs`, their marking tests, the marking fixtures, or `ci/markings/`. Every other change that moves a marking fails the `markings` job instead. |
+| The gate itself | A change to `ci/pr_gate.py`, `ci/markings_check.py` or `.github/workflows/pr-gate.yml`. |
 
 ## Writing the PR body
 
@@ -100,3 +103,7 @@ Write the claims section again on each push. A claim with no check goes under `#
 | 2026-12-19 | The edge filter's CI check parsed the SITL flight with MAVLink's common dialect, so an ArduPilot-only message (AHRS2) in a fresh flight would abort the check; the local test flight had only common messages (Codex on PR 15). | `ci/mavlink/filter_check.py` reads with ArduPilot's dialect and accepts a frame no dialect knows, as long as its bytes are not bad; the `tak` job runs it on a real SITL flight |
 | 2026-12-19 | One live MAVLink event was confirmed by TAK's pong but missing from the second client's readback (PR 15, first run); the job kept none of its files, so the record could not be traced. | `tak` job uploads the prove folder (sent lines, readback) as an artifact when it fails |
 | 2026-12-20 | The Ditto egress read only `<detail>`'s children, so attributes or text on `<detail>` itself were silently dropped while the record showed as sent (Codex on PR 18). | `detail_the_ditto_map_cannot_hold_whole_is_refused_never_cut` (`<detail label=...>` and text on `<detail>` are refused) |
+| 2026-12-19 | PR 14 waited for a hand merge only because it added a field next to `marking` in two struct literals: the gate matched the word, not a change in what is marked. | `markings` job, `MARKINGS`, `test_a_line_next_to_a_marking_is_not_a_hard_stop` |
+| 2026-12-19 | A green, reviewed PR could not merge once main moved: the ruleset wants an up-to-date branch, and the merge commit lost Codex's review. | `--ready N --update`, `test_a_review_carries_over_a_merge_of_main_but_not_a_new_change` |
+| 2026-12-20 | The first cut of `same_change` matched two empty patches, so a review of any commit already in main carried over to any other; and the markings check skipped CoT `<field_marking>` and the withheld-field lists in CoT and ZMeta (Codex on PR 16). | `test_a_review_of_an_older_commit_does_not_count` on full history, `test_cot_field_markings_and_withheld_fields_are_read`, `test_zmeta_withheld_fields_are_read` |
+| 2026-12-20 | `same_change` ignored white space, so a later push that changed a string literal's spaces kept the old review; and a PR adding an adapter would stop the markings check, since main's build refuses an adapter it does not know (Codex on PR 16). | `git patch-id --verbatim`, `test_a_review_carries_over_a_merge_of_main_but_not_a_new_change`, `test_an_adapter_new_on_the_pr_is_not_run_on_main` |
