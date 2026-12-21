@@ -2,7 +2,9 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
-## Unreleased
+## v0.2.0
+
+Second alpha, still a pre-release. What's new since v0.1.0 (19 December) is below. Not fit for operational use, and not yet run on a physical Raspberry Pi: read [docs/known-limits.md](docs/known-limits.md) first. To try it on a Pi 5, follow [docs/pi-test.md](docs/pi-test.md).
 
 - **Every TAK event says how its position was obtained.** CoT's `how`, which CoT's schema and TAK Server require, is now on every event: `m-f` (fused) for CAT062 and MAVLink, whose formats say their positions are fused tracks, and TAK's own unknown, `h-g-i-g-o`, for feeds that do not say. A CoT source keeps its own. Before, TAK logged an error for each event, and TAK federation would have refused them. Ditto documents carry the same value in `p`.
 - **MeshCore radios over USB.** `pidgin-tak --listen serial:<port>` reads a MeshCore radio running the USB companion firmware, plugged into a Pi, Mac or Windows machine: every node advertisement it hears goes to TAK, named by the node's own name as its callsign. Pidgin only reads the radio. See [docs/meshcore-radio.md](docs/meshcore-radio.md).
@@ -11,6 +13,7 @@ Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG
 - **Pidgin output over Aster.** CoT and ZMeta from every feed, published on one [Aster](https://github.com/defenseunicorns/aster) node while it has no peer, arrive unchanged and signed by that node on another, proven on two real Aster nodes in CI. Aster carries any bytes, so this needs no adapter: [docs/aster.md](docs/aster.md) has the field mapping and a publish recipe with `asterctl`.
 - **MAVLink positions carry the drone's own time.** Each GLOBAL_POSITION_INT is dated from the same autopilot's latest SYSTEM_TIME earlier in the feed, from files as live, so ATAK shows when the drone reported the position, not when Pidgin received it. With no SYSTEM_TIME, a time of 0 or a reboot, the time stays unknown and the receive time is used, as before. Every MAVLink record ID changes with the field table.
 - **Malformed? No passage.** `pidgin-filter` checks every message on a live UDP feed the way Pidgin's ingest does, forwards the ones that pass unchanged, and blocks the rest before they cross the network, with a line per blocked message and running totals by reason. See [docs/edge-filter.md](docs/edge-filter.md).
+- **Step-by-step Pi 5 test.** [docs/pi-test.md](docs/pi-test.md) goes from a blank SD card to a simulated drone on ATAK. Its script, `ci/release/pi_check.sh`, downloads a published release, checks it, and confirms the Pi gives the same output bytes as every CI platform; CI runs it on an ARM64 server for each release.
 
 ## v0.1.0
 
