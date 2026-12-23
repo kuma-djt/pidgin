@@ -15,6 +15,12 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Datagrams are dropped, and counted, when output falls behind.** If TAK or stdout cannot keep up with the feed, up to 1024 datagrams wait; past that each new one is dropped, and a `{"dropped": n}` line on stdout and a message on stderr say how many. Memory stays bounded on a Pi.
 - **The live record grows.** One JSON line per frame goes to stdout. Send it to a file you rotate, or to `/dev/null`.
 
+## The live record feed (`pidgin-adapt --listen`)
+
+- **It takes the UDP port.** Two Pidgin programs cannot listen on one port. To run it beside `pidgin-tak`, have the source send to two ports, for example `mavlink-routerd -e 127.0.0.1:14550 -e 127.0.0.1:14551 ...`.
+- **One reader per pipe, and no replay.** A reader sees what arrives after it starts. Datagrams are dropped, and counted, when the reader falls behind, as in `pidgin-tak --listen` (above).
+- **Whole records, before release.** It prints every record whatever its marking, for use on this node only.
+
 ## MeshCore
 
 - **Node advertisements only.** A MeshCore node shares its position in its advertisement, which it floods on its own schedule or when its owner sends one. Messages, channel traffic and telemetry are encrypted or carry no position, and are quarantined as not mapped.
