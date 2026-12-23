@@ -361,7 +361,8 @@ fn remoteid_encodes_the_envelope_not_the_old_bytes() {
 }
 
 /// Review findings on PR 28: the Basic ID comes from the crosswalk entry of Remote ID itself,
-/// never another system's, and never one the pack would read as no ID; and a timestamp of 36000 (the full hour) comes back as 36000, not as
+/// never another system's, and never one the pack would read as no ID; a pack that would lose its
+/// Location is refused; and a timestamp of 36000 (the full hour) comes back as 36000, not as
 /// the 0 that names the same instant.
 #[test]
 fn remoteid_keeps_its_own_id_and_an_hour_end_timestamp() {
@@ -381,6 +382,11 @@ fn remoteid_keeps_its_own_id_and_an_hour_end_timestamp() {
     let mut env = envelope("remoteid", &session);
     env["identity"]["crosswalk"][0]["native_id"] = Value::from("0".repeat(40));
     assert_eq!(encode(&env).expect_err("all-zero ID")[0].path, "/identity/crosswalk");
+
+    // Without the Location's message metadata the pack would lose the position (Codex on PR 28).
+    let mut env = envelope("remoteid", &src);
+    env["payload"]["extensions"].as_object_mut().unwrap().remove("/messages/1/version");
+    assert_eq!(encode(&env).expect_err("no Location")[0].path, "/messages");
 
     // Location timestamp bytes 21-22 of the second message: 36000 = 0x8ca0, little-endian.
     src[3 + 25 + 21..3 + 25 + 23].copy_from_slice(&36_000u16.to_le_bytes());

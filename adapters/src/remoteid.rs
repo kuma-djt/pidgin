@@ -370,6 +370,12 @@ impl BasicId {
         }
         Ok(String::from_utf8_lossy(text).into_owned())
     }
+
+    /// The ID type's name, if this Basic ID can name the drone: types 1 to 4 with a non-zero ID.
+    fn names(&self) -> Option<&'static str> {
+        let named = ID_TYPES.iter().find(|(t, _)| *t == self.id_type).filter(|_| self.uas_id != [0; 20]);
+        named.map(|(_, name)| *name)
+    }
 }
 
 /// One Location message, as sent.
@@ -599,9 +605,8 @@ impl Adapter for Remoteid {
                     if b.reserved != [0; 3] {
                         ext.insert(at("basic_id/reserved"), Value::from(hex(&b.reserved)));
                     }
-                    let named = ID_TYPES.iter().find(|(t, _)| *t == b.id_type);
-                    if let Some((_, name)) = named.filter(|_| b.uas_id != [0; 20]) {
-                        identity.get_or_insert((*name, id.clone()));
+                    if let Some(name) = b.names() {
+                        identity.get_or_insert((name, id.clone()));
                     }
                     ext.insert(at("basic_id/uas_id"), Value::from(id));
                 }
@@ -858,10 +863,14 @@ impl Adapter for Remoteid {
             debug_assert_eq!(out.len() - start, MESSAGE);
             out[2] += 1;
         }
-        // The pack must read back, naming the same drone: a count, a kind or a message limit the
-        // edits broke is refused, and so is an ID the pack cannot carry as the drone's (all zero).
-        let named = parse(&out)?.messages.into_iter().find_map(|m| match m.body {
-            Body::BasicId(b) if ID_TYPES.iter().any(|(t, _)| *t == b.id_type) && b.uas_id != [0; 20] => b.id().ok(),
+        // The pack must read back as decode needs it: a count, a kind or a message limit the edits
+        // broke is refused, and so is a pack with no Location, or one that names no drone or another.
+        let pack = parse(&out)?;
+        if !pack.messages.iter().any(|m| matches!(m.body, Body::Location(_))) {
+            return Err(err(ReasonCode::MissingRequired, "/messages", "the pack would have no Location message"));
+        }
+        let named = pack.messages.iter().find_map(|m| match &m.body {
+            Body::BasicId(b) => b.names().and_then(|_| b.id().ok()),
             _ => None,
         });
         if named.as_deref() != Some(native.native_id.as_str()) {
