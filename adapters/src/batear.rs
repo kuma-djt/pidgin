@@ -525,8 +525,11 @@ impl Adapter for Batear {
         match signal.map(|s| &s.center_freq_hz) {
             Some(Tri::Present(hz)) => {
                 let bin = hz / BIN_HZ;
-                if bin.fract() != 0.0 || bin < 1.0 {
-                    return Err(err("/detection/signal/center_freq_hz", "a whole FFT bin of 15.625 Hz"));
+                if bin.fract() != 0.0 || !(1.0..=254.0).contains(&bin) {
+                    return Err(err(
+                        "/detection/signal/center_freq_hz",
+                        "a whole FFT bin of 15.625 Hz, 1 to 254 (0 and 255 mean unknown)",
+                    ));
                 }
                 values.insert("f0_bin", (bin as u64).into());
             }

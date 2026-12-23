@@ -455,7 +455,7 @@ fn acoustic_encoders_use_their_own_crosswalk_entry() {
 /// A level supplied for a Batear alarm whose own level was unknown (rms_db 0) is written, not
 /// the kept 0.
 #[test]
-fn batear_encode_writes_a_supplied_level_over_the_unknown_byte() {
+fn batear_encode_keeps_known_values_off_the_unknown_bytes() {
     let a = by_id("batear").expect("batear");
     let mut env = first_envelope("batear", "fixtures/adapters/batear/in/det-09-alarm-level-floor.json");
     let pidgin_core::Tri::Present(d) = &mut env.detection else { panic!("detection") };
@@ -465,8 +465,14 @@ fn batear_encode_writes_a_supplied_level_over_the_unknown_byte() {
         value_db: -40.0,
         reference: pidgin_core::Tri::Unknown,
     });
-    let out = String::from_utf8(a.encode(&[env]).expect("encodes")).unwrap();
+    let out = String::from_utf8(a.encode(&[env.clone()]).expect("encodes")).unwrap();
     assert!(out.contains("\"rms_db\":56"), "{out}");
+    // Bin 255 reads back as unknown, so a known pitch there is an encode error.
+    let pidgin_core::Tri::Present(d) = &mut env.detection else { panic!("detection") };
+    let pidgin_core::Tri::Present(s) = &mut d.signal else { panic!("signal") };
+    s.center_freq_hz = pidgin_core::Tri::Present(255.0 * 15.625);
+    let out = a.encode(&[env]);
+    assert!(out.is_err_and(|r| r.iter().any(|r| r.path == "/detection/signal/center_freq_hz")));
 }
 
 /// pidgin-adapt's exact output over each adapter's fixtures, summary line included, checked on
