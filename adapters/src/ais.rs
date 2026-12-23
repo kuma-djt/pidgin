@@ -842,10 +842,10 @@ impl Adapter for Ais {
         let msg_type = ext_int("/msg/type")?;
         let layout = layout(msg_type as u64)
             .ok_or_else(|| vec![reason(ReasonCode::NotAllowedValue, "/msg/type", "unsupported message type")])?;
-        let mmsi: i64 = env.identity.crosswalk[0]
-            .native_id
+        let mmsi: i64 = build::native_id(env, self.id())
+            .map_err(|r| vec![r])?
             .parse()
-            .map_err(|_| vec![reason(ReasonCode::BadFormat, "/identity/crosswalk/0/native_id", "MMSI is decimal")])?;
+            .map_err(|_| vec![reason(ReasonCode::BadFormat, "/identity/crosswalk", "MMSI is decimal")])?;
         let space = match &env.space {
             Tri::Present(s) => Some(s),
             _ => None,

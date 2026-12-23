@@ -396,8 +396,7 @@ fn remoteid_encodes_the_envelope_not_the_old_bytes() {
     assert_eq!(encode(&env).expect_err("two hours back")[0].path, "/time/observed_at");
 }
 
-/// Review findings on PR 28: the Basic ID comes from the crosswalk entry of Remote ID itself,
-/// never another system's, and never one the pack would read as no ID; a pack that would lose its
+/// Review findings on PR 28: the Basic ID is never one the pack would read as no ID; a pack that would lose its
 /// Location is refused; and a timestamp of 36000 (the full hour) comes back as 36000, not as
 /// the 0 that names the same instant.
 #[test]
@@ -405,13 +404,6 @@ fn remoteid_keeps_its_own_id_and_an_hour_end_timestamp() {
     let mut src = common::read("fixtures/adapters/remoteid/in/serial-in-flight.bin");
     let adapter = by_id("remoteid").expect("adapter");
     let encode = |v: &Value| adapter.encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
-
-    let mut env = envelope("remoteid", &src);
-    let own = env["identity"]["crosswalk"][0].clone();
-    env["identity"]["crosswalk"] = serde_json::json!([{"system": "cot", "native_id": "OTHER-ID"}, own]);
-    assert_eq!(encode(&env).expect("encodes"), src, "the cot entry is not the drone's serial");
-    env["identity"]["crosswalk"] = serde_json::json!([{"system": "cot", "native_id": "OTHER-ID"}]);
-    assert_eq!(encode(&env).expect_err("no remoteid entry")[0].path, "/identity/crosswalk");
 
     // A binary ID of all zeros is no ID: the pack would not name the drone (Codex on PR 28).
     let session = common::read("fixtures/adapters/remoteid/in/session-id-all-unknown.bin");

@@ -1129,10 +1129,8 @@ impl Adapter for Adsb {
                     return Err(fail(&format!("{base}{k}"), "a mapped field is rebuilt from its primitive"));
                 }
             }
-            let Some(id) = env.identity.crosswalk.iter().find(|c| c.system == "adsb") else {
-                return Err(fail("/identity/crosswalk", "no adsb native ID"));
-            };
-            members.insert("hex".into(), str_text(&id.native_id));
+            let id = build::native_id(env, self.id()).map_err(|r| vec![r])?;
+            members.insert("hex".into(), str_text(id));
 
             if let Tri::Present(s) = &env.space {
                 if s.datum != Tri::Present("WGS84".into()) {

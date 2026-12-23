@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use pidgin_adapters::{Adapter, Means, Target, all, build, by_id, fields, run};
+use pidgin_core::envelope::SourceId;
 use pidgin_core::{Declaration, Outcome, sha256_hex};
 use serde_json::Value;
 
@@ -435,21 +436,45 @@ fn mavlink_encode_keeps_the_full_altitude_range() {
     }
 }
 
-/// Crosswalk order is not identity: an entry from another system ahead of the device's own
-/// changes nothing the acoustic encoders write.
+/// A record may list the IDs other systems give the same entity. Every encoder writes the ID its
+/// own system gave it, wherever that entry stands, and refuses a record where that is not one
+/// entry. KrakenSDR's ID is the frequency, which its encoder takes from the detection.
 #[test]
-fn acoustic_encoders_use_their_own_crosswalk_entry() {
-    for (id, path) in [
-        ("volanti", "fixtures/adapters/volanti/in/alert-t4.bin"),
-        ("batear", "fixtures/adapters/batear/in/det-03-alarm.json"),
-    ] {
-        let a = by_id(id).expect("adapter");
-        let env = first_envelope(id, path);
-        let mut other = env.clone();
-        let foreign = pidgin_core::envelope::SourceId { system: "remoteid".into(), native_id: "N-0001".into() };
-        other.identity.crosswalk.insert(0, foreign);
-        assert_eq!(a.encode(&[other]), a.encode(&[env]), "{id}");
+fn every_encoder_writes_its_own_systems_id() {
+    let mut seen = BTreeSet::new();
+    for (id, path, expect) in adapter_fixtures() {
+        if expect["round_trip"] != "byte_exact" {
+            continue;
+        }
+        let a = by_id(&id).expect("adapter");
+        let src = read(&format!("fixtures/{path}"));
+        let envelopes: Vec<_> = run(a, &src, &context(), &registry())
+            .outcomes
+            .into_iter()
+            .map(|o| match o {
+                Outcome::Accepted { envelope, .. } => *envelope,
+                Outcome::Quarantined { reasons, .. } => panic!("{path}: {reasons:?}"),
+            })
+            .collect();
+        // 200 is a valid MMSI, MAVLink system, track number and Batear detector.
+        let entry = |system: &str| SourceId { system: system.into(), native_id: "200".into() };
+        let with = |change: &dyn Fn(&mut Vec<SourceId>)| {
+            let mut envelopes = envelopes.clone();
+            envelopes.iter_mut().for_each(|e| change(&mut e.identity.crosswalk));
+            a.encode(&envelopes)
+        };
+        assert_eq!(with(&|c| c.insert(0, entry("elsewhere"))).as_ref(), Ok(&src), "{path}: another system's ID first");
+        if id != "krakensdr" {
+            for (case, out) in [
+                ("no entry of its own", with(&|c| *c = vec![entry("elsewhere")])),
+                ("two entries of its own", with(&|c| c.push(entry(&id)))),
+            ] {
+                assert!(out.is_err_and(|r| r[0].path == "/identity/crosswalk"), "{path}: {case}");
+            }
+        }
+        seen.insert(id);
     }
+    assert_eq!(seen, all().iter().map(|a| a.id().to_owned()).collect(), "every adapter is checked");
 }
 
 /// A dBFS level supplied for a Batear alarm whose own level was unknown (rms_db 0) is written,

@@ -716,9 +716,8 @@ impl Adapter for Remoteid {
 
         let mut out = vec![PACK << 4 | int("/version", 15)? as u8, MESSAGE as u8, 0];
         // The first Basic ID that names the drone takes its ID from identity.native_id.
-        let native = env.identity.crosswalk.iter().find(|c| c.system == self.id());
-        let native = native.ok_or_else(|| missing("/identity/crosswalk"))?;
-        let mut identity = Some(native.native_id.as_str());
+        let native_id = build::native_id(env, self.id()).map_err(|r| vec![r])?;
+        let mut identity = Some(native_id);
         for i in 0..MAX_MESSAGES {
             let at = |p: &str| format!("/messages/{i}/{p}");
             if build::ext(env, &at("version")).is_none() {
@@ -875,7 +874,7 @@ impl Adapter for Remoteid {
             Body::BasicId(b) => b.names().and_then(|_| b.id().ok()),
             _ => None,
         });
-        if named.as_deref() != Some(native.native_id.as_str()) {
+        if named.as_deref() != Some(native_id) {
             return Err(err(ReasonCode::NotAllowedValue, "/identity/crosswalk", "the pack would not name this drone"));
         }
         Ok(out)

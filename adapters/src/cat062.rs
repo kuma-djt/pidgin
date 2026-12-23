@@ -604,10 +604,9 @@ fn mapped(env: &Envelope, p: &str) -> Result<Mapped, Reason> {
         .and_then(|s| s.split_once('/'))
         .and_then(|(a, b)| Some((a.parse::<i64>().ok()?, b.parse::<i64>().ok()?)))
         .ok_or_else(|| reason(ReasonCode::BadFormat, "/provenance/originator", "expected cat062:<sac>/<sic>"))?;
-    let trk: i64 =
-        env.identity.crosswalk.first().and_then(|c| c.native_id.parse().ok()).ok_or_else(|| {
-            reason(ReasonCode::BadFormat, "/identity/crosswalk/0/native_id", "track number is decimal")
-        })?;
+    let trk: i64 = build::native_id(env, "cat062")?
+        .parse()
+        .map_err(|_| reason(ReasonCode::BadFormat, "/identity/crosswalk", "track number is decimal"))?;
     let position = match space.map(|s| &s.position) {
         Some(Tri::Present(pos)) => Some(pos),
         Some(Tri::Unknown) => {

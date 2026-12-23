@@ -472,9 +472,9 @@ impl Adapter for Meshcore {
         }
         out.push((path_hash_size - 1) << 6 | hops as u8);
         out.extend(&path);
-        let key = unhex(&env.identity.crosswalk[0].native_id)
+        let key = unhex(build::native_id(env, self.id()).map_err(|r| vec![r])?)
             .filter(|k| k.len() == KEY)
-            .ok_or_else(|| err(ReasonCode::BadFormat, "/identity/crosswalk/0/native_id", "a 32-byte key in hex"))?;
+            .ok_or_else(|| err(ReasonCode::BadFormat, "/identity/crosswalk", "a 32-byte key in hex"))?;
         out.extend(key);
         let timestamp = match &env.time.observed_at {
             Tri::Present(t) if t.ns == 0 => u32::try_from(t.s).ok(),

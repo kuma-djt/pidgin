@@ -838,7 +838,8 @@ impl Adapter for Sapient {
         let node_id =
             originator.strip_prefix("sapient:").ok_or_else(|| err("/provenance/originator", "sapient:<node>"))?;
         proto::insert(&mut tree, "/node_id", json!(node_id));
-        proto::insert(&mut tree, "/detection_report/object_id", json!(env.identity.crosswalk[0].native_id));
+        let object_id = build::native_id(env, self.id()).map_err(|r| vec![r])?;
+        proto::insert(&mut tree, "/detection_report/object_id", json!(object_id));
         if let Tri::Present(u) = &env.uncertainty
             && let Tri::Present(c) = u.confidence
         {
