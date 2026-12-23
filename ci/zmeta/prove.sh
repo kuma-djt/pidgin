@@ -32,7 +32,7 @@ zm() {
 ci/remoteid/fetch.sh "$work/opendroneid"
 export PIDGIN_ODID_READ="$work/opendroneid/read"
 
-feeds="adsb ais cat048 cat062 cot mavlink meshcore sapient remoteid"
+feeds="adsb ais cat048 cat062 cot mavlink meshcore sapient krakensdr remoteid"
 for f in $feeds; do
   zm "$f" $ctx > "$work/sent-$f.jsonl"
   # Same output on a second run, byte for byte.

@@ -1,0 +1,171 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "krakensdr-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "krakensdr",
+    "format": "KrakenSDR DOA rows in the Kraken App format, one line per receiver channel, a document of rows per unit (DOA_value.html, or the data recording file)",
+    "public_spec": {
+      "title": "krakensdr_doa: the Kraken App row (KrakenSDR Android App Output) in kraken_sdr_signal_processor.py",
+      "url": "https://github.com/krakenrf/krakensdr_doa/blob/2e1c4e6a918f649f62c1b7a5c4c98a8b1bdc7e59/_sdr/_signal_processing/kraken_sdr_signal_processor.py#L752-L784"
+    },
+    "schema_hash": "sha256:a3ab098cc64a43a282dbcbdba91fbc43361c3bc0543f4b1b3aa0dae0cc7efe0e"
+  },
+  "target": {
+    "spec_version": "0.3.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "time.observed_at",
+      "source": [
+        "/*/timestamp"
+      ],
+      "declared": {
+        "epoch_unit": "ms",
+        "zone": "UTC"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "epoch_s",
+          "reading": {
+            "epoch_unit": "s",
+            "zone": "UTC"
+          },
+          "basis": "confusion class: epoch s/ms. The row writes the DAQ frame header's time_stamp, a 13-digit integer in the writer's own output; ZMeta's Kraken adapter reads seconds when the value is below 1e12",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.sensor.id",
+      "source": [
+        "/*/station_id"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.bearing",
+      "source": [
+        "/*/doa"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "sensor"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "true_north",
+          "reading": {
+            "angle_unit": "deg",
+            "reference": "true"
+          },
+          "basis": "confusion class: true vs relative. The row writes 360 - theta_0, the angle from the array's own front; KrakenSDR adds the heading to it before drawing on its true-north map (calculate_end_lat_lng)",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.signal.level",
+      "source": [
+        "/*/power"
+      ],
+      "declared": {
+        "reference": "relative"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.signal.frequency",
+      "source": [
+        "/*/frequency"
+      ],
+      "declared": {
+        "unit": "Hz"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.sensor.position",
+      "source": [
+        "/*/latitude",
+        "/*/longitude"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lat_lon",
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {
+            "datum": "WGS84",
+            "axis_order": "lon_lat",
+            "angle_unit": "deg"
+          },
+          "basis": "confusion class: lat/lon swap. The row writes self.latitude then self.longitude from gpsd's packet.position(); KrakenSDR names no datum, read as WGS 84 as GPS gives it",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.sensor.heading",
+      "source": [
+        "/*/heading"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {
+            "angle_unit": "deg",
+            "reference": "magnetic"
+          },
+          "basis": "confusion class: true vs magnetic. A moving station's heading is the GPS track, from true north; a fixed heading is typed in by the operator, who may read it off a compass. KrakenSDR draws both on a true-north map",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/*/confidence",
+    "/*/antenna_arrangement",
+    "/*/latency",
+    "/*/gps_heading",
+    "/*/doa_spectrum"
+  ]
+}

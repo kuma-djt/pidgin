@@ -16,7 +16,9 @@
 //! type's battle dimension from the operator, never inferred, a known course and speed in
 //! `<track>`, the classes in `<remarks>`); else
 //! a wedge from the sensor along a true bearing (ATAK's sensor marker with `<sensor azimuth fov
-//! range>`, as ATAK-CIV's `SensorDetailHandler` reads it, the width twice the bearing error);
+//! range>`, as ATAK-CIV's `SensorDetailHandler` reads it, the width twice the bearing error or,
+//! with none, the operator's declared width); a bearing from the sensor's front counts as true
+//! once the sensor's true heading is added to it ([`true_azimuth`]);
 //! else a circle round the sensor at the range (ATAK's drawing circle, `u-d-c-c`, as
 //! `DrawingCircleImporter` reads it). A wedge's length and a circle's radius are the measured
 //! range or, with none, the operator's declared detection range, and `<__pidgin>` says which.
@@ -25,7 +27,7 @@
 //! it is counted, never sent half-formed. Deterministic: no clock; `stale` comes from the
 //! envelope or from the declared `stale_after_s`.
 
-use pidgin_core::envelope::{Altitude, Detection, Marking, Position, Range, Space};
+use pidgin_core::envelope::{Altitude, Detection, Marking, Position, Range, Sensor, Space};
 use pidgin_core::{Egress, Envelope, Instant, Reason, ReasonCode, Registry, Tri};
 use serde_json::{Map, Value, json};
 
@@ -52,6 +54,9 @@ pub struct Target {
     /// How far the feed's sensors detect, in metres: the length of a wedge or the radius of a
     /// circle when a detection gives no range. For display only; never written as a range.
     pub detection_range_m: Option<u32>,
+    /// How wide to draw a wedge, in degrees, when a bearing gives no error. For display only;
+    /// never written as an error.
+    pub detection_fov_deg: Option<u32>,
 }
 
 /// A battle dimension, as the second letter of a CoT atom's type after the affiliation.
@@ -285,26 +290,30 @@ fn detection_event(env: &Envelope, d: &Detection, target: Target) -> Result<Stri
         ));
     };
     let mut detail = remarks(d)?;
-    let (cot_type, shape, length) = match &d.bearing {
-        Tri::Present(b) if b.reference == Tri::Present("true".into()) => {
-            let Tri::Present(e) = &b.error else {
-                return Err(reason(
-                    ReasonCode::MissingRequired,
-                    "/detection/bearing/error",
-                    "a wedge is as wide as the bearing error, and the bearing has none",
-                ));
+    let error = match &d.bearing {
+        Tri::Present(b) => &b.error,
+        Tri::Unknown | Tri::Absent => &Tri::Absent,
+    };
+    let azimuth = true_azimuth(d);
+    let (cot_type, shape, length) = match azimuth {
+        Some((azimuth, _)) => {
+            let fov = match (error, target.detection_fov_deg) {
+                (Tri::Present(e), _) => 2.0 * e.value_deg,
+                (Tri::Unknown | Tri::Absent, Some(fov)) => f64::from(fov),
+                (Tri::Unknown | Tri::Absent, None) => {
+                    return Err(reason(
+                        ReasonCode::MissingRequired,
+                        "/detection/bearing/error",
+                        "a wedge is as wide as the bearing error, and there is none measured or declared",
+                    ));
+                }
             };
             let length = display_length(&d.range, target, "wedge")?;
-            detail.push_str(&format!(
-                "<sensor azimuth='{}' fov='{}' range='{}'/>",
-                b.azimuth_deg,
-                2.0 * e.value_deg,
-                length.0
-            ));
+            detail.push_str(&format!("<sensor azimuth='{azimuth}' fov='{fov}' range='{}'/>", length.0));
             ("b-m-p-s-p-loc", "wedge", length)
         }
         // No true bearing: the range, or the declared one, round the sensor.
-        _ => {
+        None => {
             let length = display_length(&d.range, target, "circle")?;
             detail.push_str(&format!("<shape><ellipse major='{0}' minor='{0}' angle='0'/></shape>", length.0));
             ("u-d-c-c", "circle", length)
@@ -314,6 +323,15 @@ fn detection_event(env: &Envelope, d: &Detection, target: Target) -> Result<Stri
     // A bearing the circle cannot show (not from true north) is named, never dropped unsaid.
     if shape == "circle" && !d.bearing.is_absent() {
         pidgin.push_str(" not_shown='/detection/bearing'");
+    }
+    if let Some((_, turned)) = azimuth {
+        // Said so a reader knows the wedge's direction and width are not the source's alone.
+        if turned {
+            pidgin.push_str(" azimuth='bearing+heading'");
+        }
+        if !matches!(error, Tri::Present(_)) {
+            pidgin.push_str(" fov='declared'");
+        }
     }
     if let Tri::Present(a) = &sensor.altitude {
         if a.reference != Tri::Present("HAE".into()) {
@@ -326,6 +344,24 @@ fn detection_event(env: &Envelope, d: &Detection, target: Target) -> Result<Stri
     }
     pidgin.push_str("/>");
     point_event(env, target, Point { cot_type, how: UNKNOWN_HOW, position, altitude: &sensor.altitude, detail, pidgin })
+}
+
+/// A detection's bearing in degrees from true north, and whether it was turned there: as the
+/// source gave it, or a bearing from the sensor's front plus the sensor's true heading, modulo
+/// 360, as the spec lets an egress turn it. `None` for any other north, or a sensor bearing with
+/// no true heading.
+pub fn true_azimuth(d: &Detection) -> Option<(f64, bool)> {
+    let Tri::Present(b) = &d.bearing else { return None };
+    let Tri::Present(reference) = &b.reference else { return None };
+    match (reference.as_str(), &d.sensor) {
+        ("true", _) => Some((b.azimuth_deg, false)),
+        ("sensor", Tri::Present(Sensor { heading: Tri::Present(h), .. }))
+            if h.reference == Tri::Present("true".into()) =>
+        {
+            Some(((b.azimuth_deg + h.value_deg).rem_euclid(360.0), true))
+        }
+        _ => None,
+    }
 }
 
 /// A wedge's length or a circle's radius: the measured range, else the operator's declared one.

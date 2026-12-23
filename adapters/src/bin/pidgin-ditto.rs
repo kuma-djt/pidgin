@@ -88,7 +88,13 @@ fn run() -> Result<(), String> {
     };
     let time_units = TimeUnits::from_name(&need("--time-units")?).ok_or(USAGE)?;
     let target = Target {
-        tak: tak::Target { stale_after_s, msl_geoid, detection_dimension: None, detection_range_m: None },
+        tak: tak::Target {
+            stale_after_s,
+            msl_geoid,
+            detection_dimension: None,
+            detection_range_m: None,
+            detection_fov_deg: None,
+        },
         peer_key: need("--peer-key")?,
         time_units,
     };
