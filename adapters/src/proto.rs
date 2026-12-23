@@ -243,7 +243,8 @@ pub fn encode(tree: &Map<String, Value>, msg: &Msg, path: &str) -> Result<Vec<u8
     Ok(out)
 }
 
-/// Every leaf of `tree` as `(source pointer, value)`, in field-number order.
+/// Every leaf of `tree` as `(source pointer, value)`, in field-number order. An empty
+/// message is a leaf, `{}`, so its presence survives a rebuild with [`insert`].
 pub fn leaves(tree: &Map<String, Value>, msg: &Msg, path: &str, out: &mut Vec<(String, Value)>) {
     for field in msg.fields {
         let Some(v) = tree.get(field.name) else { continue };
@@ -254,7 +255,7 @@ pub fn leaves(tree: &Map<String, Value>, msg: &Msg, path: &str, out: &mut Vec<(S
         };
         for (p, v) in items {
             match (&field.ty, v) {
-                (Ty::Msg(m), Value::Object(o)) => leaves(o, m, &p, out),
+                (Ty::Msg(m), Value::Object(o)) if !o.is_empty() => leaves(o, m, &p, out),
                 (_, v) => out.push((p, v.clone())),
             }
         }
@@ -348,7 +349,7 @@ mod tests {
     fn a_message_reads_and_writes_back_byte_for_byte() {
         let tree = serde_json::json!({
             "s": "node", "n": -5, "e": "ONE", "big": 1_700_000_000,
-            "inner": [{"x": 51.25, "c": 0.9}, {"x": 788, "c": 0.1}]
+            "inner": [{"x": 51.25, "c": 0.9}, {}, {"x": 788, "c": 0.1}]
         });
         let bytes = encode(tree.as_object().unwrap(), &OUTER, "").unwrap();
         let back = decode(&bytes, &OUTER, "").unwrap();

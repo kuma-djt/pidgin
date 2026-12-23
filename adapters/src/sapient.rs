@@ -543,6 +543,7 @@ fn altitude(loc: &Map<String, Value>) -> Tri<Altitude> {
 
 /// Pointers whose values a primitive carries, so they are not also extensions.
 const MAPPED: &[&str] = &[
+    "/timestamp",
     "/timestamp/seconds",
     "/timestamp/nanos",
     "/node_id",
