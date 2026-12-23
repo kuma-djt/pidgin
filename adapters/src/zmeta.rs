@@ -117,15 +117,18 @@ pub fn event(env: &Envelope, target: &Target) -> Result<Value, Reason> {
     if let (Tri::Present(d), "observation") = (&env.detection, env.identity.kind.as_str()) {
         let subtype = detection(env, d, &mut features, &mut payload, &mut record)?;
         // ZMeta's classification needs a confidence: a class with none is not sent as one, and
-        // the observation names its confidence absent.
+        // the observation names its confidence unknown or absent, as the record has it.
         let classes: Vec<_> = match &d.classes {
             Tri::Present(c) => c.iter().enumerate().collect(),
             Tri::Unknown | Tri::Absent => vec![],
         };
         for (i, c) in &classes {
-            if !matches!(c.confidence, Tri::Present(_)) {
-                name(&mut record, "absent", format!("/detection/classes/{i}/confidence"));
-            }
+            let state = match c.confidence {
+                Tri::Present(_) => continue,
+                Tri::Unknown => "unknown",
+                Tri::Absent => "absent",
+            };
+            name(&mut record, state, format!("/detection/classes/{i}/confidence"));
         }
         payload.insert("modality".into(), json!(subtype));
         payload.insert("features".into(), Value::Object(features));

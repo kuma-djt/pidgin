@@ -109,6 +109,21 @@ fn detections_become_zmeta_observations_and_classifications() {
         out.push_str(&format!("{line}\n"));
     }
     common::golden("fixtures/zmeta/detections.jsonl", out.as_bytes());
+
+    // A class whose confidence the source marked unknown: no classification, and named unknown,
+    // never absent.
+    let mut v = base.clone();
+    merge(
+        &mut v,
+        &json!({"detection": {"classes": [{"label": "UAV", "taxonomy": "BSI Flex 335 v2.0",
+                                                     "confidence": {"$unknown": true}}]}}),
+    );
+    let env = pidgin_core::Envelope::from_value(&v, &reg).expect("valid");
+    let event = zmeta::event(&env, &target()).expect("sent");
+    let record = &event["payload"]["extensions"][zmeta::EXTENSION];
+    assert!(event.is_object(), "no classification without a confidence: {event}");
+    assert!(record["unknown"].as_array().unwrap().contains(&json!("/detection/classes/0/confidence")), "{record}");
+    assert!(!record["absent"].as_array().into_iter().flatten().any(|p| p == "/detection/classes/0/confidence"));
 }
 
 /// `patch` over `v`: objects merge, `null` deletes, anything else replaces.

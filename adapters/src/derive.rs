@@ -36,15 +36,16 @@ pub fn range_bearing_to_position(a: &dyn Adapter, d: &Detection) -> Option<(Posi
         Tri::Absent => *value_m,
         Tri::Unknown => return None,
     };
-    let (lat_deg, lon_deg) = direct(site.lat_deg, site.lon_deg, *azimuth_deg, ground);
+    let (lat_deg, lon_deg) = direct(site.lat_deg, site.lon_deg, *azimuth_deg, ground)?;
     let hop = Hop { step: RANGE_BEARING_STEP.to_owned(), mapping_hash: mapping_hash(a) };
     Some((Position { lat_deg, lon_deg }, hop))
 }
 
 /// The direct geodesic problem on WGS 84 (Vincenty 1975): the point `s` metres from
 /// `lat1, lon1` along the initial azimuth `az1` (degrees from true north). Converges for every
-/// input of the direct problem; checked against GeographicLib in the tests.
-fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> (f64, f64) {
+/// distance a sensor measures, within 200 steps; `None` when it does not (a range of many
+/// times round the Earth), so no position is derived. Checked against GeographicLib in the tests.
+fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> Option<(f64, f64)> {
     let b = A * (1.0 - F);
     let (sin_a1, cos_a1) = sin_cos(az1);
     let (sin_lat1, cos_lat1) = sin_cos(lat1);
@@ -60,7 +61,8 @@ fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> (f64, f64) {
     let big_b = k1 * (1.0 - 3.0 * k1 * k1 / 8.0);
     let mut sigma = s / (b * big_a);
     let (mut sin_s, mut cos_s, mut cos_2sm);
-    loop {
+    let mut converged = false;
+    for _ in 0..200 {
         cos_2sm = sin_cos_rad(2.0 * sigma1 + sigma).1;
         (sin_s, cos_s) = sin_cos_rad(sigma);
         let delta = big_b
@@ -73,8 +75,12 @@ fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> (f64, f64) {
         let done = (next - sigma).abs() < 1e-12;
         sigma = next;
         if done {
+            converged = true;
             break;
         }
+    }
+    if !converged {
+        return None;
     }
     cos_2sm = sin_cos_rad(2.0 * sigma1 + sigma).1;
     (sin_s, cos_s) = sin_cos_rad(sigma);
@@ -86,7 +92,7 @@ fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> (f64, f64) {
         - (1.0 - c) * F * sin_alpha * (sigma + c * sin_s * (cos_2sm + c * cos_s * (-1.0 + 2.0 * cos_2sm * cos_2sm)));
     let lon2 =
         (lon1.to_radians() + l + std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI) - std::f64::consts::PI;
-    (lat2.to_degrees(), lon2.to_degrees())
+    Some((lat2.to_degrees(), lon2.to_degrees()))
 }
 
 /// Sine and cosine of `rad` radians, by way of [`sin_cos`] so every platform gives the same
@@ -128,8 +134,14 @@ mod tests {
     #[test]
     fn direct_matches_geographiclib() {
         for &(lat1, lon1, az1, s, lat2, lon2) in GEOGRAPHICLIB {
-            let (lat, lon) = direct(lat1, lon1, az1, s);
+            let (lat, lon) = direct(lat1, lon1, az1, s).expect("converges");
             assert!((lat - lat2).abs() < 1e-9 && (lon - lon2).abs() < 1e-9, "{lat1},{lon1} {az1} {s}: {lat},{lon}");
         }
+    }
+
+    #[test]
+    fn a_range_that_never_converges_derives_nothing() {
+        // From Codex's review of PR 29: this never met the convergence test.
+        assert_eq!(direct(6.0, 0.0, 132.0, 83_176_377_110_267.1), None);
     }
 }
