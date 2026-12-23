@@ -40,6 +40,8 @@ It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the
 
 `--ready N --update` first merges main into a PR that is behind it (the ruleset requires an up-to-date branch), then reports not ready while the checks rerun. Run it again when they finish: Codex's review carries over, because the PR's own change is the same.
 
+A pull request that changes only text or the gate's own settings skips the builds and proofs, which GitHub counts as passed (`ci/needs_build.sh`, the `changes` job). A file that script does not list, or a deleted one, runs everything, and so does `main`.
+
 Pull requests do not build on macOS, because GitHub often has no Mac free; `main` and every release do (`.github/workflows/build.yml`). So a Mac-only fault can reach `main`, where the run goes red, but not a release. A macOS job that GitHub cancels because it has no free machine is run again by itself, up to four times, ten minutes apart (`.github/workflows/mac-retry.yml`, `ci/mac_retry.sh`). A real failure is never rerun.
 
 ## Hard stops
@@ -54,7 +56,7 @@ However green the checks, these always wait for a maintainer to merge by hand. T
 | The intent | A change to `docs/intent.md`. |
 | The spec or its version | A change under `spec/`, or a changed line naming `SPEC_VERSION`. |
 | Markings code | A change to a file that holds marking logic (`markings code` in `gate.toml`): `envelope.rs`, `registry.rs` or `release.rs` in `pidgin-core`, the ST 0102 reader `adapters/src/st0102.rs`, their marking tests, the marking fixtures, or `ci/markings/`. Every other change that moves a marking fails the `markings` job instead. |
-| The gate itself | A change to `gate.toml`, `ci/kitchen.sh` (which pins the kit), `ci/markings_check.py` or `.github/workflows/pr-gate.yml`. |
+| The gate itself | A change to `gate.toml`, `ci/kitchen.sh` (which pins the kit), `ci/needs_build.sh` (which decides what may skip the builds), `ci/markings_check.py` or `.github/workflows/pr-gate.yml`. |
 
 ## Writing the PR body
 

@@ -5,6 +5,11 @@ name: Release binaries
 # no Mac free, so pull requests leave macOS out; main and every release build it.
 on:
   workflow_call:
+    inputs:
+      skip:
+        description: Report every job as passed without building, for a change that reaches no code.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +24,7 @@ defaults:
 jobs:
   build:
     name: build (${{ matrix.name }})
+    if: ${{ !inputs.skip }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +76,17 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
           if-no-files-found: error
+
+  build-skipped:
+    # A skipped matrix job reports no name per platform, and the ruleset waits for those names.
+    name: build (${{ matrix.name }})
+    if: inputs.skip
+    strategy:
+      matrix:
+        name: [linux-x86_64, linux-arm64, windows-x86_64]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Nothing in this change reaches the code."
 
   same-bytes:
     name: same bytes on every platform
