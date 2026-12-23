@@ -19,7 +19,7 @@ When a review misses something, add a row to the ledger below and close it with 
 | The kit is present | `pr-gate` job, the kit's `check.py` | `docs/standing-rules.md`, `docs/intent.md`, `docs/pr-gate.md` or a usable `gate.toml` is missing. |
 | Fuzz case count is real | `fuzz_runs_the_case_count_ci_claims` | The fuzz job's proptest runs a different number of cases than it claims. |
 | No new crates | `pure-rust` job, `ci/deps.allow` | `core/Cargo.lock` names a crate that `ci/deps.allow` does not. |
-| Same bytes on every platform | `same bytes on every platform` job, `ci/release/smoke.sh` | The release binaries for Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64 give different output bytes over the fixtures, or one cannot send over TLS to `ci/tak/stand_in.py`. |
+| Same bytes on every platform | `same bytes on every platform` job, `ci/release/smoke.sh` | The release binaries for Linux x86-64, Linux ARM64 and Windows x86-64 (and macOS ARM64, on `main` and at a release) give different output bytes over the fixtures, or one cannot send over TLS to `ci/tak/stand_in.py`. |
 | TAK reads what was sent | `tak` job, `ci/tak_check.py` | On the official TAK Server, over TLS, a record is missing, duplicated or unaccounted for, an event carries anything the record did not hold, its `how` is not the one its source's format supports (`HOW` in `ci/tak_check.py`) or TAK Server logs an event with no `how`, a position, altitude, course, speed, time or marking differs from what outside decoders (pyais, libasterix, takproto, pymavlink, klvdata, OpenDroneID's C decoder, JSON) read in the source, a hae made from an MSL altitude differs from GeographicLib's `GeoidEval` on the same EGM96 grid, or a held record reaches TAK. The MAVLink feed is a fresh ArduPilot SITL flight, every frame kept, and the same flight goes again as KLV and once replayed live over UDP into `pidgin-tak --listen`. A MeshCore node's callsign differs from its name in the packet, or a MeshCore companion radio's serial stream, played on a pseudo-terminal (`ci/meshcore/companion.py`) into `pidgin-tak --listen serial:`, loses, splits, joins or reorders a heard packet, or leaves any other byte uncounted. |
 | The live record feed matches the flight | `tak` job, `ci/mavlink/live_check.py` | The SITL flight, replayed over UDP into `pidgin-adapt --listen` with its output read from a pipe, does not give one line per frame in order, a position or altitude differs from pymavlink's, another message is not quarantined with its bytes, an envelope fails the published schema, or a `received_at` falls outside the replay or goes back. |
 | ZMeta accepts what was sent | `zmeta` job, `ci/zmeta_check.py` | A record is missing or unaccounted for, an event's position, altitude, course, speed or time differs from the outside decoders, an MSL altitude reaches `geo.alt_m`, a marking differs from the record's, a held record becomes an event, two events share an ID, or ZMeta's own `tools/validate.py --strict` or `tools/check_compat.py` at the pinned release rejects any event (and must reject a copy with one value broken). |
@@ -40,7 +40,9 @@ It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the
 
 `--ready N --update` first merges main into a PR that is behind it (the ruleset requires an up-to-date branch), then reports not ready while the checks rerun. Run it again when they finish: Codex's review carries over, because the PR's own change is the same.
 
-A macOS job that GitHub cancels because it has no free machine is run again by itself, up to four times, ten minutes apart (`.github/workflows/mac-retry.yml`, `ci/mac_retry.sh`). A real failure is never rerun.
+A pull request that changes only text or the gate's own settings skips the builds and proofs, which GitHub counts as passed (`ci/needs_build.sh`, the `changes` job). A file that script does not list, or a deleted one, runs everything, and so does `main`.
+
+Pull requests do not build on macOS, because GitHub often has no Mac free; `main` and every release do (`.github/workflows/build.yml`). So a Mac-only fault can reach `main`, where the run goes red, but not a release. A macOS job that GitHub cancels because it has no free machine is run again by itself, up to four times, ten minutes apart (`.github/workflows/mac-retry.yml`, `ci/mac_retry.sh`). A real failure is never rerun.
 
 ## Hard stops
 
@@ -54,7 +56,7 @@ However green the checks, these always wait for a maintainer to merge by hand. T
 | The intent | A change to `docs/intent.md`. |
 | The spec or its version | A change under `spec/`, or a changed line naming `SPEC_VERSION`. |
 | Markings code | A change to a file that holds marking logic (`markings code` in `gate.toml`): `envelope.rs`, `registry.rs` or `release.rs` in `pidgin-core`, the ST 0102 reader `adapters/src/st0102.rs`, their marking tests, the marking fixtures, or `ci/markings/`. Every other change that moves a marking fails the `markings` job instead. |
-| The gate itself | A change to `gate.toml`, `ci/kitchen.sh` (which pins the kit), `ci/markings_check.py` or `.github/workflows/pr-gate.yml`. |
+| The gate itself | A change to `gate.toml`, `ci/kitchen.sh` (which pins the kit), `ci/needs_build.sh` (which decides what may skip the builds), `ci/markings_check.py` or `.github/workflows/pr-gate.yml`. |
 
 ## Writing the PR body
 

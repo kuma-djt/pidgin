@@ -23,8 +23,33 @@ defaults:
     working-directory: core
 
 jobs:
+  changes:
+    # A pull request that changes only text or the gate's settings skips the builds and proofs
+    # (ci/needs_build.sh); main always runs them. GitHub counts a skipped required check as
+    # passed, so the jobs below skip on a plain "false" and run if this job fails.
+    name: which checks this change needs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      - id: changes
+        if: github.event_name == 'pull_request'
+        # A pull request's checkout is its merge into the base, whose first parent is the base.
+        run: |
+          build=$(ci/needs_build.sh HEAD^1 HEAD)
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: test (${{ matrix.os }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -43,8 +68,23 @@ jobs:
       - name: Tests (conformance, determinism, fuzz smoke)
         run: cargo test --locked
 
+  test-skipped:
+    # A skipped matrix job reports no name per system, and the ruleset waits for those names.
+    name: test (${{ matrix.os }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build == 'false' }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Nothing in this change reaches the code."
+        working-directory: .
+
   fuzz:
     name: fuzz (proptest, 100k cases per property)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -57,6 +97,8 @@ jobs:
 
   determinism:
     name: double-run hash
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -101,6 +143,8 @@ jobs:
 
   schemas:
     name: published schemas match
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -124,7 +168,8 @@ jobs:
 
   markings:
     name: markings unchanged from main
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -156,6 +201,8 @@ jobs:
 
   zmeta:
     name: ZMeta validator accepts Pidgin output
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -181,6 +228,8 @@ jobs:
 
   sapient:
     name: Dstl's SAPIENT code agrees with the SAPIENT adapter
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -203,6 +252,8 @@ jobs:
 
   ditto:
     name: Ditto's CoT schema accepts Pidgin output
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -225,6 +276,8 @@ jobs:
   prove-local:
     # The command CONTRIBUTING.md asks for before a push, so it cannot rot.
     name: outside checks pass without a TAK Server
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -242,6 +295,8 @@ jobs:
 
   aster:
     name: Pidgin output crosses an Aster mesh unchanged
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -287,6 +342,8 @@ jobs:
 
   tak:
     name: TAK Server reads Pidgin output
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -418,12 +475,18 @@ jobs:
 
   release-build:
     # Every platform's release binary built, packaged and run, with the full test suite on ARM64.
+    needs: changes
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/build.yml
+    with:
+      skip: ${{ needs.changes.outputs.build == 'false' }}
 
   pi-check:
     # The Pi test script, run on an ARM64 server against the published release, so the script
     # and its expected hashes work before anyone runs them on a Pi (docs/pi-test.md).
     name: Pi test script passes on ARM64
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v5
