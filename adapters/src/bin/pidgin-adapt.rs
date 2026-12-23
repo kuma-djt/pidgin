@@ -47,7 +47,7 @@ fn start() -> Result<(), String> {
     let adapter = by_id(need("--adapter")?).ok_or(USAGE)?;
     let reg = inputs::registry(need("--registry")?)?;
     let ctx_path = need("--context")?;
-    let ctx = fs::read(ctx_path)
+    let mut ctx = fs::read(ctx_path)
         .map_err(|e| e.to_string())
         .and_then(|b| Context::from_json(&b))
         .map_err(|e| format!("context {ctx_path}: {e}"))?;
@@ -59,6 +59,7 @@ fn start() -> Result<(), String> {
     let (mut round_tripped, mut quarantined, mut partial, mut units_quarantined, mut total, mut recovered) =
         (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
     for (name, bytes) in &files {
+        ctx.mavlink_clocks.read(bytes);
         let report = run(adapter, bytes, &ctx, &reg);
         let bad = report.outcomes.iter().filter(|o| !o.is_accepted()).count();
         units_quarantined += bad;
