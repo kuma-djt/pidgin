@@ -173,4 +173,9 @@ fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
         serde_json::json!({"classes": [{"label": "UAV\u{0}", "taxonomy": "BSI Flex 335 v2.0", "confidence": 0.8}]});
     let refused = event(nul, TARGET).expect_err("refused");
     assert_eq!(refused[0].path, "/detection/classes/0", "{refused:?}");
+    let mut v = base.clone();
+    v["identity"]["entity_id"] = serde_json::json!("sapient:n\u{0}1:o1");
+    let env = pidgin_core::Envelope::from_value(&v, &reg).expect("valid");
+    let refused = tak::event(&env, TARGET).expect_err("an XML-unsafe uid is refused");
+    assert_eq!(refused[0].path, "/identity/entity_id", "{refused:?}");
 }

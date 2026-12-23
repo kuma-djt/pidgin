@@ -321,6 +321,9 @@ fn detection(
         } else {
             features.insert("bearing_deg".into(), json!(b.azimuth_deg));
             features.insert("bearing_reference".into(), reference(&b.reference));
+            if let Tri::Present(e) = b.elevation_deg {
+                features.insert("bearing_elevation_deg".into(), json!(e));
+            }
         }
         if let Tri::Present(e) = &b.error {
             features.insert("bearing_error_deg".into(), json!(e.value_deg));

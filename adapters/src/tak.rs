@@ -371,6 +371,13 @@ fn xml_safe(s: &str) -> bool {
 
 fn point_event(env: &Envelope, target: Target, p: Point) -> Result<String, Reason> {
     let Point { cot_type, how, position: pos, altitude, detail, pidgin } = p;
+    if !xml_safe(&env.identity.entity_id) {
+        return Err(reason(
+            ReasonCode::NotAllowedValue,
+            "/identity/entity_id",
+            "a CoT uid; XML 1.0 cannot hold a control character, even escaped",
+        ));
+    }
     // CoT's time is when the event was generated. When the source gave no full observation
     // time (AIS sends only the second, CAT062 only the time of day), the event was generated
     // when this node received the record, and <__pidgin> names observed_at as unknown.
