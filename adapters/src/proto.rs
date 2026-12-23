@@ -78,8 +78,16 @@ impl<'a> Wire<'a> {
     }
 }
 
+/// Messages nested deeper than this are refused before they are read, so a message that
+/// nests itself (a sub-class of a sub-class...) cannot exhaust the stack.
+const MAX_DEPTH: usize = 32;
+
 /// Read `src` as `msg`. Paths in reasons are source pointers under `path`.
 pub fn decode(src: &[u8], msg: &Msg, path: &str) -> Result<Map<String, Value>, Vec<Reason>> {
+    decode_at(src, msg, path, 0)
+}
+
+fn decode_at(src: &[u8], msg: &Msg, path: &str, depth: usize) -> Result<Map<String, Value>, Vec<Reason>> {
     let bad = |p: &str, detail: String| vec![reason(ReasonCode::BadFormat, p, detail)];
     let mut out = Map::new();
     let mut w = Wire(src);
@@ -116,7 +124,10 @@ pub fn decode(src: &[u8], msg: &Msg, path: &str) -> Result<Map<String, Value>, V
                         } else {
                             p.clone()
                         };
-                        Value::Object(decode(bytes, m, &at)?)
+                        if depth == MAX_DEPTH {
+                            return Err(bad(&at, format!("messages nested more than {MAX_DEPTH} deep")));
+                        }
+                        Value::Object(decode_at(bytes, m, &at, depth + 1)?)
                     }
                     _ => Value::String(
                         String::from_utf8(bytes.to_vec()).map_err(|_| bad(&p, "a string that is not UTF-8".into()))?,

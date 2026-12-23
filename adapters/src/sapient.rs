@@ -500,9 +500,8 @@ impl Nodes {
                     }) else {
                         return;
                     };
-                    if let Some((position, altitude)) = lat_lng(&loc) {
-                        self.0.entry(node_id.to_owned()).or_default().site = Some((position, altitude));
-                    }
+                    // The latest location, even one in units not mapped: never an older site.
+                    self.0.entry(node_id.to_owned()).or_default().site = lat_lng(&loc);
                 }
                 _ => {}
             }
@@ -898,5 +897,56 @@ impl Adapter for Sapient {
                 (p, text)
             })
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A length-delimited protobuf field: key, length, bytes.
+    fn len(field: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![field << 3 | 2];
+        let mut n = body.len();
+        while n >= 0x80 {
+            out.push(n as u8 | 0x80);
+            n >>= 7;
+        }
+        out.push(n as u8);
+        out.extend_from_slice(body);
+        out
+    }
+
+    /// A status report from node `n1` at 1, 2 (degrees, `x` the longitude) in `system`.
+    fn status(system: u8) -> Vec<u8> {
+        let mut loc = vec![1 << 3 | 1];
+        loc.extend(1.0f64.to_le_bytes());
+        loc.push(2 << 3 | 1);
+        loc.extend(2.0f64.to_le_bytes());
+        loc.extend([7 << 3, system]);
+        let mut unit = len(2, b"n1");
+        unit.extend(len(6, &len(7, &loc)));
+        unit
+    }
+
+    #[test]
+    fn a_location_in_units_not_mapped_clears_the_nodes_site() {
+        let mut nodes = Nodes::default();
+        nodes.read(&status(1));
+        let site = nodes.0["n1"].site.clone().expect("decimal degrees are read");
+        assert_eq!(site.0, Position { lat_deg: 2.0, lon_deg: 1.0 });
+        nodes.read(&status(5));
+        assert_eq!(nodes.0["n1"].site, None, "a UTM location leaves no older site to derive from");
+    }
+
+    #[test]
+    fn sub_classes_nested_past_the_limit_are_refused_before_they_are_read() {
+        let mut msg = vec![];
+        for _ in 0..1000 {
+            msg = len(4, &msg);
+        }
+        let r = proto::decode(&msg, &SUB_CLASS, "").expect_err("refused");
+        assert_eq!(r[0].code, ReasonCode::BadFormat);
+        assert!(r[0].detail.contains("nested more than"), "{r:?}");
     }
 }

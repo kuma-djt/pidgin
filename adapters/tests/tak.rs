@@ -168,4 +168,9 @@ fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
         "{wedge}"
     );
     assert!(event(serde_json::json!({"bearing": true_bearing, "range": null}), TARGET).is_err(), "no range to draw");
+    // XML cannot hold a control character, even escaped: refused, never a malformed event.
+    let nul =
+        serde_json::json!({"classes": [{"label": "UAV\u{0}", "taxonomy": "BSI Flex 335 v2.0", "confidence": 0.8}]});
+    let refused = event(nul, TARGET).expect_err("refused");
+    assert_eq!(refused[0].path, "/detection/classes/0", "{refused:?}");
 }

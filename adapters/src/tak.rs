@@ -227,8 +227,8 @@ fn build_event(env: &Envelope, target: Target) -> Result<String, Reason> {
         .find(|(s, _)| *s == env.source.system)
         .and_then(|(_, p)| build::ext(env, p))
         .and_then(Value::as_str)
-        // XML 1.0 cannot hold a control character, even escaped; such a name stays in the record.
-        .filter(|n| !n.is_empty() && !n.chars().any(|c| c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}')));
+        // Such a name stays in the record.
+        .filter(|n| !n.is_empty() && xml_safe(n));
     if let Some(name) = callsign {
         detail.push_str(&format!("<contact callsign='{}'/>", escape(name)));
     }
@@ -266,7 +266,7 @@ fn detection_event(env: &Envelope, d: &Detection, target: Target) -> Result<Stri
             .find_map(|h| h.step.strip_prefix("derive:space.position:"))
             .map(|t| format!("<position derived='{}'/>", escape(t)))
             .unwrap_or_default();
-        let point = Point { cot_type: &cot_type, how: UNKNOWN_HOW, position, altitude, detail: remarks(d), pidgin };
+        let point = Point { cot_type: &cot_type, how: UNKNOWN_HOW, position, altitude, detail: remarks(d)?, pidgin };
         return point_event(env, target, point);
     }
     let sensor = match &d.sensor {
@@ -280,7 +280,7 @@ fn detection_event(env: &Envelope, d: &Detection, target: Target) -> Result<Stri
             "a detection with no target position is drawn from its sensor, and the sensor's position is not known",
         ));
     };
-    let mut detail = remarks(d);
+    let mut detail = remarks(d)?;
     let (cot_type, shape, length) = match &d.bearing {
         Tri::Present(b) if b.reference == Tri::Present("true".into()) => {
             let Tri::Present(e) = &b.error else {
@@ -338,22 +338,33 @@ fn display_length(range: &Tri<Range>, target: Target, shape: &str) -> Result<(f6
 }
 
 /// The classes, as the source wrote them, for ATAK's remarks: `label (taxonomy) confidence`.
-fn remarks(d: &Detection) -> String {
-    let Tri::Present(classes) = &d.classes else { return String::new() };
-    let text: Vec<String> = classes
-        .iter()
-        .map(|c| {
-            let mut t = c.label.clone();
-            if let Tri::Present(tax) = &c.taxonomy {
-                t.push_str(&format!(" ({tax})"));
-            }
-            if let Tri::Present(p) = c.confidence {
-                t.push_str(&format!(" {p}"));
-            }
-            t
-        })
-        .collect();
-    format!("<remarks>{}</remarks>", escape(&text.join("; ")))
+/// A class that XML cannot hold is refused, never sent as a malformed event.
+fn remarks(d: &Detection) -> Result<String, Reason> {
+    let Tri::Present(classes) = &d.classes else { return Ok(String::new()) };
+    let mut text = Vec::with_capacity(classes.len());
+    for (i, c) in classes.iter().enumerate() {
+        let mut t = c.label.clone();
+        if let Tri::Present(tax) = &c.taxonomy {
+            t.push_str(&format!(" ({tax})"));
+        }
+        if !xml_safe(&t) {
+            return Err(reason(
+                ReasonCode::NotAllowedValue,
+                &format!("/detection/classes/{i}"),
+                "XML 1.0 cannot hold a control character, even escaped",
+            ));
+        }
+        if let Tri::Present(p) = c.confidence {
+            t.push_str(&format!(" {p}"));
+        }
+        text.push(t);
+    }
+    Ok(format!("<remarks>{}</remarks>", escape(&text.join("; "))))
+}
+
+/// Whether XML 1.0 can hold `s`: no control character, even escaped, and no U+FFFE or U+FFFF.
+fn xml_safe(s: &str) -> bool {
+    !s.chars().any(|c| c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}'))
 }
 
 fn point_event(env: &Envelope, target: Target, p: Point) -> Result<String, Reason> {
