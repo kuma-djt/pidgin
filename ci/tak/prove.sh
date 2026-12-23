@@ -106,14 +106,17 @@ for line in open(sys.argv[1]):
   wait "$listener" || true
 }
 
-# What tak_check.py expects of detections (SAPIENT, CAT048, KrakenSDR): air objects, detected out
+# What tak_check.py expects of detections (SAPIENT, CAT048, KrakenSDR, the acoustic sensors): air objects, detected out
 # to 2000 m, a wedge with no bearing error 10 degrees wide.
 detections="--detection-dimension air --detection-range 2000 --detection-fov 10"
 # OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
 ci/remoteid/fetch.sh "$work/opendroneid"
 export PIDGIN_ODID_READ="$work/opendroneid/read"
+# VolAnti's own parser reads every VolAnti packet (ci/tak_check.py decode_volanti).
+ci/volanti/fetch.sh "$work/volanti"
+export PIDGIN_VOLANTI_READ="$work/volanti/oracle"
 
-feeds="adsb ais cat048 cat062 cot klv mavlink meshcore sapient krakensdr remoteid"
+feeds="adsb ais cat048 cat062 cot klv mavlink meshcore sapient krakensdr remoteid batear batear-wired volanti"
 for f in $feeds; do
   listen "sent-$f"
   tak "$f" $ctx > "$work/sent-$f.jsonl"

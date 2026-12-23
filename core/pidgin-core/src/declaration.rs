@@ -94,6 +94,12 @@ pub enum Transform {
     Lookup {
         table: BTreeMap<String, String>,
     },
+    /// `value * scale + offset`: a reading the source writes on its own linear scale, such as
+    /// an FFT bin number for a frequency or a level shifted by a constant. `scale` is never 0.
+    Linear {
+        scale: f64,
+        offset: f64,
+    },
     /// A target position from a sensor's position, a true bearing and a range: the WGS 84
     /// direct geodesic. Marked in the record's provenance as derived.
     RangeBearingToPosition,
@@ -437,6 +443,9 @@ impl Field {
                 }
                 Transform::Lookup { table } if table.is_empty() => {
                     r.push(ReasonCode::EmptyValue, &format!("{tp}/table"), "a lookup table needs at least one entry");
+                }
+                Transform::Linear { scale, .. } if *scale == 0.0 => {
+                    r.push(ReasonCode::NotAllowedValue, &format!("{tp}/scale"), "a scale of 0 maps every value to one");
                 }
                 Transform::RangeBearingToPosition if self.target != "space.position" => {
                     r.push(ReasonCode::NotAllowedValue, &tp, "range_bearing_to_position computes space.position only");

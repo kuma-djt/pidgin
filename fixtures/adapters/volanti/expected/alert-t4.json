@@ -1,0 +1,98 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "3393653d7c78bd1d645dc75eedcb13662dc7c952b88664ba20ed95ad70041248",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "cc8d036b030449b5a85d0b71ede05e45c5961c86970487c1c3a24c28713f5444",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7d72-9d93-98285326cf02",
+        "source": {
+          "system": "volanti",
+          "schema_hash": "sha256:3c40c78808dd04a69e56ce3f66f6be68412e360b8f1a1436914372292f86ea79"
+        },
+        "mapping": {
+          "id": "volanti-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "volanti:N-1A2B",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "volanti",
+              "native_id": "N-1A2B"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "detection": {
+          "modality": "acoustic",
+          "sensor": {
+            "id": "volanti:N-1A2B",
+            "position": {
+              "lat_deg": 36.375,
+              "lon_deg": -20.3125
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 18.0,
+              "reference": "MSL"
+            }
+          },
+          "classes": [
+            {
+              "label": "T4",
+              "taxonomy": "VolAnti alert tier"
+            }
+          ],
+          "classifier": {
+            "name": "VolAnti"
+          }
+        },
+        "provenance": {
+          "originator": "volanti:N-1A2B",
+          "chain": [
+            {
+              "step": "decode:volanti",
+              "mapping_hash": "sha256:b1556178a34ad21b81d8031055d8f87f55c549cfedb8c3318cb8459af8ff0ee0"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "U04AACsaBwAEA9IExAkAAPZb",
+          "extensions": {
+            "/epoch": 3,
+            "/reserved": 0,
+            "/score_x100": 1234,
+            "/seq": 7,
+            "/thr1_milli": 2500
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 7,
+    "fields_recovered": 7,
+    "differences": []
+  }
+}

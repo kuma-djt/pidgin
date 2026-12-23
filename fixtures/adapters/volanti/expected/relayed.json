@@ -1,0 +1,18 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "6ff235deb12aa6ce2370d9b220b4c6b7ba39426ca1071c73fb7cca50f5d0ae85",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "6ff235deb12aa6ce2370d9b220b4c6b7ba39426ca1071c73fb7cca50f5d0ae85",
+      "raw_b64": "U04AACsaBwEEAwAAAAAAAOPx",
+      "reasons": [
+        {
+          "path": "/hop",
+          "code": "not_allowed_value",
+          "detail": "hop 1: relayed, and no VolAnti unit acts on it"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "2908a9e52011c25d464e1b7e8b2eeccf7cd221ad2141859f813730e5d9738147",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "2908a9e52011c25d464e1b7e8b2eeccf7cd221ad2141859f813730e5d9738147",
+      "raw_b64": "U04AAisaCgAAAwAAAAAAAFAX",
+      "reasons": [
+        {
+          "path": "/flags",
+          "code": "not_allowed_value",
+          "detail": "a link test between two units: no alert"
+        }
+      ]
+    }
+  ]
+}

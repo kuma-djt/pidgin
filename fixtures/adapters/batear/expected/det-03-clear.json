@@ -1,0 +1,18 @@
+{
+  "adapter": "batear",
+  "input_sha256": "b30a5be0de94fc260f1db09fb35982e162c591d3f4da8d6ca8e398a497ae7cb1",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "b30a5be0de94fc260f1db09fb35982e162c591d3f4da8d6ca8e398a497ae7cb1",
+      "raw_b64": "eyJkcm9uZV9kZXRlY3RlZCI6ZmFsc2UsImV2ZW50IjoiY2xlYXIiLCJkZXRlY3Rvcl9pZCI6MywicnNzaSI6LTg4LCJzbnIiOjYuMCwicm1zX2RiIjozNSwiZjBfYmluIjoxLCJib290Ijo0MSwic2VxIjoxMjA5LCJiYXR0ZXJ5X3YiOjMuNzksImZ3X3ZlcnNpb24iOiIxLjQuMiIsInVwdGltZV9taW4iOjkxNSwiZnJlZV9oZWFwX2tiIjoxMzEsInR4X2ZhaWxzIjoyLCJmbGFncyI6MCwiYnJpZGdlIjoiYnQtZ3ctYSIsInRpbWVzdGFtcCI6NTUxMjB9",
+      "reasons": [
+        {
+          "path": "/event",
+          "code": "not_allowed_value",
+          "detail": "a clear: the alarm ended"
+        }
+      ]
+    }
+  ]
+}

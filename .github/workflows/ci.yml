@@ -250,6 +250,31 @@ jobs:
       - name: Every fixture read by protobuf and Dstl's validator, and each mapped value compared
         run: PYTHONPATH="$RUNNER_TEMP/sapient/apex" python -P ci/sapient/check.py
 
+  acoustic:
+    name: Batear's and VolAnti's own code agree with their adapters
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch Batear and VolAnti at pinned commits, and build their own writers and parser
+        run: |
+          ci/batear/fetch.sh "$RUNNER_TEMP/batear"
+          ci/volanti/fetch.sh "$RUNNER_TEMP/volanti"
+      - name: The fixtures are what Batear's JSON writers and VolAnti's packet builder make
+        run: |
+          mkdir -p "$RUNNER_TEMP/batear-out/batear" "$RUNNER_TEMP/batear-out/batear-wired" "$RUNNER_TEMP/volanti-out"
+          "$RUNNER_TEMP/batear/oracle" "$RUNNER_TEMP/batear-out"
+          diff -r "$RUNNER_TEMP/batear-out/batear" fixtures/adapters/batear/in
+          diff -r "$RUNNER_TEMP/batear-out/batear-wired" fixtures/adapters/batear-wired/in
+          "$RUNNER_TEMP/volanti/oracle" fixtures "$RUNNER_TEMP/volanti-out"
+          diff -r "$RUNNER_TEMP/volanti-out" fixtures/adapters/volanti/in
+      - name: Every expected record against the true loudness and pitch, and against VolAnti's parser
+        run: |
+          python3 -I ci/batear/check.py "$RUNNER_TEMP/batear-out"
+          python3 -I ci/volanti/check.py "$RUNNER_TEMP/volanti/oracle"
+
   ditto:
     name: Ditto's CoT schema accepts Pidgin output
     needs: changes

@@ -91,6 +91,7 @@
         {"type": "object", "additionalProperties": false, "required": ["op", "separator", "index"], "properties": {"op": {"const": "split"}, "separator": {"type": "string", "minLength": 1}, "index": {"type": "integer", "minimum": 0}}},
         {"type": "object", "additionalProperties": false, "required": ["op", "separator"], "properties": {"op": {"const": "join"}, "separator": {"type": "string"}}},
         {"type": "object", "additionalProperties": false, "required": ["op", "table"], "properties": {"op": {"const": "lookup"}, "table": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "scale", "offset"], "properties": {"op": {"const": "linear"}, "scale": {"type": "number", "not": {"const": 0}}, "offset": {"type": "number"}}},
         {"type": "object", "additionalProperties": false, "required": ["op"], "properties": {"op": {"const": "range_bearing_to_position"}}}
       ]
     }

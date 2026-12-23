@@ -1,0 +1,18 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "aac31600914fd1db6fca55c9d832879ef5dac91cdb1b018174800e631b3abe15",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "aac31600914fd1db6fca55c9d832879ef5dac91cdb1b018174800e631b3abe15",
+      "raw_b64": "U04AASsaCQABAwAAAAAAAOku",
+      "reasons": [
+        {
+          "path": "/flags",
+          "code": "not_allowed_value",
+          "detail": "a drill (TEST): never shown as a drone"
+        }
+      ]
+    }
+  ]
+}

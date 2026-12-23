@@ -1,0 +1,98 @@
+{
+  "adapter": "batear-wired",
+  "input_sha256": "afeedd4d94fdc6c1e15d623474acce79a3400fd082ee6074c64b355c8fcae3cb",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "0fbf791190bee9116078bc73f4d798b422eba6be0e72bdd2672d9139f2712d45",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-72a2-ba0f-8e4ac0d76000",
+        "source": {
+          "system": "batear-wired",
+          "schema_hash": "sha256:766fac67bbc2d22eaa6247379e231f40ea2c93873dd03ad5c6c55ec09aa16707"
+        },
+        "mapping": {
+          "id": "batear-wired-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "batear:7",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "batear-wired",
+              "native_id": "7"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "detection": {
+          "modality": "acoustic",
+          "sensor": {
+            "id": "batear:7",
+            "position": {
+              "lat_deg": 36.4375,
+              "lon_deg": -20.125
+            },
+            "position_source": "configured"
+          },
+          "signal": {
+            "center_freq_hz": 281.25,
+            "level": {
+              "value_db": -28.0,
+              "reference": "dBFS"
+            }
+          },
+          "classes": [
+            {
+              "label": "drone_detected",
+              "taxonomy": "Batear",
+              "confidence": 0.4213
+            }
+          ],
+          "classifier": {
+            "name": "Batear"
+          }
+        },
+        "provenance": {
+          "originator": "batear:7",
+          "chain": [
+            {
+              "step": "decode:batear-wired",
+              "mapping_hash": "sha256:a9a0193bc195354553ab123b92153c9f056a02589e70b30af3d5840af3829718"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJkcm9uZV9kZXRlY3RlZCI6dHJ1ZSwiZGV0ZWN0b3JfaWQiOjcsInJtc19kYiI6OTIsImYwX2JpbiI6MTgsImNvbmZpZGVuY2UiOjAuNDIxMywidGltZXN0YW1wIjozNjA2fQ==",
+          "extensions": {
+            "/timestamp": 3606
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 6,
+    "fields_recovered": 6,
+    "differences": []
+  }
+}
