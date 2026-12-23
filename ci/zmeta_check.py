@@ -59,7 +59,8 @@ def check(a):
                 for line in f:
                     unit = json.loads(line)
                     recs = unit["records"]
-                    expected = outside(adapter, unit, clocks, unit.get("received_at", ctx["received_at"]))
+                    expected = outside(adapter, unit, clocks, unit.get("received_at", ctx["received_at"]),
+                                       ctx.get("sensor_sites", {}))
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"
@@ -73,9 +74,10 @@ def check(a):
                             fail.append(f"Z1 {where}: Pidgin {r['result']} a record the outside decoder cannot read")
                         if r["result"] in ("quarantined", "held", "refused") and not r.get("reasons"):
                             fail.append(f"Z1 {where}: {r['result']} with no reason")
-                        if adapter == "sapient" and expected and r["result"] in ("sent", "refused"):
-                            # SAPIENT names no signal, so only camera detections fit a ZMeta observation.
-                            d = expected[i]["sapient"]
+                        if expected and "detection" in expected[i] and r["result"] in ("sent", "refused"):
+                            # SAPIENT names no signal and ZMeta has no radar observation, so only camera
+                            # detections fit one.
+                            d = expected[i]["detection"]
                             want = "sent" if d["modality"] == "eo" and (d["target"] or d["sensor"]) else "refused"
                             if r["result"] != want:
                                 fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
@@ -89,7 +91,7 @@ def check(a):
                         if ev["event"]["event_id"] != r["record_id"]:
                             fail.append(f"Z1 {where}: event ID {ev['event']['event_id']} is not record ID {r['record_id']}")
                         if adapter == "sapient":
-                            fail += compare_detection(where, expected[i]["sapient"], evs, ctx)
+                            fail += compare_detection(where, expected[i]["detection"], evs, ctx)
                         else:
                             fail += compare(where, adapter, expected[i], ev, ctx)
                         for e in evs:
