@@ -1,0 +1,84 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "4b7ffbe78f68c961da24c07ffd909a3aa9f5b6723636cccf359fd7ad9cadb1b5",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "854adec4afbf209c92b4a65791f8c9a456dfa8900a6e639942cdc04f75621371",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7bfe-90e6-0162ee98aba9",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/77",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "77"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "4RL6MFRgAAAATQGA",
+          "extensions": {
+            "/records/0/I020/RAB": 0,
+            "/records/0/I020/RDP": 0,
+            "/records/0/I020/SIM": 0,
+            "/records/0/I020/SPI": 0,
+            "/records/0/I020/TYP": 0,
+            "/records/0/I140/TOD": 5529600,
+            "/records/0/I170/CDM": 0,
+            "/records/0/I170/CNF": 0,
+            "/records/0/I170/DOU": 0,
+            "/records/0/I170/GHO": 0,
+            "/records/0/I170/MAH": 0,
+            "/records/0/I170/RAD": 0,
+            "/records/0/I170/SUP": 0,
+            "/records/0/I170/TCC": 0,
+            "/records/0/I170/TRE": 1
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 18,
+    "fields_recovered": 18,
+    "differences": []
+  }
+}

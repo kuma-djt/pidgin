@@ -18,7 +18,7 @@ use pidgin_core::{Envelope, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
 use crate::asterix::K::{Chars, I, Octal, Spare, U};
-use crate::asterix::{self, Category, Item, Mapped, Subs};
+use crate::asterix::{self, Category, FR, Item, Mapped, NOT_SENT, PT, Subs, rule};
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
 use crate::velocity;
@@ -101,18 +101,6 @@ const UAP: &[Item] = &[
 
 const MANDATORY: Means = Means::Rejected;
 
-macro_rules! rule {
-    ($p:expr, $t:expr, $m:expr) => {
-        FieldRule { pointer: $p, target: $t, meaning: $m, specials: &[] }
-    };
-    ($p:expr, $t:expr, $m:expr, [$($s:expr),* $(,)?]) => {
-        FieldRule { pointer: $p, target: $t, meaning: $m, specials: &[$($s),*] }
-    };
-}
-
-const PT: Target = Target::Passthrough;
-const FR: Target = Target::Framing;
-const NOT_SENT: &str = "The item was not sent; the extension is omitted, never defaulted";
 const EXTENT_NOT_SENT: &str = "This extent of I062/080 was not sent; the extension is omitted, never defaulted to 0";
 
 const FIELDS: &[FieldRule] = &[

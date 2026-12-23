@@ -1,0 +1,18 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "2cf56a95255e2b8c459d1e478bfc9e12bfef4ce2bccaf396c9f289686510eff3",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "2cf56a95255e2b8c459d1e478bfc9e12bfef4ce2bccaf396c9f289686510eff3",
+      "raw_b64": "MAAT8QEE+jBUYAAgAwAC2KAACw==",
+      "reasons": [
+        {
+          "path": "/records/0/I120/presence",
+          "code": "not_allowed_value",
+          "detail": "bit 6 flags a subitem edition 1.32 does not define"
+        }
+      ]
+    }
+  ]
+}

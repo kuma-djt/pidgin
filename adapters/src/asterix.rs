@@ -4,7 +4,7 @@
 //! fields this module reads.
 //!
 //! A field is named by its item and subfield, such as `I010/SAC`, under its record's pointer
-//! `/records/<i>`. Spare bits, lengths and FX bits are read as fields
+//! `/records/<i>`. Spare bits, lengths, counts, FX bits and presence bits are read as fields
 //! too, so the round trip can name a difference in them, but [`framing`] says they carry no data.
 
 use std::collections::BTreeMap;
@@ -15,11 +15,27 @@ use serde_json::Value;
 use crate::PublicSpec;
 use crate::bits::{BitReader, BitWriter, hex, unhex};
 use crate::build::{self, reason};
+use crate::fields::Target;
 
 pub(crate) const PART_1: PublicSpec = PublicSpec {
     title: "EUROCONTROL Specification for Surveillance Data Exchange, Part 1: All Purpose Structured EUROCONTROL Surveillance Information Exchange (ASTERIX) (EUROCONTROL-SPEC-0149), edition 3.1",
     url: "https://www.eurocontrol.int/publication/eurocontrol-specification-surveillance-data-exchange-part-i",
 };
+
+/// A category's field rule: pointer, target, meaning and any special values.
+macro_rules! rule {
+    ($p:expr, $t:expr, $m:expr) => {
+        FieldRule { pointer: $p, target: $t, meaning: $m, specials: &[] }
+    };
+    ($p:expr, $t:expr, $m:expr, [$($s:expr),* $(,)?]) => {
+        FieldRule { pointer: $p, target: $t, meaning: $m, specials: &[$($s),*] }
+    };
+}
+pub(crate) use rule;
+
+pub(crate) const PT: Target = Target::Passthrough;
+pub(crate) const FR: Target = Target::Framing;
+pub(crate) const NOT_SENT: &str = "The item was not sent; the extension is omitted, never defaulted";
 
 /// One category of the edition its adapter reads.
 pub(crate) struct Category {
@@ -42,8 +58,10 @@ pub(crate) enum K {
     Octal,
     /// Eight 6-bit character codes, carried as codes.
     Chars,
+    /// This many whole octets, carried as lowercase hex.
+    Hex(usize),
 }
-use K::{Chars, I, Octal, Spare, U};
+use K::{Chars, Hex, I, Octal, Spare, U};
 
 /// Subfields in order, each with its name under its item.
 pub(crate) type Subs = &'static [(&'static str, K)];
@@ -53,6 +71,14 @@ pub(crate) enum Item {
     Fixed(&'static str, Subs),
     /// One-octet parts, each seven bits and an FX bit that says another follows.
     Extended(&'static str, &'static [Subs]),
+    /// Seven-bit codes, one an octet, each with an FX bit that says another follows. Carried as
+    /// one list, `<item>/codes`.
+    Codes(&'static str),
+    /// REP, an octet that counts them, then that many copies of a fixed-length layout.
+    Repetitive(&'static str, Subs),
+    /// One octet of presence bits, then the subitems it flags; `SpareFrn` where the edition
+    /// defines none. No category read here extends the presence octet.
+    Compound(&'static str, &'static [Item]),
     /// RE or SP: a length octet that counts itself, then opaque octets.
     Explicit(&'static str),
     /// An item this adapter does not read, by its title.
@@ -65,6 +91,7 @@ fn bits(k: K) -> usize {
         U(n) | I(n) | Spare(n) => n,
         Octal => 12,
         Chars => 48,
+        Hex(n) => n * 8,
     }
 }
 
@@ -111,8 +138,12 @@ pub(crate) struct Rec {
 }
 
 impl Rec {
+    pub fn get(&self, name: &str) -> Option<&Raw> {
+        self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v)
+    }
+
     pub fn int(&self, name: &str) -> Option<i64> {
-        self.fields.iter().find(|(n, _)| n == name).and_then(|(_, v)| if let Raw::Int(i) = v { Some(*i) } else { None })
+        if let Raw::Int(i) = self.get(name)? { Some(*i) } else { None }
     }
 
     /// The fields no primitive carries, as extensions under the record's pointer `p`.
@@ -124,7 +155,7 @@ impl Rec {
 
 /// Whether a field carries no data of its own: the encoder rebuilds it.
 fn framing(name: &str) -> bool {
-    name.contains("/FX/") || matches!(name.rsplit('/').next(), Some("spare" | "len"))
+    name.contains("/FX/") || matches!(name.rsplit('/').next(), Some("spare" | "len" | "REP" | "presence"))
 }
 
 /// What reading one record needs: the category, the bytes and how far it has read.
@@ -163,6 +194,9 @@ impl<'a> Reader<'a> {
                 I(n) => r.i(*n).map(Raw::Int),
                 Octal => r.u(12).map(|v| Raw::Text(format!("{v:04o}"))),
                 Chars => (0..8).map(|_| r.u(6).map(|c| c as u8)).collect::<Option<_>>().map(Raw::Codes),
+                Hex(n) => {
+                    (0..*n).map(|_| r.u(8).map(|o| o as u8)).collect::<Option<Vec<u8>>>().map(|o| Raw::Text(hex(&o)))
+                }
             };
             // The octets just taken hold every subfield.
             self.fields.extend(v.map(|v| (format!("{name}/{sub}"), v)));
@@ -184,6 +218,41 @@ impl<'a> Reader<'a> {
                     if e + 1 == parts.len() {
                         let detail = format!("set on the last part edition {} defines", self.cat.edition);
                         return self.fail(ReasonCode::NotAllowedValue, &format!("{name}/FX/{e}"), detail);
+                    }
+                }
+            }
+            Item::Codes(name) => {
+                let mut codes = vec![];
+                loop {
+                    let b = self.octet(name)?;
+                    codes.push(b >> 1);
+                    if b & 1 == 0 {
+                        break;
+                    }
+                }
+                self.fields.push((format!("{name}/codes"), Raw::Codes(codes)));
+            }
+            Item::Repetitive(name, subs) => {
+                let rep = self.octet(name)?;
+                self.fields.push((format!("{name}/REP"), Raw::Int(i64::from(rep))));
+                for k in 0..rep {
+                    self.subs(&format!("{name}/{k}"), subs)?;
+                }
+            }
+            Item::Compound(name, children) => {
+                let presence = self.octet(name)?;
+                self.fields.push((format!("{name}/presence"), Raw::Text(hex(&[presence]))));
+                for bit in 0..8 {
+                    if presence >> (7 - bit) & 1 == 0 {
+                        continue;
+                    }
+                    match children.get(bit) {
+                        None | Some(Item::SpareFrn) => {
+                            let detail =
+                                format!("bit {} flags a subitem edition {} does not define", 8 - bit, self.cat.edition);
+                            return self.fail(ReasonCode::NotAllowedValue, &format!("{name}/presence"), detail);
+                        }
+                        Some(child) => self.item(*child)?,
                     }
                 }
             }
@@ -360,6 +429,38 @@ impl Writer<'_> {
                     out.extend(self.subs(name, subs, Some(e + 1 < sent))?);
                 }
             }
+            Item::Codes(name) => {
+                let field = format!("{name}/codes");
+                if let Some(Raw::Codes(codes)) = self.get(&field) {
+                    for (k, c) in codes.iter().enumerate() {
+                        if *c > 127 {
+                            return Err(self.does_not_fit(&field));
+                        }
+                        out.push(c << 1 | u8::from(k + 1 < codes.len()));
+                    }
+                }
+            }
+            Item::Repetitive(name, subs) => {
+                let rep = (0..=255).take_while(|k| self.has(&format!("{name}/{k}"), subs)).count();
+                if rep > 0 {
+                    out.push(u8::try_from(rep).map_err(|_| self.does_not_fit(&format!("{name}/REP")))?);
+                }
+                for k in 0..rep {
+                    out.extend(self.subs(&format!("{name}/{k}"), subs, None)?);
+                }
+            }
+            Item::Compound(_, children) => {
+                let mut presence = 0;
+                for (bit, child) in children.iter().enumerate() {
+                    if let Some(octets) = self.item(*child)? {
+                        presence |= 0x80 >> bit;
+                        out.extend(octets);
+                    }
+                }
+                if presence != 0 {
+                    out.insert(0, presence);
+                }
+            }
             Item::Explicit(name) => {
                 let field = format!("{name}/data");
                 if let Some(v) = build::ext(self.env, &format!("{}/{field}", self.p)) {
@@ -407,6 +508,11 @@ fn put(w: &mut BitWriter, kind: K, v: &Raw) -> Option<()> {
                 w.u(u64::from(*c), 6);
             }
         }
+        (Hex(n), Raw::Text(s)) => {
+            for o in unhex(s).filter(|o| o.len() == n)? {
+                w.u(u64::from(o), 8);
+            }
+        }
         _ => return None,
     }
     Some(())
@@ -433,6 +539,17 @@ pub(crate) fn check_table(cat: &Category, rules: &[crate::FieldRule]) {
                     subs.iter().for_each(|(s, _)| ruled(format!("{n}/{s}")));
                     ruled(format!("{n}/FX/{e}"));
                 }
+            }
+            Item::Codes(n) => ruled(format!("{n}/codes")),
+            Item::Repetitive(n, subs) => {
+                assert_eq!(total(subs) % 8, 0, "{n}");
+                ruled(format!("{n}/REP"));
+                subs.iter().for_each(|(s, _)| ruled(format!("{n}/0/{s}")));
+            }
+            Item::Compound(n, children) => {
+                assert!(children.len() <= 7, "{n}: the last bit is FX");
+                ruled(format!("{n}/presence"));
+                children.iter().for_each(|c| item(rules, *c));
             }
             Item::Explicit(n) => ["len", "data"].iter().for_each(|s| ruled(format!("{n}/{s}"))),
             Item::Unsupported(_) | Item::SpareFrn => {}
