@@ -2,3 +2,5 @@
 # Fixture bytes are hashed; never let git rewrite them.
 fixtures/** -text
 adapters/geoid/*.pgm binary
+# Not UTF-8 on purpose (a corrupted row); diffs show it as binary so text tools can read the diff.
+fixtures/adapters/krakensdr/in/not-utf8-row.csv binary
