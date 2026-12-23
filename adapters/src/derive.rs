@@ -7,6 +7,7 @@ use pidgin_core::envelope::{Bearing, Detection, Hop, Position, Range, Sensor};
 
 use crate::Adapter;
 use crate::build::mapping_hash;
+use crate::velocity::{atan, sin_cos};
 
 /// The provenance step that marks a position computed by [`range_bearing_to_position`].
 pub const RANGE_BEARING_STEP: &str = "derive:space.position:range_bearing_to_position";
@@ -31,7 +32,7 @@ pub fn range_bearing_to_position(a: &dyn Adapter, d: &Detection) -> Option<(Posi
     }
     let Range { value_m, .. } = r;
     let ground = match elevation_deg {
-        Tri::Present(e) => value_m * e.to_radians().cos(),
+        Tri::Present(e) => value_m * sin_cos(*e).1,
         Tri::Absent => *value_m,
         Tri::Unknown => return None,
     };
@@ -45,11 +46,12 @@ pub fn range_bearing_to_position(a: &dyn Adapter, d: &Detection) -> Option<(Posi
 /// input of the direct problem; checked against GeographicLib in the tests.
 fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> (f64, f64) {
     let b = A * (1.0 - F);
-    let (sin_a1, cos_a1) = az1.to_radians().sin_cos();
-    let tan_u1 = (1.0 - F) * lat1.to_radians().tan();
-    let cos_u1 = 1.0 / (1.0 + tan_u1 * tan_u1).sqrt();
-    let sin_u1 = tan_u1 * cos_u1;
-    let sigma1 = tan_u1.atan2(cos_a1);
+    let (sin_a1, cos_a1) = sin_cos(az1);
+    let (sin_lat1, cos_lat1) = sin_cos(lat1);
+    let reduced = (1.0 - F) * sin_lat1;
+    let norm = (reduced * reduced + cos_lat1 * cos_lat1).sqrt();
+    let (sin_u1, cos_u1) = (reduced / norm, cos_lat1 / norm);
+    let sigma1 = atan2(sin_u1, cos_u1 * cos_a1);
     let sin_alpha = cos_u1 * sin_a1;
     let cos2_alpha = 1.0 - sin_alpha * sin_alpha;
     let u2 = cos2_alpha * (A * A - b * b) / (b * b);
@@ -59,8 +61,8 @@ fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> (f64, f64) {
     let mut sigma = s / (b * big_a);
     let (mut sin_s, mut cos_s, mut cos_2sm);
     loop {
-        cos_2sm = (2.0 * sigma1 + sigma).cos();
-        (sin_s, cos_s) = sigma.sin_cos();
+        cos_2sm = sin_cos_rad(2.0 * sigma1 + sigma).1;
+        (sin_s, cos_s) = sin_cos_rad(sigma);
         let delta = big_b
             * sin_s
             * (cos_2sm
@@ -74,17 +76,36 @@ fn direct(lat1: f64, lon1: f64, az1: f64, s: f64) -> (f64, f64) {
             break;
         }
     }
-    cos_2sm = (2.0 * sigma1 + sigma).cos();
-    (sin_s, cos_s) = sigma.sin_cos();
+    cos_2sm = sin_cos_rad(2.0 * sigma1 + sigma).1;
+    (sin_s, cos_s) = sin_cos_rad(sigma);
     let x = sin_u1 * sin_s - cos_u1 * cos_s * cos_a1;
-    let lat2 = (sin_u1 * cos_s + cos_u1 * sin_s * cos_a1).atan2((1.0 - F) * (sin_alpha * sin_alpha + x * x).sqrt());
-    let lambda = (sin_s * sin_a1).atan2(cos_u1 * cos_s - sin_u1 * sin_s * cos_a1);
+    let lat2 = atan2(sin_u1 * cos_s + cos_u1 * sin_s * cos_a1, (1.0 - F) * (sin_alpha * sin_alpha + x * x).sqrt());
+    let lambda = atan2(sin_s * sin_a1, cos_u1 * cos_s - sin_u1 * sin_s * cos_a1);
     let c = F / 16.0 * cos2_alpha * (4.0 + F * (4.0 - 3.0 * cos2_alpha));
     let l = lambda
         - (1.0 - c) * F * sin_alpha * (sigma + c * sin_s * (cos_2sm + c * cos_s * (-1.0 + 2.0 * cos_2sm * cos_2sm)));
     let lon2 =
         (lon1.to_radians() + l + std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI) - std::f64::consts::PI;
     (lat2.to_degrees(), lon2.to_degrees())
+}
+
+/// Sine and cosine of `rad` radians, by way of [`sin_cos`] so every platform gives the same
+/// bits; a libm `sin`, `cos` or `atan2` may differ in the last place between platforms, and a
+/// last-place difference here changes the record ID.
+fn sin_cos_rad(rad: f64) -> (f64, f64) {
+    sin_cos(rad.to_degrees())
+}
+
+/// `y.atan2(x)` by way of [`atan`], for the reason given at [`sin_cos_rad`].
+fn atan2(y: f64, x: f64) -> f64 {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    match (x, y) {
+        (x, y) if x > 0.0 => atan(y / x),
+        (x, y) if x < 0.0 => atan(y / x) + if y >= 0.0 { PI } else { -PI },
+        (_, y) if y > 0.0 => FRAC_PI_2,
+        (_, y) if y < 0.0 => -FRAC_PI_2,
+        _ => 0.0,
+    }
 }
 
 #[cfg(test)]

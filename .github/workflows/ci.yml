@@ -143,9 +143,11 @@ jobs:
       - name: Build main and this PR
         run: |
           git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
-          cargo build --manifest-path "$RUNNER_TEMP/base/core/Cargo.toml" --target-dir core/target --locked $BINS
+          # Its own target directory: sharing one, cargo took main's pidgin-core as fresh for
+          # this PR (same package, older source mtimes) and built this PR's adapters against it.
+          cargo build --manifest-path "$RUNNER_TEMP/base/core/Cargo.toml" --target-dir "$RUNNER_TEMP/base-target" --locked $BINS
           mkdir "$RUNNER_TEMP/base-bin"
-          cp core/target/debug/pidgin-{admit,release,adapt,tak,zmeta,ditto} "$RUNNER_TEMP/base-bin/"
+          cp "$RUNNER_TEMP"/base-target/debug/pidgin-{admit,release,adapt,tak,zmeta,ditto} "$RUNNER_TEMP/base-bin/"
           cargo build --manifest-path core/Cargo.toml --locked $BINS
       - name: Test the check
         run: python -m unittest ci/test_markings_check.py

@@ -9,7 +9,7 @@
 
 /// Arctangent from IEEE basic operations and square root only, so every platform gives the
 /// same bits (a libm `atan2` may differ in the last place between platforms).
-fn atan(t: f64) -> f64 {
+pub(crate) fn atan(t: f64) -> f64 {
     let (neg, t) = if t < 0.0 { (true, -t) } else { (false, t) };
     let (inv, mut t) = if t > 1.0 { (true, 1.0 / t) } else { (false, t) };
     // atan(t) = 2 atan(t / (1 + sqrt(1 + t^2))), twice: |t| <= tan(pi/16) < 0.2.
@@ -32,7 +32,7 @@ fn atan(t: f64) -> f64 {
 
 /// Sine and cosine of `deg` degrees from IEEE basic operations only, for the reason given at
 /// [`atan`].
-fn sin_cos(deg: f64) -> (f64, f64) {
+pub(crate) fn sin_cos(deg: f64) -> (f64, f64) {
     let d = deg.rem_euclid(360.0);
     let quadrant = (d / 90.0).floor();
     let x = (d - 90.0 * quadrant) * (std::f64::consts::PI / 180.0);
