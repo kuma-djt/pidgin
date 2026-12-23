@@ -14,7 +14,7 @@
 # against the committed copy; GeoidEval reads it to check every hae made from an MSL altitude.
 # Runs from the repo root. The TAK Server must be listening on 127.0.0.1:8089 (ci/tak/serve.sh).
 set -euo pipefail
-dry= gpl= flight= klv_flight=
+dry= gpl= radar= flight= klv_flight=
 if [ "$1" = --dry ]; then
   dry=1
   set -- "$2" "" "$3" "" adapters/geoid
@@ -46,6 +46,16 @@ while at < len(data):
     at, n = at + size, n + 1
 PY
 
+  # A recorded capture of seven radars from the same repository, for CAT048, handled the same way.
+  # Every run reads a context that gives each of those radars a made-up site (ci/cat048/capture.py).
+  curl -sSfL -o "$work/cat_034_048.pcap" \
+    https://raw.githubusercontent.com/CroatiaControlLtd/asterix/2c442a31e52d13c46675db3f9a6218714e6e2440/install/sample_data/cat_034_048.pcap
+  echo "7f4e9a37641bfa27022ee95ba52f178e68260c1b7e83d6a0e4720a96b3a2cc3d  $work/cat_034_048.pcap" | sha256sum -c -
+  radar="$work/cat048-gpl"
+  mkdir -p "$radar"
+  python3 ci/cat048/capture.py "$work/cat_034_048.pcap" "$radar" $ctx > "$work/context.json"
+  ctx="$work/context.json"
+
   # The SITL flight's positions again, as the KLV a video drone sends beside its video.
   klv_flight="$work/klv-flight"
   python3 ci/klv/from_mavlink.py "$flight" "$klv_flight"
@@ -54,6 +64,7 @@ fi
 inputs() {
   case $1 in
     ais | cot | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
+    cat048) echo "fixtures/adapters/cat048/in $radar" ;;
     cat062) echo "fixtures/adapters/cat062/in $gpl" ;;
     klv) echo "fixtures/adapters/klv/in fixtures/public/klv $klv_flight" ;;
     mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
