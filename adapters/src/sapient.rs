@@ -518,8 +518,10 @@ impl Nodes {
 /// A location in decimal degrees as a position and its altitude; `None` in any other units or
 /// without both coordinates.
 fn lat_lng(loc: &Map<String, Value>) -> Option<(Position, Tri<Altitude>)> {
-    // The datum is mandatory, as a detection's location is refused without one.
-    if loc.get("coordinate_system").and_then(Value::as_str) != Some(LAT_LNG_DEG_M) || !loc.contains_key("datum") {
+    // A site is used as WGS 84 when a detection is derived from it, so its datum must say so.
+    let wgs84 =
+        matches!(loc.get("datum").and_then(Value::as_str), Some("LOCATION_DATUM_WGS84_E" | "LOCATION_DATUM_WGS84_G"));
+    if loc.get("coordinate_system").and_then(Value::as_str) != Some(LAT_LNG_DEG_M) || !wgs84 {
         return None;
     }
     let (lon, lat) = (loc.get("x")?.as_f64()?, loc.get("y")?.as_f64()?);
@@ -926,13 +928,13 @@ mod tests {
         out
     }
 
-    /// A status report from node `n1` at 1, 2 (degrees, `x` the longitude) in `system`.
-    fn status(system: u8) -> Vec<u8> {
+    /// A status report from node `n1` at 1, 2 (degrees, `x` the longitude) in `system` and `datum`.
+    fn status(system: u8, datum: u8) -> Vec<u8> {
         let mut loc = vec![1 << 3 | 1];
         loc.extend(1.0f64.to_le_bytes());
         loc.push(2 << 3 | 1);
         loc.extend(2.0f64.to_le_bytes());
-        loc.extend([7 << 3, system, 8 << 3, 1]);
+        loc.extend([7 << 3, system, 8 << 3, datum]);
         let mut unit = len(1, &[1 << 3, 1]);
         unit.extend(len(2, b"n1"));
         unit.extend(len(6, &len(7, &loc)));
@@ -942,17 +944,24 @@ mod tests {
     #[test]
     fn a_location_in_units_not_mapped_clears_the_nodes_site() {
         let mut nodes = Nodes::default();
-        nodes.read(&status(1));
+        nodes.read(&status(1, 1));
         let site = nodes.0["n1"].site.clone().expect("decimal degrees are read");
         assert_eq!(site.0, Position { lat_deg: 2.0, lon_deg: 1.0 });
-        nodes.read(&status(5));
+        nodes.read(&status(5, 1));
         assert_eq!(nodes.0["n1"].site, None, "a UTM location leaves no older site to derive from");
+    }
+
+    #[test]
+    fn a_site_with_its_datum_unspecified_is_not_derived_from() {
+        let mut nodes = Nodes::default();
+        nodes.read(&status(1, 0));
+        assert_eq!(nodes.0["n1"].site, None, "an unknown datum is not taken as WGS 84");
     }
 
     #[test]
     fn a_status_report_with_no_timestamp_sets_no_site() {
         let mut nodes = Nodes::default();
-        nodes.read(&status(1)[4..]);
+        nodes.read(&status(1, 1)[4..]);
         assert_eq!(nodes.0.get("n1"), None, "the message is refused, so it says nothing of the node");
     }
 
