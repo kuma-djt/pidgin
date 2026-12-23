@@ -5,7 +5,7 @@ mod common;
 
 use pidgin_adapters::ditto::{self, Sent, Target, TimeUnits};
 use pidgin_adapters::{Adapter, by_id, run, tak};
-use pidgin_core::{Egress, Outcome};
+use pidgin_core::{Egress, Outcome, Tri};
 use proptest::prelude::*;
 use serde_json::json;
 
@@ -46,6 +46,20 @@ fn every_record_ends_in_one_result_and_every_document_carries_its_record_and_mar
         }
     }
     assert!(sent > 0, "no fixture became a Ditto document");
+}
+
+#[test]
+fn a_time_finer_than_tak_holds_is_kept_to_the_nanosecond() {
+    let (reg, klv) = (registry(), by_id("klv").expect("klv"));
+    let src = read("fixtures/adapters/klv/in/hovering.bin");
+    let [Outcome::Accepted { envelope, .. }] = &run(klv, &src, &context(), &reg).outcomes[..] else { panic!("one") };
+    let mut env = envelope.clone();
+    let Tri::Present(t) = &mut env.time.observed_at else { panic!("observed") };
+    t.ns = 123_456_789;
+    let doc = ditto::document(&env, &target(TimeUnits::Java)).expect("written");
+    let exact = &doc["document"]["r"]["__pidgin"]["exact_time"];
+    assert_eq!(exact["time"], json!("2026-12-19T00:00:00.123456789Z"), "{doc}");
+    assert_eq!(exact["stale"], json!("2026-12-19T00:01:00.123456789Z"), "{doc}");
 }
 
 #[test]

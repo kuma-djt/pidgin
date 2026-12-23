@@ -169,11 +169,19 @@ fn from_event(env: &Envelope, xml: &str, target: &Target) -> Result<Value, Reaso
         doc.insert((*key).into(), json!(attr(name).unwrap_or_default()));
     }
 
+    // tak::event cuts times to the microsecond and gives them whole in <__pidgin><time>;
+    // start is the observed time.
+    let whole = detail
+        .and_then(|d| d.children.iter().find(|c| c.name == "__pidgin"))
+        .and_then(|p| p.children.iter().find(|c| c.name == "time"));
+    let whole = |name: &str| whole?.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
     let (b_per_s, no_per_s) = target.time_units.per_second();
     let mut exact = Map::new();
-    for (name, key, per_s) in [("time", "b", b_per_s), ("start", "n", no_per_s), ("stale", "o", no_per_s)] {
+    for (name, full, key, per_s) in
+        [("time", "time", "b", b_per_s), ("start", "time", "n", no_per_s), ("stale", "stale", "o", no_per_s)]
+    {
         let path = format!("/event/@{name}");
-        let text = attr(name).ok_or_else(|| reason(ReasonCode::MissingRequired, &path, "no time"))?;
+        let text = whole(full).or(attr(name)).ok_or_else(|| reason(ReasonCode::MissingRequired, &path, "no time"))?;
         let t = parse_rfc3339_utc(text)
             .ok_or_else(|| reason(ReasonCode::NotAllowedValue, &path, "not an RFC 3339 time"))?;
         let (count, whole) = count(t, per_s).ok_or_else(|| {

@@ -123,3 +123,4 @@ Rows before 2026-12-21 name gate tests that now live in the kit (`kitchen/test_g
 | 2026-12-23 | A SAPIENT node site with its datum unspecified was cached, so a target derived from it was marked WGS 84 (Codex on PR 29). | `a_site_with_its_datum_unspecified_is_not_derived_from` |
 | 2026-12-23 | ZMeta output kept a detection's range but dropped its error, and kept a bearing error without its metric (Codex on PR 29). | `features.range_error_m`, `range_error_metric` and `bearing_error_metric` in `fixtures/zmeta/detections.jsonl` |
 | 2026-12-23 | An empty nested protobuf message (an epoch timestamp inside an associated detection) left no leaf, so SAPIENT encode dropped it (Codex on PR 29). | `a_message_reads_and_writes_back_byte_for_byte` (empty `inner` element) |
+| 2026-12-23 | Cutting CoT times to the microsecond also cut Ditto's `exact_time`, which is read from that CoT (Codex on PR 29). | `a_time_finer_than_tak_holds_is_kept_to_the_nanosecond` |
