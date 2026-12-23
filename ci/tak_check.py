@@ -561,6 +561,20 @@ def compare_detection(where, exp, ev, tag, xml):
         out.append(f"C2 {where}: circle at TAK {got}, from the source {want}")
     if (exp.get("sensor") or exp.get("circle")) and (display is None or display.get("at") != "sensor"):
         out.append(f"C2 {where}: a wedge or circle must say in <__pidgin> that it is drawn from the sensor")
+    # CoT's time goes to the microsecond; a finer source time is given in <__pidgin><time>.
+    t = tag.find("time")
+    ns = exp["sapient"]["time_ns"]
+    if ns % 1000:
+        whole, _, frac = (t.get("time") if t is not None else "").rstrip("Z").partition(".")
+        got = None
+        if whole:
+            s = (datetime.strptime(whole, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+                 - datetime(1970, 1, 1, tzinfo=timezone.utc)) // timedelta(seconds=1)
+            got = s * 10**9 + int(frac.ljust(9, "0"))
+        if got != ns:
+            out.append(f"C2 {where}: a time finer than CoT's microsecond must be in <__pidgin><time>: {got}, source {ns}")
+    elif t is not None:
+        out.append(f"C2 {where}: <__pidgin><time> for a time CoT can show")
     remarks = xml.find("detail/remarks")
     got = [] if remarks is None else [c.rsplit(" ", 1) if not c.endswith(")") else [c, None]
                                        for c in remarks.text.split("; ")]

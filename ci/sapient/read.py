@@ -66,6 +66,7 @@ def read(raw, nodes):
     det = {
         "uid": f"sapient:{m.node_id}:{dr.object_id}",
         "time_ms": m.timestamp.seconds * 1000 + m.timestamp.nanos // 1_000_000,
+        "time_ns": m.timestamp.seconds * 10**9 + m.timestamp.nanos,
         "modality": node["modality"],
         "sensor": node["sensor"],
         "classes": [(c.type, c.confidence if c.HasField("confidence") else None) for c in dr.classification],

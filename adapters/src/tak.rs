@@ -398,10 +398,17 @@ fn point_event(env: &Envelope, target: Target, p: Point) -> Result<String, Reaso
         return Err(reason(ReasonCode::OutOfRange, "/space/altitude/value_m", "CoT reads this hae as unknown"));
     }
     let hae = hae.unwrap_or(UNKNOWN);
-    let time = |t: Instant| {
+    let full = |t: Instant| {
         format_rfc3339_utc(t, fraction_digits(t.ns))
             .ok_or_else(|| reason(ReasonCode::OutOfRange, "/time", "time is past 9999"))
     };
+    // To the microsecond at most: TAK's Python readers (takproto, PyTAK) parse no finer. A
+    // finer time is cut toward the past, and <__pidgin><time> gives both to the nanosecond.
+    let time = |t: Instant| full(Instant { ns: t.ns - t.ns % 1000, ..t });
+    let mut pidgin = pidgin;
+    if observed.ns % 1000 != 0 || stale.ns % 1000 != 0 {
+        pidgin.push_str(&format!("<time time='{}' stale='{}'/>", full(observed)?, full(stale)?));
+    }
     let observed = time(observed)?;
     Ok(format!(
         "<event version='2.0' uid='{}' type='{cot_type}' how='{how}' time='{observed}' start='{observed}' stale='{}'>\
