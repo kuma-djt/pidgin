@@ -30,12 +30,14 @@ import copy
 import json
 import os
 import sys
+import xml.etree.ElementTree as ET
+from types import SimpleNamespace
 
 from jsonschema import Draft7Validator
 from referencing import Registry, Resource
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tak_check import HOW, UNKNOWN, ms, outside  # noqa: E402
+from tak_check import HOW, TAXONOMY, UNKNOWN, UNKNOWN_HOW, compare_detection, ms, outside  # noqa: E402
 
 # Units per second of (b, n and o), as each Ditto reference reads them.
 UNITS = {"schema": (1_000, 1_000), "java": (1_000, 1_000_000), "rust": (1_000_000, 1_000_000)}
@@ -89,6 +91,19 @@ def check(a):
     return 1 if fail else 0
 
 
+def element(name, value):
+    """One detail element of a document back as the CoT it came from: strings are attributes."""
+    e = ET.Element(name)
+    if isinstance(value, str):
+        e.text = value
+    for k, v in value.items() if isinstance(value, dict) else ():
+        if isinstance(v, str):
+            e.set(k, v)
+        else:
+            e.append(element(k, v))
+    return e
+
+
 def compare(where, adapter, exp, doc, ctx, units):
     out = []
     r = doc.get("r", {})
@@ -101,7 +116,7 @@ def compare(where, adapter, exp, doc, ctx, units):
 
     if doc.get("_id") != exp["uid"] or doc.get("d") != exp["uid"]:
         out.append(f"D2 {where}: _id {doc.get('_id')!r} and d {doc.get('d')!r} in Ditto, source uid {exp['uid']!r}")
-    how, how_absent = exp.get("how", HOW.get(adapter)), exp.get("how_absent", False)
+    how, how_absent = exp.get("how", HOW.get(adapter, UNKNOWN_HOW)), exp.get("how_absent", False)
     if doc.get("p") != how or how_absent != ("/event/@how" in named("absent")):
         out.append(f"D2 {where}: how (p) in Ditto {doc.get('p')!r}, r.__pidgin absent {named('absent')}; "
                    f"source {how!r}, absent at the source: {how_absent}")
@@ -152,6 +167,17 @@ def compare(where, adapter, exp, doc, ctx, units):
         got = (r.get("contact") or {}).get("callsign")
         if got != exp["callsign"] or doc.get("e") != (exp["callsign"] or ""):
             out.append(f"D2 {where}: callsign in Ditto {got!r} (e {doc.get('e')!r}), source name {exp['callsign']!r}")
+    if "detection" in exp:
+        # A detection is drawn as in the CoT the document came from, so it is held to the same check.
+        allowed |= {"remarks", "sensor", "shape"}
+        event, detail = ET.Element("event"), ET.Element("detail")
+        event.append(detail)
+        detail.extend(element(k, v) for k, v in r.items())
+        # A time finer than CoT's microsecond is <__pidgin><time> in CoT, exact_time in Ditto.
+        if (exp.get("time_ns") or 0) % 1000 and "exact_time" in record:
+            detail.find("__pidgin").append(element("time", record["exact_time"]))
+        out += [f"D2, the document as CoT: {f}" for f in compare_detection(
+            where, TAXONOMY[adapter], exp, SimpleNamespace(type=doc.get("w")), detail.find("__pidgin"), event)]
     if set(r) - allowed:
         out.append(f"D3 {where}: detail in Ditto the source did not send: {sorted(set(r) - allowed)}")
     if sent - set(r):

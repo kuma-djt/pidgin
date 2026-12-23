@@ -73,11 +73,8 @@ SERVER_DETAIL = {"_flow-tags_"}
 # (CommonUtil.saToCot). So is a detection's, reported or computed, and a CoT source's with none,
 # which <__pidgin> names absent.
 UNKNOWN_HOW = "h-g-i-g-o"
-HOW = {"adsb": UNKNOWN_HOW, "ais": UNKNOWN_HOW, "cat048": UNKNOWN_HOW, "cat062": "m-f", "klv": UNKNOWN_HOW,
-       "mavlink": "m-f",
-       "meshcore": UNKNOWN_HOW, "sapient": UNKNOWN_HOW, "krakensdr": UNKNOWN_HOW,
-       "remoteid": UNKNOWN_HOW, "batear": UNKNOWN_HOW, "batear-wired": UNKNOWN_HOW, "volanti": UNKNOWN_HOW}
-# What ci/tak/prove.sh declares for detections: they are of air objects, a sensor detects out to
+HOW = {"cat062": "m-f", "mavlink": "m-f"}  # every other feed: UNKNOWN_HOW
+# What ci/feeds.sh declares for detections: they are of air objects, a sensor detects out to
 # 2000 m (the length of a wedge or circle when a detection gives no range), and a wedge with no
 # bearing error is 10 degrees wide.
 DETECTION_TYPE = "a-u-A"
@@ -637,7 +634,7 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
     names = lambda attr: (tag.get(attr) or "").split()
     if ev.uid != exp["uid"]:
         out.append(f"C2 {where}: uid at TAK {ev.uid!r}, source {exp['uid']!r}")
-    how, how_absent = exp.get("how", HOW.get(adapter)), exp.get("how_absent", False)
+    how, how_absent = exp.get("how", HOW.get(adapter, UNKNOWN_HOW)), exp.get("how_absent", False)
     if ev.how != how or how_absent != ("/event/@how" in names("absent")):
         out.append(f"C2 {where}: how at TAK {ev.how!r}, <__pidgin> absent {names('absent')}; "
                    f"source {how!r}, absent at the source: {how_absent}")

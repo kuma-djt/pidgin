@@ -13,29 +13,18 @@ zmeta=$(realpath "$2")
 mkdir -p "$3"
 work=$(realpath "$3")
 flight=${4:+$(realpath "$4")}
-reg=spec/v0/examples/registry.fictional.json
-ctx=fixtures/adapters/context.sites.json
+. ci/feeds.sh
 
 inputs() {
-  case $1 in
-    ais | cot | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
-    mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
-    *) echo "fixtures/adapters/$1/in" ;;
-  esac
+  feed_inputs "$1"
+  if [ "$1" = mavlink ]; then echo "$flight"; fi
 }
 zm() {
   "$bin" --adapter "$1" --registry $reg --context "$2" --partner RUR --scheme RURITANIA \
     --producer packet-analyzer-pidgin --platform-id pidgin-ci $(inputs "$1")
 }
 
-# OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
-ci/remoteid/fetch.sh "$work/opendroneid"
-export PIDGIN_ODID_READ="$work/opendroneid/read"
-# VolAnti's own parser reads every VolAnti packet (ci/tak_check.py decode_volanti).
-ci/volanti/fetch.sh "$work/volanti"
-export PIDGIN_VOLANTI_READ="$work/volanti/oracle"
-
-feeds="adsb ais cat048 cat062 cot mavlink meshcore sapient krakensdr remoteid batear batear-wired volanti"
+outside_readers "$work"
 for f in $feeds; do
   zm "$f" $ctx > "$work/sent-$f.jsonl"
   # Same output on a second run, byte for byte.

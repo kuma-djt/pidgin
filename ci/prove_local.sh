@@ -10,16 +10,16 @@
 set -euo pipefail
 command -v GeoidEval > /dev/null || { echo "GeoidEval is missing: install geographiclib-tools" >&2; exit 1; }
 
-tools=.prove/$(cat ci/requirements.txt ci/{zmeta,sapient,ditto}/fetch.sh | sha256sum | cut -c1-12)
+tools=.prove/$(cat ci/requirements.txt ci/{zmeta,ditto}/fetch.sh | sha256sum | cut -c1-12)
 if [ ! -f "$tools/ready" ]; then
   rm -rf .prove
   mkdir -p "$tools"
   python3 -m venv "$tools/venv"
   "$tools/venv/bin/pip" install -q -r ci/requirements.txt
-  for f in zmeta sapient ditto; do "ci/$f/fetch.sh" "$tools/$f"; done
+  for f in zmeta ditto; do "ci/$f/fetch.sh" "$tools/$f"; done
   touch "$tools/ready"
 fi
-export PATH="$PWD/$tools/venv/bin:$PATH" PYTHONPATH="$PWD/$tools/sapient/apex"
+export PATH="$PWD/$tools/venv/bin:$PATH"
 
 cargo build --manifest-path core/Cargo.toml --locked --bin pidgin-tak --bin pidgin-zmeta --bin pidgin-ditto
 bin=core/target/debug
