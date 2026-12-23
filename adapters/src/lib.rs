@@ -35,6 +35,7 @@ pub mod st0102;
 pub mod tak;
 pub mod time;
 pub mod velocity;
+pub mod volanti;
 pub mod zmeta;
 
 use pidgin_core::{Egress, Envelope, Instant, Outcome, Reason, Registry, Release, Tri, release};
@@ -176,6 +177,7 @@ pub fn all() -> &'static [&'static dyn Adapter] {
         &meshcore::Meshcore,
         &sapient::Sapient,
         &remoteid::Remoteid,
+        &volanti::Volanti,
     ]
 }
 

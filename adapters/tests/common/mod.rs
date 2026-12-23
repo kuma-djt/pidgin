@@ -42,8 +42,11 @@ pub fn registry() -> Registry {
     Registry::from_json(&read("spec/v0/examples/registry.fictional.json")).expect("example registry is valid")
 }
 
+/// The ingest context the adapter fixtures run with.
+pub const CONTEXT: &str = "fixtures/adapters/context.sites.json";
+
 pub fn context() -> Context {
-    Context::from_json(&read("fixtures/adapters/context.json")).expect("fixture context is valid")
+    Context::from_json(&read(CONTEXT)).expect("fixture context is valid")
 }
 
 pub fn manifest() -> Value {

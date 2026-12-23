@@ -1,0 +1,72 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "volanti-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "volanti",
+    "format": "VolAnti peer alert beacons, the 18-byte LoRa packet a unit broadcasts when it raises an alert, one packet per unit",
+    "public_spec": {
+      "title": "VolAnti lora_proto.h: the v0 peer alert beacon, byte by byte, and the parse verdicts",
+      "url": "https://github.com/agamrossen/volanti/blob/70f59bea2e2dd080e441d55092b13d50f7c6311c/firmware/sentry_node/main/lora_proto.h"
+    },
+    "schema_hash": "sha256:3c40c78808dd04a69e56ce3f66f6be68412e360b8f1a1436914372292f86ea79"
+  },
+  "target": {
+    "spec_version": "0.3.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/device_id"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "cast",
+          "to": "string"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.classes",
+      "source": [
+        "/tier"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "lookup",
+          "table": {
+            "1": "V1",
+            "2": "T2",
+            "3": "T3",
+            "4": "T4"
+          }
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/seq",
+    "/epoch",
+    "/score_x100",
+    "/thr1_milli",
+    "/reserved"
+  ]
+}

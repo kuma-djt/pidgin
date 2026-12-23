@@ -84,11 +84,11 @@ jobs:
             id=$(basename "$dir")
             run() {
               core/target/release/pidgin-adapt --adapter "$id" --registry spec/v0/examples/registry.fictional.json \
-                --context fixtures/adapters/context.json "${dir}in" | sha256sum | cut -d' ' -f1
+                --context fixtures/adapters/context.sites.json "${dir}in" | sha256sum | cut -d' ' -f1
             }
             filter() {
               core/target/release/pidgin-filter --adapter "$id" --registry spec/v0/examples/registry.fictional.json \
-                --context fixtures/adapters/context.json "${dir}in" | sha256sum | cut -d' ' -f1
+                --context fixtures/adapters/context.sites.json "${dir}in" | sha256sum | cut -d' ' -f1
             }
             for check in run filter; do
               first=$($check)

@@ -1,0 +1,89 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "2c87277b460c35e61ba0b459dcf3b0f41e109a31a19dc918ec8cac04b3660684",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "535777e398dd6989016d15e426af7435e75747d9afa023666db92dd13b5d5519",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7b6f-a18e-636e568bfe79",
+        "source": {
+          "system": "volanti",
+          "schema_hash": "sha256:3c40c78808dd04a69e56ce3f66f6be68412e360b8f1a1436914372292f86ea79"
+        },
+        "mapping": {
+          "id": "volanti-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "volanti:N-00C5",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "volanti",
+              "native_id": "N-00C5"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "detection": {
+          "modality": "acoustic",
+          "sensor": {
+            "id": "volanti:N-00C5"
+          },
+          "classes": [
+            {
+              "label": "V1",
+              "taxonomy": "VolAnti alert tier"
+            }
+          ],
+          "classifier": {
+            "name": "VolAnti"
+          }
+        },
+        "provenance": {
+          "originator": "volanti:N-00C5",
+          "chain": [
+            {
+              "step": "decode:volanti",
+              "mapping_hash": "sha256:b1556178a34ad21b81d8031055d8f87f55c549cfedb8c3318cb8459af8ff0ee0"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "U04AAMUAAAABAAAAAAAAANHI",
+          "extensions": {
+            "/epoch": 0,
+            "/reserved": 0,
+            "/score_x100": 0,
+            "/seq": 0,
+            "/thr1_milli": 0
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 7,
+    "fields_recovered": 7,
+    "differences": []
+  }
+}

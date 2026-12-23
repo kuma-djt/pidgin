@@ -1,0 +1,18 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "1626a5b085437ded0ce8b830424502e0a9d93937d3967ddba6808d50e13b45c5",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "1626a5b085437ded0ce8b830424502e0a9d93937d3967ddba6808d50e13b45c5",
+      "raw_b64": "U04BACsaBwAEA9IExAkAAJcg",
+      "reasons": [
+        {
+          "path": "/proto_ver",
+          "code": "not_allowed_value",
+          "detail": "version 1; only 0 is defined"
+        }
+      ]
+    }
+  ]
+}

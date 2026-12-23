@@ -1,0 +1,18 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "8076406db40ea0278d8465c4462e6bbc8150604743235520be82e4a759ab29ff",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "8076406db40ea0278d8465c4462e6bbc8150604743235520be82e4a759ab29ff",
+      "raw_b64": "U04AACsaCwAAAwAAAAAAANPy",
+      "reasons": [
+        {
+          "path": "/tier",
+          "code": "not_allowed_value",
+          "detail": "tier 0; an alert is tier 1 to 4"
+        }
+      ]
+    }
+  ]
+}

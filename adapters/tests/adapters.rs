@@ -14,7 +14,7 @@ use pidgin_adapters::{Adapter, Means, Target, all, build, by_id, fields, run};
 use pidgin_core::{Declaration, Outcome, sha256_hex};
 use serde_json::Value;
 
-use common::{adapter_fixtures, context, files_under, golden, manifest, read, registry, repo_root};
+use common::{CONTEXT, adapter_fixtures, context, files_under, golden, manifest, read, registry, repo_root};
 
 fn report_bytes(a: &dyn Adapter, path: &str) -> Vec<u8> {
     let report = run(a, &read(&format!("fixtures/{path}")), &context(), &registry());
@@ -444,7 +444,7 @@ fn pidgin_adapt_output_matches_the_committed_answer_for_each_adapter() {
         let args = ["--adapter", id, "--registry", "spec/v0/examples/registry.fictional.json"];
         let out = Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"))
             .args(args)
-            .args(["--context", "fixtures/adapters/context.json", &dir])
+            .args(["--context", CONTEXT, &dir])
             .current_dir(repo_root())
             .output()
             .expect("runs");
@@ -485,7 +485,7 @@ fn a_live_unit_prints_the_line_it_would_print_from_a_file() {
             c
         };
 
-        let mut live = adapt("fixtures/adapters/context.json")
+        let mut live = adapt(CONTEXT)
             .args(["--listen", "udp:127.0.0.1:0"])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -510,7 +510,7 @@ fn a_live_unit_prints_the_line_it_would_print_from_a_file() {
             .map(|l| serde_json::from_str::<Value>(l).expect("JSON"))
             .find_map(|l| l.pointer("/outcomes/0/envelope/time/received_at").cloned())
             .expect("an accepted record");
-        let mut ctx: Value = serde_json::from_slice(&read("fixtures/adapters/context.json")).expect("JSON");
+        let mut ctx: Value = serde_json::from_slice(&read(CONTEXT)).expect("JSON");
         assert_ne!(ctx["received_at"], at, "{id}: stamped on arrival, not from the context");
         ctx["received_at"] = at;
         let file = dir.join(format!("{id}.json"));
@@ -529,7 +529,7 @@ fn pidgin_adapt_reads_one_file_at_a_time() {
     let good = "fixtures/adapters/mavlink/in/v1-heading-west.bin";
     let out = Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"))
         .args(["--adapter", "mavlink", "--registry", "spec/v0/examples/registry.fictional.json"])
-        .args(["--context", "fixtures/adapters/context.json", good, "missing.bin"])
+        .args(["--context", CONTEXT, good, "missing.bin"])
         .current_dir(repo_root())
         .output()
         .expect("runs");
