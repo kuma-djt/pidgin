@@ -361,7 +361,7 @@ fn remoteid_encodes_the_envelope_not_the_old_bytes() {
 }
 
 /// Review findings on PR 28: the Basic ID comes from the crosswalk entry of Remote ID itself,
-/// never another system's; and a timestamp of 36000 (the full hour) comes back as 36000, not as
+/// never another system's, and never one the pack would read as no ID; and a timestamp of 36000 (the full hour) comes back as 36000, not as
 /// the 0 that names the same instant.
 #[test]
 fn remoteid_keeps_its_own_id_and_an_hour_end_timestamp() {
@@ -375,6 +375,12 @@ fn remoteid_keeps_its_own_id_and_an_hour_end_timestamp() {
     assert_eq!(encode(&env).expect("encodes"), src, "the cot entry is not the drone's serial");
     env["identity"]["crosswalk"] = serde_json::json!([{"system": "cot", "native_id": "OTHER-ID"}]);
     assert_eq!(encode(&env).expect_err("no remoteid entry")[0].path, "/identity/crosswalk");
+
+    // A binary ID of all zeros is no ID: the pack would not name the drone (Codex on PR 28).
+    let session = common::read("fixtures/adapters/remoteid/in/session-id-all-unknown.bin");
+    let mut env = envelope("remoteid", &session);
+    env["identity"]["crosswalk"][0]["native_id"] = Value::from("0".repeat(40));
+    assert_eq!(encode(&env).expect_err("all-zero ID")[0].path, "/identity/crosswalk");
 
     // Location timestamp bytes 21-22 of the second message: 36000 = 0x8ca0, little-endian.
     src[3 + 25 + 21..3 + 25 + 23].copy_from_slice(&36_000u16.to_le_bytes());

@@ -858,8 +858,15 @@ impl Adapter for Remoteid {
             debug_assert_eq!(out.len() - start, MESSAGE);
             out[2] += 1;
         }
-        // The pack must read back: a count, a kind or a message limit the edits broke is refused.
-        parse(&out)?;
+        // The pack must read back, naming the same drone: a count, a kind or a message limit the
+        // edits broke is refused, and so is an ID the pack cannot carry as the drone's (all zero).
+        let named = parse(&out)?.messages.into_iter().find_map(|m| match m.body {
+            Body::BasicId(b) if ID_TYPES.iter().any(|(t, _)| *t == b.id_type) && b.uas_id != [0; 20] => b.id().ok(),
+            _ => None,
+        });
+        if named.as_deref() != Some(native.native_id.as_str()) {
+            return Err(err(ReasonCode::NotAllowedValue, "/identity/crosswalk", "the pack would not name this drone"));
+        }
         Ok(out)
     }
 
