@@ -1,12 +1,11 @@
 name: PR gate
 
-# Separate from ci.yml so a review comment or a body edit reruns only this job.
-# Resolving a review thread sends no event: rerun this job after resolving.
+# Separate from ci.yml so a body edit reruns only this job. Review comments do not start it: each
+# one cancelled the push's own run, and the ruleset already blocks a merge with an open thread.
+# Resolving a thread sends no event: edit the PR body to rerun this job after resolving.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
-  pull_request_review:
-  pull_request_review_comment:
 
 permissions:
   contents: read
