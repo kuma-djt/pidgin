@@ -23,8 +23,33 @@ defaults:
     working-directory: core
 
 jobs:
+  changes:
+    # A pull request that changes only text or the gate's settings skips the builds and proofs
+    # (ci/needs_build.sh); main always runs them. GitHub counts a skipped required check as
+    # passed, so the jobs below skip on a plain "false" and run if this job fails.
+    name: which checks this change needs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      - id: changes
+        if: github.event_name == 'pull_request'
+        # A pull request's checkout is its merge into the base, whose first parent is the base.
+        run: |
+          build=$(ci/needs_build.sh HEAD^1 HEAD)
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: test (${{ matrix.os }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -43,8 +68,23 @@ jobs:
       - name: Tests (conformance, determinism, fuzz smoke)
         run: cargo test --locked
 
+  test-skipped:
+    # A skipped matrix job reports no name per system, and the ruleset waits for those names.
+    name: test (${{ matrix.os }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build == 'false' }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Nothing in this change reaches the code."
+        working-directory: .
+
   fuzz:
     name: fuzz (proptest, 100k cases per property)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -57,6 +97,8 @@ jobs:
 
   determinism:
     name: double-run hash
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -101,6 +143,8 @@ jobs:
 
   schemas:
     name: published schemas match
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -124,7 +168,8 @@ jobs:
 
   markings:
     name: markings unchanged from main
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -156,6 +201,8 @@ jobs:
 
   zmeta:
     name: ZMeta validator accepts Pidgin output
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -167,12 +214,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the outside decoders and ZMeta's validator (CI only; not a dependency of any crate)
-        run: |
-          python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
-            "jsonschema==4.26.0" "referencing==0.37.0" "pyyaml==6.0.5" "cbor2==6.3.0" \
-            "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511" \
-            "cryptography==51.0.1" \
-            "protobuf==4.25.9" "ulid-py==1.1.0" "geographiclib==2.0"
+        run: python -m pip install -r ci/requirements.txt
       - name: Fetch ZMeta at the pinned release
         run: ci/zmeta/fetch.sh "$RUNNER_TEMP/zmeta"
       - name: Fetch Dstl's SAPIENT schema and validator at pinned commits
@@ -186,6 +228,8 @@ jobs:
 
   sapient:
     name: Dstl's SAPIENT code agrees with the SAPIENT adapter
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -206,8 +250,35 @@ jobs:
       - name: Every fixture read by protobuf and Dstl's validator, and each mapped value compared
         run: PYTHONPATH="$RUNNER_TEMP/sapient/apex" python -P ci/sapient/check.py
 
+  acoustic:
+    name: Batear's and VolAnti's own code agree with their adapters
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch Batear and VolAnti at pinned commits, and build their own writers and parser
+        run: |
+          ci/batear/fetch.sh "$RUNNER_TEMP/batear"
+          ci/volanti/fetch.sh "$RUNNER_TEMP/volanti"
+      - name: The fixtures are what Batear's JSON writers and VolAnti's packet builder make
+        run: |
+          mkdir -p "$RUNNER_TEMP/batear-out/batear" "$RUNNER_TEMP/batear-out/batear-wired" "$RUNNER_TEMP/volanti-out"
+          "$RUNNER_TEMP/batear/oracle" "$RUNNER_TEMP/batear-out"
+          diff -r "$RUNNER_TEMP/batear-out/batear" fixtures/adapters/batear/in
+          diff -r "$RUNNER_TEMP/batear-out/batear-wired" fixtures/adapters/batear-wired/in
+          "$RUNNER_TEMP/volanti/oracle" fixtures "$RUNNER_TEMP/volanti-out"
+          diff -r "$RUNNER_TEMP/volanti-out" fixtures/adapters/volanti/in
+      - name: Every expected record against the true loudness and pitch, and against VolAnti's parser
+        run: |
+          python3 -I ci/batear/check.py "$RUNNER_TEMP/batear-out"
+          python3 -I ci/volanti/check.py "$RUNNER_TEMP/volanti/oracle"
+
   ditto:
     name: Ditto's CoT schema accepts Pidgin output
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -219,11 +290,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the outside decoders and a JSON Schema validator (CI only; not a dependency of any crate)
-        run: |
-          python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
-            "jsonschema==4.26.0" "referencing==0.37.0" \
-            "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511" \
-            "cryptography==51.0.1"
+        run: python -m pip install -r ci/requirements.txt
       - name: Fetch Ditto's CoT library at the pinned commit
         run: ci/ditto/fetch.sh "$RUNNER_TEMP/ditto_cot"
       - name: Build pidgin-ditto
@@ -231,8 +298,30 @@ jobs:
       - name: Every feed into Ditto documents, checked against the sources and Ditto's schemas
         run: ci/ditto/prove.sh core/target/release/pidgin-ditto "$RUNNER_TEMP/ditto_cot" "$RUNNER_TEMP/ditto-prove"
 
+  prove-local:
+    # The command CONTRIBUTING.md asks for before a push, so it cannot rot.
+    name: outside checks pass without a TAK Server
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install GeographicLib's GeoidEval
+        run: sudo apt-get update -q && sudo apt-get install -y -q geographiclib-tools
+      - name: ci/prove_local.sh
+        run: ci/prove_local.sh
+
   aster:
     name: Pidgin output crosses an Aster mesh unchanged
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -278,6 +367,8 @@ jobs:
 
   tak:
     name: TAK Server reads Pidgin output
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -302,12 +393,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the outside decoders and ZMeta's validator (CI only; not a dependency of any crate)
-        run: |
-          python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
-            "jsonschema==4.26.0" "referencing==0.37.0" "pyyaml==6.0.5" "cbor2==6.3.0" \
-            "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511" \
-            "cryptography==51.0.1" \
-            "protobuf==4.25.9" "ulid-py==1.1.0" "geographiclib==2.0"
+        run: python -m pip install -r ci/requirements.txt
       - name: The CAT048 fixtures are what libasterix writes, and every expected value is what it reads
         run: |
           python -P ci/cat048/fixtures.py "$RUNNER_TEMP/cat048"
@@ -414,12 +500,18 @@ jobs:
 
   release-build:
     # Every platform's release binary built, packaged and run, with the full test suite on ARM64.
+    needs: changes
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/build.yml
+    with:
+      skip: ${{ needs.changes.outputs.build == 'false' }}
 
   pi-check:
     # The Pi test script, run on an ARM64 server against the published release, so the script
     # and its expected hashes work before anyone runs them on a Pi (docs/pi-test.md).
     name: Pi test script passes on ARM64
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v5

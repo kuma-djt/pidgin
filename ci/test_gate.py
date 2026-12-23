@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,6 +32,7 @@ class HardStops(unittest.TestCase):
     def test_each_hard_stop_is_found(self):
         cases = {
             ("ci/deps.allow", "+serde"): "a dependency: ci/deps.allow",
+            ("ci/requirements.txt", "+pyais==3.3.1"): "a dependency: ci/requirements.txt",
             ("tak/Cargo.toml", "+ring = 1"): "a dependency: tak/Cargo.toml",
             ("spec/v0/envelope.schema.json", "+{}"): "the spec: spec/v0/envelope.schema.json",
             ("docs/standing-rules.md", "+24b."): "a standing rule: docs/standing-rules.md",
@@ -51,6 +53,7 @@ class HardStops(unittest.TestCase):
             (".github/workflows/ci.yml", "+  pip install foo==1"): "a CI dependency: .github/workflows/ci.yml",
             (".github/workflows/pr-gate.yml", "+x"): "the gate itself: .github/workflows/pr-gate.yml",
             ("ci/kitchen.sh", "+KITCHEN_SHA=abc"): "the gate itself: ci/kitchen.sh",
+            ("ci/needs_build.sh", "+x"): "the gate itself: ci/needs_build.sh",
             ("ci/markings_check.py", "+x"): "the gate itself: ci/markings_check.py",
         }
         for (path, line), stop in cases.items():
@@ -83,6 +86,45 @@ class HardStops(unittest.TestCase):
         for path in ["core/pidgin-core/src/registry.rs", "ci/markings/x.json", "adapters/tests/st0102.rs"]:
             self.assertTrue(re.search(markings_check.MARKINGS, path), path)
         self.assertFalse(re.search(markings_check.MARKINGS, "adapters/src/tak.rs"))
+
+
+class NeedsBuild(unittest.TestCase):
+    def test_only_text_and_gate_settings_skip_the_builds(self):
+        def needs_build(change):
+            with tempfile.TemporaryDirectory() as repo:
+                def git(*args):
+                    subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo)
+
+                git("init", "-q")
+                for path in ["docs/quickstart.md", "gate.toml", "adapters/src/ais.rs"]:
+                    os.makedirs(os.path.dirname(os.path.join(repo, path)), exist_ok=True)
+                    with open(os.path.join(repo, path), "w") as f:
+                        f.write("old")
+                git("add", ".")
+                git("commit", "-qm", "base")
+                for path, text in change.items():
+                    if text is None:
+                        os.remove(os.path.join(repo, path))
+                        continue
+                    os.makedirs(os.path.dirname(os.path.join(repo, path)), exist_ok=True)
+                    with open(os.path.join(repo, path), "w") as f:
+                        f.write(text)
+                git("add", ".")
+                git("commit", "-qm", "change", "--allow-empty")
+                script = os.path.join(ROOT, "ci", "needs_build.sh")
+                return subprocess.check_output([script, "HEAD^", "HEAD"], cwd=repo, text=True).strip()
+
+        self.assertEqual(needs_build({"docs/quickstart.md": "new", "gate.toml": "new", "README.md": "new"}), "false")
+        for change in [
+            {"adapters/src/ais.rs": "new"},
+            {"docs/quickstart.md": "new", "adapters/src/ais.rs": "new"},
+            {"docs/quickstart.md": None},
+            {".github/workflows/ci.yml": "new"},
+            {"adapters/fields/ais.md": "new"},
+            {"new-kind-of-file": "new"},
+            {},
+        ]:
+            self.assertEqual(needs_build(change), "true", change)
 
 
 class Hygiene(unittest.TestCase):

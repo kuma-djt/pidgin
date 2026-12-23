@@ -1,0 +1,18 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "c6e25dabbdb51dcbc5c7b1572049b50052a0f806dd9cd056aefbf38ceff5ef1f",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "c6e25dabbdb51dcbc5c7b1572049b50052a0f806dd9cd056aefbf38ceff5ef1f",
+      "raw_b64": "U04AACsaBwAFA9IExAkAAPZb",
+      "reasons": [
+        {
+          "path": "/crc",
+          "code": "bad_format",
+          "detail": "5bf6; bytes 0-15 give 1c25"
+        }
+      ]
+    }
+  ]
+}

@@ -30,15 +30,25 @@ fn every_record_ends_in_one_result_and_every_event_carries_its_record_and_markin
             let Sent::Sent { record_id, event } = r else { continue };
             let Outcome::Accepted { envelope, .. } = outcome else { panic!("{path}: sent a quarantined record") };
             sent += 1;
+            // A classified detection is its observation, then one inference per class.
+            let events = event.as_array().cloned().unwrap_or_else(|| vec![event.clone()]);
+            let event = &events[0];
             assert_eq!(event["event"]["event_id"], json!(record_id), "{path}");
-            let record = &event["payload"]["extensions"][EXTENSION];
             // The marking travels as the envelope holds it: never another level, never dropped.
-            assert_eq!(record["marking"], json!(envelope.releasability), "{path}: {event}");
+            for e in &events {
+                assert_eq!(
+                    e["payload"]["extensions"][EXTENSION]["marking"],
+                    json!(envelope.releasability),
+                    "{path}: {e}"
+                );
+            }
             let geo = &event["payload"]["geo"];
             assert!(geo["lat"].is_number() && geo["lon"].is_number(), "{path}: position cut: {event}");
-            // Only an altitude above the ellipsoid is canonical (ZMeta contract 6.2).
+            // Only an altitude above the ellipsoid is canonical (ZMeta contract 6.2); a position
+            // without one is the declared 2-D form, which only v1.1.0 has. A detection is always
+            // v1.1.0, so it may carry `alt_m` there too.
             match (geo.get("alt_m"), event["zmeta_version"].as_str()) {
-                (Some(_), Some("1.0")) => assert_eq!(geo.get("dimensionality"), None, "{path}"),
+                (Some(_), Some("1.0" | "1.1.0")) => assert_eq!(geo.get("dimensionality"), None, "{path}"),
                 (None, Some("1.1.0")) => assert_eq!(geo["dimensionality"], "2D", "{path}"),
                 other => panic!("{path}: altitude and lane disagree: {other:?} in {event}"),
             }
@@ -70,8 +80,9 @@ fn detections_become_zmeta_observations_and_classifications() {
     let true_bearing =
         json!({"azimuth_deg": 135.0, "reference": "true", "error": {"value_deg": 3.0, "metric": "1_sigma"}});
     let cases = [
-        // A bearing relative to the array, no bandwidth: kept in features, and ZMeta's 0.
-        ("rf-relative-bearing-no-bandwidth", json!({})),
+        // A bearing relative to the array with no heading, no bandwidth: kept in features, and
+        // ZMeta's 0.
+        ("rf-relative-bearing-no-bandwidth", json!({"detection": {"sensor": {"heading": null}}})),
         ("rf-true-bearing", json!({"detection": {"bearing": true_bearing, "signal": {"bandwidth_hz": 2.0e7}}})),
         (
             "acoustic-configured-sensor",
@@ -86,6 +97,9 @@ fn detections_become_zmeta_observations_and_classifications() {
         ),
         ("radar", json!({"detection": {"modality": "radar"}})),
         ("rf-no-level", json!({"detection": {"signal": {"level": null}}})),
+        // A bearing relative to the array, turned to true by the sensor's true heading; the
+        // measured angle stays in features.
+        ("rf-turned-by-heading", json!({})),
     ];
     let mut out = String::new();
     for (n, (name, patch)) in cases.into_iter().enumerate() {

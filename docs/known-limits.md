@@ -47,7 +47,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **The time is when the node sent the message.** A SAPIENT message's timestamp is its send time, not when the sensor detected the object.
 - **No signal values.** SAPIENT names no units for its signal fields, so they are carried but not mapped. ZMeta's RF and acoustic observations need a frequency and a level, so SAPIENT RF and acoustic detections are refused for ZMeta; only camera detections reach it. ZMeta has no radar observation, so radar goes to TAK only.
 - **Sensor state comes from earlier messages.** A node's modality and position come from its registration and status reports earlier in the same feed. A detection from a node not yet heard from has an unknown modality and no sensor position, so TAK can draw it only if it carries the target's own location.
-- **What you declare.** A located detection reaches TAK only with `--detection-dimension`, since Pidgin never reads "UAV" as air. A wedge or circle with no measured range needs `--detection-range`, and that length is for display only.
+- **What you declare.** A located detection reaches TAK only with `--detection-dimension`, since Pidgin never reads "UAV" as air. A wedge or circle with no measured range needs `--detection-range`, and a wedge with no bearing error needs `--detection-fov`; both are for display only.
 - **CoT times stop at the microsecond.** TAK's Python readers (takproto, PyTAK) parse no finer, so a finer time (SAPIENT's are to the 100 ns) is cut toward the past in the event, and `<__pidgin><time>` gives it in full.
 - **Computed positions are flat.** A radar target's position computed from range and bearing has no altitude.
 - **Not yet seen on a device.** CI checks that TAK Server relays the sensor wedges and range circles unchanged, as ATAK-CIV's source reads them. Nobody has looked at how ATAK draws them yet. ATAK rounds a wedge's azimuth, width and length to whole numbers.
@@ -65,6 +65,26 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **CAT048 only.** A radar's service messages (CAT034) in the same datagram are quarantined one block at a time. Pidgin listens for UDP sent to it; it does not join a multicast group.
 - **To TAK only.** ZMeta has no radar observation, and `pidgin-ditto` takes no `--detection-dimension`, so both refuse every radar target with the reason.
 - **Recorded data, but never a live radar.** CI runs a public capture of seven radars (64 reports) through to the TAK Server. The capture does not say where the radars stand, so their sites are made up: it proves the reports are read right, not that a target lands where the aircraft was.
+
+## KrakenSDR
+
+- **No real capture yet.** The fixtures are written from the Kraken App's row writer (krakensdr_doa at 2e1c4e6), not recorded from a KrakenSDR. The Kraken Pro app's JSON, which uses another angle convention, is not read.
+- **A heading of 0 is unknown.** KrakenSDR writes 0 both before it has a GPS heading and when the station points due north, so a station truly facing north draws a circle, not a wedge.
+- **The heading is read as true.** KrakenSDR uses it as true north on its own map; a compass heading (magnetic) would put every wedge off by the local declination. The declaration records magnetic as a hypothesis.
+- **Only circular arrays are turned to true.** A linear array's bearing could be on either side of the array, and a custom array's frame is the user's own, so those stay relative to the array: a circle in TAK, `bearing_reference` `sensor` in ZMeta.
+- **No bearing error.** KrakenSDR's confidence is the peak-to-average ratio of its DOA spectrum, not an angle, so Pidgin does not turn it into one (ZMeta's own adapter does). A wedge's width is what `--detection-fov` declares.
+- **Power is relative.** The row's power is the strongest bin of the channel's spectrum in dB, not calibrated dBm; ZMeta gets it as `power_dbm` with `power_reference` `DB_RELATIVE`. Its bandwidth is not sent, so ZMeta gets 0, named absent.
+- **The station's position is not said to be measured.** The row does not say whether its position came from GPS or was typed in, so it is unknown; no altitude is sent.
+
+## Acoustic drone detectors (Batear, VolAnti)
+
+- **Where the sensor stands is what you declare.** Neither feed sends a position, so a detector or unit is drawn at the site you give it in the context's `sensor_sites` (`batear:<id>`, `volanti:N-<ID>`). With no site, TAK and ZMeta refuse the detection with that reason. Neither hears a bearing or range, so TAK shows a circle of the declared `--detection-range` round the site.
+- **No time from the device.** Batear's `timestamp` is the gateway's or detector's uptime in seconds and VolAnti's packet has none, so the observation time is unknown and the received time is used. The uptime is carried, never read as a time.
+- **Batear's loudness is cut to a whole decibel.** The firmware writes `rms_db` as a whole number, dBFS plus 96 from the LoRa gateway and plus 120 from a wired detector, so the dBFS in the record is up to 1 dB below the true level. A frame quieter than the byte holds is written 0, which Pidgin reads as unknown. It is a level relative to the microphone's full scale, not a sound pressure.
+- **Only Batear's status JSON, already off the broker.** Pidgin has no MQTT client: subscribe to `batear/det/+/status` (gateway) or `batear/nodes/+/status` (wired) and hand each payload over as a file or a UDP datagram. The `state` topics and other keys are quarantined with their reason. A status from a bridge is the same alarm again, and Pidgin does not merge it.
+- **VolAnti's score is not a confidence.** The score and its threshold are carried as they arrive, and the tier (V1, T2, T3, T4) is the class. A unit sends each alert three times; Pidgin does not drop the repeats, so each is its own record. Drills and link tests are quarantined, never shown.
+- **VolAnti does not reach ZMeta.** ZMeta's acoustic observation needs a frequency and a level, and a VolAnti alert has neither, so it is refused for ZMeta with that reason. It does reach TAK.
+- **Fixtures from the firmware's own code, no real capture yet.** CI builds every fixture with Batear's and VolAnti's own source at pinned commits; no payload from a deployed unit has been read.
 
 ## The edge filter
 

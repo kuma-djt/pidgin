@@ -1,0 +1,1 @@
+{"drone_detected":true,"event":"heartbeat","detector_id":3,"rssi":-86,"snr":8.2,"rms_db":0,"f0_bin":0,"boot":41,"seq":1208,"battery_v":3.79,"fw_version":"1.4.2","uptime_min":914,"free_heap_kb":131,"tx_fails":2,"flags":0,"bridge":"bt-gw-a","timestamp":54933}

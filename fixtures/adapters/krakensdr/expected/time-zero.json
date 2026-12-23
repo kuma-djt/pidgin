@@ -1,0 +1,101 @@
+{
+  "adapter": "krakensdr",
+  "input_sha256": "9954c84393c9f929351e21ce1a48a167fb062dc4379b19a1df9956be8fec01cf",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "5c7754df57575ca462c3020043724ba5dc1f71e46dac5a34d10cce93052c2334",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-753a-a286-65e40f3acd50",
+        "source": {
+          "system": "krakensdr",
+          "schema_hash": "sha256:a3ab098cc64a43a282dbcbdba91fbc43361c3bc0543f4b1b3aa0dae0cc7efe0e"
+        },
+        "mapping": {
+          "id": "krakensdr-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "krakensdr:KRK-01:433920000",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "krakensdr",
+              "native_id": "433920000"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "detection": {
+          "modality": "rf",
+          "sensor": {
+            "id": "KRK-01",
+            "position": {
+              "lat_deg": 30.2672,
+              "lon_deg": -97.7431
+            },
+            "position_source": {
+              "$unknown": true
+            },
+            "heading": {
+              "value_deg": 45.0,
+              "reference": "true"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 90.0,
+            "reference": "sensor"
+          },
+          "signal": {
+            "center_freq_hz": 433920000.0,
+            "level": {
+              "value_db": -40.0,
+              "reference": "relative"
+            }
+          }
+        },
+        "provenance": {
+          "originator": "krakensdr:KRK-01",
+          "chain": [
+            {
+              "step": "decode:krakensdr",
+              "mapping_hash": "sha256:a4793d5a205fba5c56bac281ce89cbd06427a2708df81271d6d3dbc8c3319cfe"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "text/csv",
+          "raw_b64": "MCwgOTAuMCwgMTIuNSwgLTQwLjAsIDQzMzkyMDAwMCwgVUNBLCAxMDAsIEtSSy0wMSwgMzAuMjY3MiwgLTk3Ljc0MzEsIDQ1LjAsIDQ1LjAsIEdQUywgUiwgUiwgUiwgUiAK",
+          "extensions": {
+            "/0/antenna_arrangement": "UCA",
+            "/0/confidence": 12.5,
+            "/0/gps_heading": 45,
+            "/0/latency": 100
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 12,
+    "fields_recovered": 12,
+    "differences": []
+  }
+}

@@ -167,6 +167,11 @@ fn declaration_rejects_bad_structure() {
         ["not_allowed_value"]
     );
     assert_eq!(declaration_codes(|v| v["surprise"] = 1.into()), ["unknown_field"]);
+    // A linear scale is declared in full, and a scale of 0 is no reading at all.
+    let linear = |t: Value| declaration_codes(|v| v["fields"][2]["transforms"][0] = t);
+    assert_eq!(linear(serde_json::json!({"op": "linear", "scale": 0.5, "offset": -96})), Vec::<String>::new());
+    assert_eq!(linear(serde_json::json!({"op": "linear", "scale": 0, "offset": 1})), ["not_allowed_value"]);
+    assert_eq!(linear(serde_json::json!({"op": "linear", "scale": 2})), ["missing_required"]);
     let codes = declaration_codes(|v| v["fields"][2]["target"] = "space.position".into());
     assert!(codes.contains(&"duplicate".to_owned()) && codes.contains(&"reading_missing".to_owned()), "{codes:?}");
     assert_eq!(declaration_codes(|v| v["source"]["public_spec"]["url"] = "http://example.com".into()), ["bad_format"]);

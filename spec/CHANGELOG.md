@@ -9,6 +9,7 @@ Additive: every 0.2.0 envelope is still valid, and readers accept both versions.
 - `detection` is a markable group.
 - Mapping declarations may target 0.2.0 or 0.3.0, with targets for every detection field.
 - Transform `range_bearing_to_position`: the target position from the sensor position, a true bearing and a range, on the WGS84 ellipsoid (the direct geodesic problem; the ground distance is the range times the cosine of the elevation). It is only for `space.position`, and the record names it in its provenance as a `derive` step, so a computed position is never read as a reported one.
+- Transform `linear` (`scale`, `offset`): `value * scale + offset`, for a quantity a source writes on its own linear scale, such as an acoustic detector's FFT bin number (a frequency) or its level shifted by a constant (dBFS). `scale` may not be 0.
 
 ## 0.2.0 (2026-12-16)
 

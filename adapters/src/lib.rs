@@ -16,6 +16,7 @@
 pub mod adsb;
 pub mod ais;
 mod asterix;
+pub mod batear;
 pub mod bits;
 pub mod build;
 pub mod cat048;
@@ -26,6 +27,7 @@ pub mod ditto;
 pub mod fields;
 pub mod geoid;
 pub mod klv;
+pub mod krakensdr;
 pub mod mavlink;
 pub mod meshcore;
 pub mod proto;
@@ -37,6 +39,7 @@ pub mod st0102;
 pub mod tak;
 pub mod time;
 pub mod velocity;
+pub mod volanti;
 pub mod zmeta;
 
 use pidgin_core::{Egress, Envelope, Instant, Outcome, Reason, Registry, Release, Tri, release};
@@ -171,14 +174,18 @@ pub fn all() -> &'static [&'static dyn Adapter] {
     &[
         &adsb::Adsb,
         &ais::Ais,
+        &batear::GATEWAY,
+        &batear::WIRED,
         &cat048::Cat048,
         &cat062::Cat062,
         &cot::Cot,
         &klv::Klv,
+        &krakensdr::Krakensdr,
         &mavlink::Mavlink,
         &meshcore::Meshcore,
         &sapient::Sapient,
         &remoteid::Remoteid,
+        &volanti::Volanti,
     ]
 }
 

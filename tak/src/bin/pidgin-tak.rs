@@ -1,5 +1,5 @@
 //! `pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id>
-//!  --stale-after <seconds> [--msl-geoid egm96] [--detection-dimension air|ground|sea-surface|subsurface|space] [--detection-range <metres>] [--send <host:port> --server-name <name> --ca <pem>
+//!  --stale-after <seconds> [--msl-geoid egm96] [--detection-dimension air|ground|sea-surface|subsurface|space] [--detection-range <metres>] [--detection-fov <degrees>] [--send <host:port> --server-name <name> --ca <pem>
 //!  --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]`
 //!
 //! Runs every input through ingest, release toward one partner, and the TAK mapping
@@ -68,6 +68,7 @@ const NAMES: &[&str] = &[
     "--msl-geoid",
     "--detection-dimension",
     "--detection-range",
+    "--detection-fov",
     "--send",
     "--server-name",
     "--ca",
@@ -121,7 +122,16 @@ fn run() -> Result<(), String> {
         Some(m) => Some(m.parse().map_err(|_| "--detection-range must be whole metres")?),
         None => None,
     };
-    let target = Target { stale_after_s, msl_geoid, detection_dimension, detection_range_m };
+    let detection_fov_deg = match flags.get("--detection-fov") {
+        Some(d) => Some(
+            d.parse()
+                .ok()
+                .filter(|d| (1..=360).contains(d))
+                .ok_or("--detection-fov must be whole degrees, 1 to 360")?,
+        ),
+        None => None,
+    };
+    let target = Target { stale_after_s, msl_geoid, detection_dimension, detection_range_m, detection_fov_deg };
     let mut server = match flags.get("--send") {
         Some(addr) => Some(connect(addr, need("--server-name")?, need("--ca")?, need("--cert")?, need("--key")?)?),
         None => None,

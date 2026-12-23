@@ -1,0 +1,18 @@
+{
+  "adapter": "volanti",
+  "input_sha256": "fa80c874b534b33f120807c2757bd4a7f9970f3c4136e9f375b346026b990cdf",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "fa80c874b534b33f120807c2757bd4a7f9970f3c4136e9f375b346026b990cdf",
+      "raw_b64": "U04AACsaBwAEA9IExAkAAPY=",
+      "reasons": [
+        {
+          "path": "",
+          "code": "bad_format",
+          "detail": "17 bytes; a VolAnti packet is 18"
+        }
+      ]
+    }
+  ]
+}

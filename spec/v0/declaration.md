@@ -77,6 +77,7 @@ A reading key not listed for the target is an error.
 | `split` | `separator` (non-empty), `index` (0 or more) | |
 | `join` | `separator` | Needs two or more `source` pointers. |
 | `lookup` | `table`: object of string to string, non-empty | Keys not in the table quarantine the field; there is no default. |
+| `linear` | `scale` (a number, not 0), `offset` (a number) | `value * scale + offset`, for a source that writes a quantity on its own linear scale: an FFT bin number for a frequency (`scale` the bin width in Hz), a level shifted by a constant (`offset` the shift). The declared reading names what the result is in (spec 0.3.0). |
 | `range_bearing_to_position` | none | Target `space.position` only (spec 0.3.0). The target's position from the sensor's position, a bearing from true north and a range: the direct geodesic on the WGS 84 ellipsoid, with the ground distance `range * cos(elevation)` when an elevation is given and the range itself when not. The record keeps the sensor position, bearing and range it came from, and its provenance chain gains a hop `derive:space.position:range_bearing_to_position`. A bearing from any other north, or a sensor with no position, leaves `space.position` out. |
 
 No other operation exists. There is no way to run arbitrary code.

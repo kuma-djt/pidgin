@@ -116,6 +116,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::disallowed_methods)] // gate: allow the platform's libm is the outside check here, to a tolerance
     fn atan_matches_the_platform_closely() {
         for t in [-1e6, -3.0, -1.0, -0.3, -1e-9, 0.0, 1e-9, 0.2, 0.5, 1.0, 2.0, 7.5, 1e6] {
             assert!((atan(t) - f64::atan(t)).abs() < 1e-14, "{t}");

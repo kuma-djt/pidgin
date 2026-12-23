@@ -1,0 +1,29 @@
+name: Retry a job GitHub had no machine for
+
+# GitHub cancels a macOS job it finds no machine for in about 15 minutes, which left main red
+# or a release unbuilt until someone reran it by hand. This runs from main and never checks
+# out a pull request's code, since its token may restart runs.
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  mac-retry:
+    name: retry a job that never got a machine
+    # The first attempt's watcher follows the later ones.
+    if: github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - run: ci/mac_retry.sh "$RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}

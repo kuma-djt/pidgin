@@ -21,7 +21,9 @@
 //! A detection (an `observation` with a `detection` group) becomes an observation of its own
 //! modality, RF, ACOUSTIC or EO, its `geo` the target's position when known and otherwise the
 //! sensor's (`features.geo_of` says which), a true bearing as ZMeta's canonical `bearing` and any
-//! other beside its reference in `features`. RF needs a bandwidth: one the record does not hold is
+//! other beside its reference in `features`. A bearing from the sensor's front with the sensor's
+//! true heading is turned to true for the canonical `bearing`, and the measured angle stays in
+//! `features`. RF needs a bandwidth: one the record does not hold is
 //! written 0, ZMeta's own "not measured" (as its Kraken adapter writes it), and the extension
 //! names it. Each class becomes a `CLASSIFICATION` inference based on that observation, with an
 //! event ID derived from the record ID and the class's place, so a rerun gives the same IDs.
@@ -66,6 +68,10 @@ pub struct Target {
 /// allows to emit `INFERENCE_EVENT`s (an `EDGE` node and an analyser producer may not).
 pub const CLASSIFIER_ROLE: &str = "GATEWAY";
 pub const CLASSIFIER_PRODUCER: &str = "detector-pidgin";
+
+/// `quality.heading_source` for a bearing turned to true by the record's
+/// `detection.sensor.heading`: the heading came from the sensor's own report.
+const HEADING_SOURCE: &str = "SENSOR_REPORTED";
 
 /// A record's ZMeta output: one event, or for a classified detection an array of its
 /// observation and then one classification per class.
@@ -310,15 +316,23 @@ fn detection(
         }
     }
     if let Tri::Present(b) = &d.bearing {
-        if b.reference == Tri::Present("true".into()) {
-            let mut bearing = json!({"az_deg": b.azimuth_deg, "frame": "TRUE_NORTH"});
+        let azimuth = crate::tak::true_azimuth(d);
+        if let Some((az, turned)) = azimuth {
+            let mut bearing = json!({"az_deg": az, "frame": "TRUE_NORTH"});
             if let Tri::Present(e) = b.elevation_deg {
                 bearing["el_deg"] = json!(e);
             }
             payload.insert("bearing".into(), bearing);
             let quality = payload.entry("quality").or_insert_with(|| json!({}));
             quality["bearing_frame"] = json!("TRUE_NORTH");
-        } else {
+            if turned {
+                // The angle the sensor measured stays beside the one turned by its heading.
+                quality["heading_source"] = json!(HEADING_SOURCE);
+                features.insert("bearing_deg".into(), json!(b.azimuth_deg));
+                features.insert("bearing_reference".into(), reference(&b.reference));
+            }
+        }
+        if azimuth.is_none() {
             features.insert("bearing_deg".into(), json!(b.azimuth_deg));
             features.insert("bearing_reference".into(), reference(&b.reference));
             if let Tri::Present(e) = b.elevation_deg {
