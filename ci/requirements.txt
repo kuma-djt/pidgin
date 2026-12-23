@@ -1,0 +1,15 @@
+# The outside decoders and validators that check Pidgin's output, pinned. CI and
+# ci/prove_local.sh only: none is a dependency of any crate. Changing this file is a hard stop.
+takproto==3.0.1
+pyais==3.3.1
+libasterix==0.39.0
+pymavlink==2.4.50
+jsonschema==4.26.0
+referencing==0.37.0
+pyyaml==6.0.5
+cbor2==6.3.0
+klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511
+cryptography==51.0.1
+protobuf==4.25.9
+ulid-py==1.1.0
+geographiclib==2.0
