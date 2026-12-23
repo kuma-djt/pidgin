@@ -333,6 +333,11 @@ jobs:
             "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511" \
             "cryptography==51.0.1" \
             "protobuf==4.25.9" "ulid-py==1.1.0" "geographiclib==2.0"
+      - name: The CAT048 fixtures are what libasterix writes, and every expected value is what it reads
+        run: |
+          python -P ci/cat048/fixtures.py "$RUNNER_TEMP/cat048"
+          diff -r "$RUNNER_TEMP/cat048" fixtures/adapters/cat048/in
+          python -P ci/cat048/read.py
       - name: Install GeographicLib's GeoidEval (CI only; MIT; checks every hae made from an MSL altitude)
         run: sudo apt-get update -q && sudo apt-get install -y -q geographiclib-tools
       - name: Fetch the EGM96 grid from GeographicLib and check it is the committed copy

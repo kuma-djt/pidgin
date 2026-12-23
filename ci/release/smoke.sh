@@ -20,8 +20,8 @@ mkdir -p "$work"
 ext=""; [[ -f $pkg/pidgin-tak.exe ]] && ext=.exe
 bin() { "$pkg/$1$ext" "${@:2}"; }
 reg=spec/v0/examples/registry.fictional.json
-ctx=fixtures/adapters/context.json
-feeds="adsb ais cat062 cot klv mavlink meshcore remoteid"
+ctx=fixtures/adapters/context.sites.json
+feeds="adsb ais cat048 cat062 cot klv mavlink meshcore remoteid"
 
 : > "$work/outputs.sha256"
 sum=sha256sum; command -v sha256sum > /dev/null || sum="shasum -a 256"

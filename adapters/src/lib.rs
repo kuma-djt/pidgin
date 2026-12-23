@@ -15,9 +15,11 @@
 
 pub mod adsb;
 pub mod ais;
+mod asterix;
 pub mod batear;
 pub mod bits;
 pub mod build;
+pub mod cat048;
 pub mod cat062;
 pub mod cot;
 pub mod derive;
@@ -173,6 +175,7 @@ pub fn all() -> &'static [&'static dyn Adapter] {
         &ais::Ais,
         &batear::GATEWAY,
         &batear::WIRED,
+        &cat048::Cat048,
         &cat062::Cat062,
         &cot::Cot,
         &klv::Klv,

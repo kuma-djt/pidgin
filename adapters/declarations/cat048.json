@@ -1,0 +1,291 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "cat048-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "cat048",
+    "format": "ASTERIX Category 048 (monoradar target reports) data blocks, edition 1.32, every item, RE and SP as opaque bytes",
+    "public_spec": {
+      "title": "EUROCONTROL Specification for Surveillance Data Exchange, ASTERIX Part 4, Category 048: Monoradar Target Reports, edition 1.32",
+      "url": "https://www.eurocontrol.int/publication/cat048-eurocontrol-specification-surveillance-data-exchange-asterix-part4"
+    },
+    "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+  },
+  "target": {
+    "spec_version": "0.3.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/records/*/I161/TRK"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "cast",
+          "to": "string"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "provenance.originator",
+      "source": [
+        "/records/*/I010/SAC",
+        "/records/*/I010/SIC"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "join",
+          "separator": "/"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.bearing",
+      "source": [
+        "/records/*/I040/THETA"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {
+            "angle_unit": "deg",
+            "reference": "magnetic"
+          },
+          "basis": "confusion class: true vs magnetic north; CAT048 edition 1.32 measures THETA from local geographical north, but a radar can be aligned wrongly",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.range",
+      "source": [
+        "/records/*/I040/RHO"
+      ],
+      "declared": {
+        "unit": "nmi"
+      },
+      "transforms": [
+        {
+          "op": "unit_convert",
+          "from": "nmi",
+          "to": "m"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.classes",
+      "source": [
+        "/records/*/I030/derived_classes"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": [
+        "/records/*/I040/derived_position"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lat_lon",
+        "angle_unit": "deg"
+      },
+      "transforms": [
+        {
+          "op": "range_bearing_to_position"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": [
+        "/records/*/I110/HGT"
+      ],
+      "declared": {
+        "unit": "ft",
+        "reference": "MSL"
+      },
+      "transforms": [
+        {
+          "op": "unit_convert",
+          "from": "ft",
+          "to": "m"
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "hae",
+          "reading": {
+            "unit": "ft",
+            "reference": "HAE"
+          },
+          "basis": "confusion class: HAE vs MSL; CAT048 edition 1.32 measures I048/110 from mean sea level",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": [
+        "/records/*/I200/GSP"
+      ],
+      "declared": {
+        "unit": "m/s"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": [
+        "/records/*/I200/HDG"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/records/*/I020/TYP",
+    "/records/*/I020/SIM",
+    "/records/*/I020/RDP",
+    "/records/*/I020/SPI",
+    "/records/*/I020/RAB",
+    "/records/*/I020/TST",
+    "/records/*/I020/ERR",
+    "/records/*/I020/XPP",
+    "/records/*/I020/ME",
+    "/records/*/I020/MI",
+    "/records/*/I020/FOE_FRI",
+    "/records/*/I020/ADSB/EP",
+    "/records/*/I020/ADSB/VAL",
+    "/records/*/I020/SCN/EP",
+    "/records/*/I020/SCN/VAL",
+    "/records/*/I020/PAI/EP",
+    "/records/*/I020/PAI/VAL",
+    "/records/*/I020/ACASXV/EP",
+    "/records/*/I020/ACASXV/VAL",
+    "/records/*/I020/POXPR/EP",
+    "/records/*/I020/POXPR/VAL",
+    "/records/*/I020/POACT/EP",
+    "/records/*/I020/POACT/VAL",
+    "/records/*/I020/DTFXPR/EP",
+    "/records/*/I020/DTFXPR/VAL",
+    "/records/*/I020/DTFACT/EP",
+    "/records/*/I020/DTFACT/VAL",
+    "/records/*/I020/IRMXPR/EP",
+    "/records/*/I020/IRMXPR/VAL",
+    "/records/*/I020/IRMACT/EP",
+    "/records/*/I020/IRMACT/VAL",
+    "/records/*/I030/codes",
+    "/records/*/I042/X",
+    "/records/*/I042/Y",
+    "/records/*/I050/V",
+    "/records/*/I050/G",
+    "/records/*/I050/L",
+    "/records/*/I050/MODE2",
+    "/records/*/I055/V",
+    "/records/*/I055/G",
+    "/records/*/I055/L",
+    "/records/*/I055/MODE1",
+    "/records/*/I060/QUALITY",
+    "/records/*/I065/QUALITY",
+    "/records/*/I070/V",
+    "/records/*/I070/G",
+    "/records/*/I070/L",
+    "/records/*/I070/MODE3A",
+    "/records/*/I080/QUALITY",
+    "/records/*/I090/V",
+    "/records/*/I090/G",
+    "/records/*/I090/FL",
+    "/records/*/I100/V",
+    "/records/*/I100/G",
+    "/records/*/I100/MODEC",
+    "/records/*/I100/QUALITY",
+    "/records/*/I120/CAL/D",
+    "/records/*/I120/CAL/CAL",
+    "/records/*/I120/RDS/*/DOP",
+    "/records/*/I120/RDS/*/AMB",
+    "/records/*/I120/RDS/*/FRQ",
+    "/records/*/I130/SRL",
+    "/records/*/I130/SRR",
+    "/records/*/I130/SAM",
+    "/records/*/I130/PRL",
+    "/records/*/I130/PAM",
+    "/records/*/I130/RPD",
+    "/records/*/I130/APD",
+    "/records/*/I140/TOD",
+    "/records/*/I170/CNF",
+    "/records/*/I170/RAD",
+    "/records/*/I170/DOU",
+    "/records/*/I170/MAH",
+    "/records/*/I170/CDM",
+    "/records/*/I170/TRE",
+    "/records/*/I170/GHO",
+    "/records/*/I170/SUP",
+    "/records/*/I170/TCC",
+    "/records/*/I210/SIGX",
+    "/records/*/I210/SIGY",
+    "/records/*/I210/SIGV",
+    "/records/*/I210/SIGH",
+    "/records/*/I220/ADDR",
+    "/records/*/I230/COM",
+    "/records/*/I230/STAT",
+    "/records/*/I230/SI",
+    "/records/*/I230/MSSC",
+    "/records/*/I230/ARC",
+    "/records/*/I230/AIC",
+    "/records/*/I230/B1A",
+    "/records/*/I230/B1B",
+    "/records/*/I240/CHARS",
+    "/records/*/I250/*/DATA",
+    "/records/*/I250/*/BDS1",
+    "/records/*/I250/*/BDS2",
+    "/records/*/I260/RA",
+    "/records/*/RE/data",
+    "/records/*/SP/data"
+  ]
+}

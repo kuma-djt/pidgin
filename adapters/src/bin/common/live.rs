@@ -241,20 +241,23 @@ fn open_serial(port: &str) -> Result<File, String> {
         .map_err(|e| format!("serial {port}: {e}"))
 }
 
-/// The source units in one datagram. MAVLink frames are cut by their own length fields
-/// (MAVLink 1: `0xFE`, 8 bytes around the payload; MAVLink 2: `0xFD`, 12, plus a 13-byte
-/// signature when incompat flag 1 is set); bytes that do not start a frame, and a frame cut
-/// short, go to the adapter as one unit, to be quarantined there. Any other adapter reads the
-/// whole datagram as one unit.
+/// The source units in one datagram, cut by their own length fields: MAVLink frames (MAVLink 1:
+/// `0xFE`, 8 bytes around the payload; MAVLink 2: `0xFD`, 12, plus a 13-byte signature when
+/// incompat flag 1 is set) and ASTERIX data blocks (a category octet, then a 2-octet length that
+/// counts all 3; a radar puts blocks of several categories in one datagram). Bytes that do not
+/// start a unit, and a unit cut short, go to the adapter as one unit, to be quarantined there.
+/// Any other adapter reads the whole datagram as one unit.
 pub fn units<'a>(adapter: &dyn Adapter, mut datagram: &'a [u8]) -> Vec<&'a [u8]> {
-    if adapter.id() != "mavlink" {
+    if !matches!(adapter.id(), "mavlink" | "cat048" | "cat062") {
         return vec![datagram];
     }
     let mut out = Vec::new();
     while !datagram.is_empty() {
-        let len = match datagram {
-            [0xFE, len, ..] => 8 + *len as usize,
-            [0xFD, len, flags, ..] => 12 + *len as usize + if flags & 1 == 1 { 13 } else { 0 },
+        let len = match (adapter.id(), datagram) {
+            ("mavlink", [0xFE, len, ..]) => 8 + *len as usize,
+            ("mavlink", [0xFD, len, flags, ..]) => 12 + *len as usize + if flags & 1 == 1 { 13 } else { 0 },
+            ("mavlink", _) => datagram.len(),
+            (_, [_, hi, lo, ..]) if u16::from_be_bytes([*hi, *lo]) >= 3 => u16::from_be_bytes([*hi, *lo]) as usize,
             _ => datagram.len(),
         };
         let (unit, rest) = datagram.split_at(len.min(datagram.len()));

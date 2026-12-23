@@ -1,0 +1,144 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "e15302c239f1824b608b94c12362ab1e6ebfc16cb77fe2f8b58d3c4df5a8feeb",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "183039a42ee2cb92d8fa4bd17f9a850be387fac600ce04410112fd6a8fcfeb92",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7527-af77-85837da7b178",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/mode-s/4b1a2c",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "mode-s/4b1a2c"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 37.005421140474034,
+            "lon_deg": -21.330225994929915
+          }
+        },
+        "detection": {
+          "modality": "radar",
+          "sensor": {
+            "id": "cat048:250/48",
+            "position": {
+              "lat_deg": 36.5,
+              "lon_deg": -20.25
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 120.0,
+              "reference": "MSL"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 300.498046875,
+            "reference": "true"
+          },
+          "range": {
+            "value_m": 111583.0
+          }
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            },
+            {
+              "step": "derive:space.position:range_bearing_to_position",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "/+EC+jBUYADgPEDVsATlBXj+PAzGKb/9BUsaLElUtOMoIAEgMEBQYHCAQCDl",
+          "extensions": {
+            "/records/0/I020/RAB": 0,
+            "/records/0/I020/RDP": 0,
+            "/records/0/I020/SIM": 0,
+            "/records/0/I020/SPI": 0,
+            "/records/0/I020/TYP": 7,
+            "/records/0/I070/G": 0,
+            "/records/0/I070/L": 0,
+            "/records/0/I070/MODE3A": "2345",
+            "/records/0/I070/V": 0,
+            "/records/0/I090/FL": 1400,
+            "/records/0/I090/G": 0,
+            "/records/0/I090/V": 0,
+            "/records/0/I130/APD": 5,
+            "/records/0/I130/PAM": -65,
+            "/records/0/I130/PRL": 41,
+            "/records/0/I130/RPD": -3,
+            "/records/0/I130/SAM": -58,
+            "/records/0/I130/SRL": 60,
+            "/records/0/I130/SRR": 12,
+            "/records/0/I140/TOD": 5529600,
+            "/records/0/I220/ADDR": 4921900,
+            "/records/0/I230/AIC": 1,
+            "/records/0/I230/ARC": 1,
+            "/records/0/I230/B1A": 0,
+            "/records/0/I230/B1B": 5,
+            "/records/0/I230/COM": 1,
+            "/records/0/I230/MSSC": 1,
+            "/records/0/I230/SI": 0,
+            "/records/0/I230/STAT": 0,
+            "/records/0/I240/CHARS": [
+              18,
+              21,
+              18,
+              52,
+              56,
+              50,
+              32,
+              32
+            ],
+            "/records/0/I250/0/BDS1": 4,
+            "/records/0/I250/0/BDS2": 0,
+            "/records/0/I250/0/DATA": "20304050607080"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 37,
+    "fields_recovered": 37,
+    "differences": []
+  }
+}

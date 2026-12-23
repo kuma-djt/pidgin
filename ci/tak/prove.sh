@@ -81,7 +81,7 @@ settle() {
   wait "$listener" || true
 }
 
-# What tak_check.py expects of SAPIENT and the acoustic sensors: air objects, detected out to 2000 m.
+# What tak_check.py expects of SAPIENT, CAT048 and the acoustic sensors: air objects, detected out to 2000 m.
 detections="--detection-dimension air --detection-range 2000"
 # OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
 ci/remoteid/fetch.sh "$work/opendroneid"
@@ -90,7 +90,7 @@ export PIDGIN_ODID_READ="$work/opendroneid/read"
 ci/volanti/fetch.sh "$work/volanti"
 export PIDGIN_VOLANTI_READ="$work/volanti/oracle"
 
-feeds="adsb ais cat062 cot klv mavlink meshcore sapient remoteid batear batear-wired volanti"
+feeds="adsb ais cat048 cat062 cot klv mavlink meshcore sapient remoteid batear batear-wired volanti"
 for f in $feeds; do
   listen "sent-$f"
   tak "$f" $ctx > "$work/sent-$f.jsonl"

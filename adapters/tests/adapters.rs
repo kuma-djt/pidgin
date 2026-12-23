@@ -258,7 +258,7 @@ fn a_quarantined_unit_goes_through_triage_on_its_own() {
         let mut fixed = src[..at[0]].to_vec();
         fixed.extend_from_slice(&to);
         fixed.extend_from_slice(&src[at[0] + from.len()..]);
-        if id == "cat062" {
+        if id.starts_with("cat") {
             let len = u16::try_from(fixed.len()).expect("LEN").to_be_bytes();
             fixed[1..3].copy_from_slice(&len);
         }
@@ -274,7 +274,7 @@ fn a_quarantined_unit_goes_through_triage_on_its_own() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 2, "one partial fixture each for adsb and cat062");
+    assert_eq!(checked, 3, "one partial fixture each for adsb, cat048 and cat062");
 }
 
 /// A unit that decodes but fails at the core boundary goes to triage with its own source

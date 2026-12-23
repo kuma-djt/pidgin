@@ -32,7 +32,7 @@ import tempfile
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tak_check import DETECTIONS, SITES, ms, outside  # noqa: E402
+from tak_check import TAXONOMY, ms, outside  # noqa: E402
 
 RELEASE = "v1.1.27"
 EXTENSION = "vendor.pidgin.record"
@@ -49,7 +49,6 @@ def check(a):
     fail = []
     with open(a.context) as f:
         ctx = json.load(f)
-    SITES.update(ctx.get("sensor_sites", {}))
     events = {}
     counts = {}
     for kind, specs in (("sent", a.sent), ("held", a.held)):
@@ -61,7 +60,8 @@ def check(a):
                 for line in f:
                     unit = json.loads(line)
                     recs = unit["records"]
-                    expected = outside(adapter, unit, clocks, unit.get("received_at", ctx["received_at"]))
+                    expected = outside(adapter, unit, clocks, unit.get("received_at", ctx["received_at"]),
+                                       ctx.get("sensor_sites", {}))
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"
@@ -75,16 +75,13 @@ def check(a):
                             fail.append(f"Z1 {where}: Pidgin {r['result']} a record the outside decoder cannot read")
                         if r["result"] in ("quarantined", "held", "refused") and not r.get("reasons"):
                             fail.append(f"Z1 {where}: {r['result']} with no reason")
-                        if adapter == "sapient" and expected and r["result"] in ("sent", "refused"):
-                            # SAPIENT names no signal, so only camera detections fit a ZMeta observation.
-                            d = expected[i]["sapient"]
-                            want = "sent" if d["modality"] == "eo" and (d["target"] or d["sensor"]) else "refused"
-                            if r["result"] != want:
-                                fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
-                        if adapter in DETECTIONS - {"sapient"} and expected and r["result"] in ("sent", "refused"):
-                            # A ZMeta acoustic observation needs a position, a pitch and a loudness.
-                            e = expected[i]
-                            want = "refused" if e["refused"] or e["hz"] is None or e["dbfs"] is None else "sent"
+                        if expected and "detection" in expected[i] and r["result"] in ("sent", "refused"):
+                            # SAPIENT names no signal and ZMeta has no radar observation, so only camera
+                            # detections and acoustic ones with a pitch and a level (Batear) fit one.
+                            d = expected[i]["detection"]
+                            fits = d["modality"] == "eo" or (d["modality"] == "acoustic" and d.get("hz") is not None
+                                                             and d.get("dbfs") is not None)
+                            want = "sent" if fits and (d["target"] or d["sensor"]) else "refused"
                             if r["result"] != want:
                                 fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
                         if r["result"] != "sent":
@@ -97,9 +94,9 @@ def check(a):
                         if ev["event"]["event_id"] != r["record_id"]:
                             fail.append(f"Z1 {where}: event ID {ev['event']['event_id']} is not record ID {r['record_id']}")
                         if adapter == "sapient":
-                            fail += compare_detection(where, expected[i]["sapient"], evs, ctx)
-                        elif adapter in DETECTIONS:
-                            fail += compare_acoustic(where, expected[i], evs, ctx)
+                            fail += compare_detection(where, expected[i]["detection"], evs, ctx)
+                        elif adapter in ("batear", "batear-wired"):
+                            fail += compare_acoustic(where, expected[i], evs, ctx, TAXONOMY[adapter])
                         else:
                             fail += compare(where, adapter, expected[i], ev, ctx)
                         for e in evs:
@@ -199,8 +196,7 @@ def compare_detection(where, d, evs, ctx):
         out.append(f"Z3 {where}: marking in ZMeta {payload['extensions'][EXTENSION].get('marking')}, record marking {ctx['marking']}")
     return out + classifications(where, obs, inferences, d["classes"], "BSI Flex 335 v2.0")
 
-
-def compare_acoustic(where, exp, evs, ctx):
+def compare_acoustic(where, exp, evs, ctx, taxonomy):
     """A Batear detection: an ACOUSTIC observation at the detector's declared site, with the
     pitch and loudness the source gives, and its classifications."""
     out = []
@@ -219,14 +215,15 @@ def compare_acoustic(where, exp, evs, ctx):
         out.append(f"Z2 {where}: no altitude declared, ZMeta geo {geo}")
     if alt and (geo if alt[0] == "alt_m" else features).get(alt[0]) != alt[1]:
         out.append(f"Z2 {where}: declared altitude {exp['alt_state']} {alt[1]}, ZMeta geo {geo} features {features}")
-    if (features.get("center_freq_hz"), features.get("spl_db"), features.get("level_reference")) != (exp["hz"], exp["dbfs"], "DBFS"):
-        out.append(f"Z2 {where}: pitch and level in ZMeta {features}, source {exp['hz']} Hz {exp['dbfs']} dBFS")
+    d = exp["detection"]
+    if (features.get("center_freq_hz"), features.get("spl_db"), features.get("level_reference")) != (d["hz"], d["dbfs"], "DBFS"):
+        out.append(f"Z2 {where}: pitch and level in ZMeta {features}, source {d['hz']} Hz {d['dbfs']} dBFS")
     record = payload["extensions"][EXTENSION]
     if ts_ms(obs["event"]["ts"]) != ms(ctx["received_at"]) or "/time/observed_at" not in record.get("unknown", []):
         out.append(f"Z2 {where}: the source sends no time; ZMeta ts {obs['event']['ts']}, record {record}")
     if record.get("marking") != ctx["marking"]:
         out.append(f"Z3 {where}: marking in ZMeta {record.get('marking')}, record marking {ctx['marking']}")
-    return out + classifications(where, obs, inferences, exp["classes"], exp["taxonomy"])
+    return out + classifications(where, obs, inferences, exp["classes"], taxonomy)
 
 
 def classifications(where, obs, inferences, classes, taxonomy):

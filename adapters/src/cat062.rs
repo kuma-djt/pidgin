@@ -13,13 +13,12 @@
 //! mandatory item, a value out of range) is quarantined alone, with its own bytes, and the
 //! other records in the block go on.
 
-use std::collections::BTreeMap;
-
 use pidgin_core::envelope::{Altitude, Course, Position, Space};
 use pidgin_core::{Envelope, Reason, ReasonCode, Tri};
 use serde_json::Value;
 
-use crate::bits::{BitReader, BitWriter, hex, unhex};
+use crate::asterix::K::{Chars, I, Octal, Spare, U};
+use crate::asterix::{self, Category, FR, Item, Mapped, NOT_SENT, PT, Subs, rule};
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
 use crate::velocity;
@@ -32,13 +31,9 @@ const SPECS: &[PublicSpec] = &[
         title: "EUROCONTROL Specification for Surveillance Data Exchange, ASTERIX Part 9, Category 062: SDPS System Track Data (EUROCONTROL-SPEC-0149-9), edition 1.21",
         url: "https://www.eurocontrol.int/publication/cat062-eurocontrol-specification-surveillance-data-exchange-asterix-part-9-category-062",
     },
-    PublicSpec {
-        title: "EUROCONTROL Specification for Surveillance Data Exchange, Part 1: All Purpose Structured EUROCONTROL Surveillance Information Exchange (ASTERIX) (EUROCONTROL-SPEC-0149), edition 3.1",
-        url: "https://www.eurocontrol.int/publication/eurocontrol-specification-surveillance-data-exchange-part-i",
-    },
+    asterix::PART_1,
 ];
 
-const CAT: u64 = 62;
 /// I062/105: 180 / 2^25 degrees per LSB.
 const LATLON_LSB_DEG: f64 = 180.0 / 33_554_432.0;
 /// 90 and 180 degrees in I062/105 LSBs.
@@ -54,7 +49,7 @@ const VEL_LSB_MPS: f64 = 0.25;
 /// I062/070: 1/128 s per LSB; one day in LSBs.
 const TOD_DAY: i64 = 86_400 * 128;
 /// I062/080 has a first part and six extents in edition 1.21.
-const TRACK_STATUS: &[&[(&str, K)]] = &[
+const TRACK_STATUS: &[Subs] = &[
     &[("MON", U(1)), ("SPI", U(1)), ("MRH", U(1)), ("SRC", U(3)), ("CNF", U(1))],
     &[("SIM", U(1)), ("TSE", U(1)), ("TSB", U(1)), ("FPC", U(1)), ("AFF", U(1)), ("STP", U(1)), ("KOS", U(1))],
     &[("AMA", U(1)), ("MD4", U(2)), ("ME", U(1)), ("MI", U(1)), ("MD5", U(2))],
@@ -64,42 +59,9 @@ const TRACK_STATUS: &[&[(&str, K)]] = &[
     &[("M5I", U(1)), ("spare", Spare(6))],
 ];
 
-/// One subfield of a fixed-length item.
-#[derive(Debug, Clone, Copy)]
-enum K {
-    /// Unsigned, this many bits.
-    U(usize),
-    /// Two's complement, this many bits.
-    I(usize),
-    /// Spare bits: framing, written as zero.
-    Spare(usize),
-    /// A 12-bit Mode 3/A code, carried as four octal digits.
-    Octal,
-    /// Eight 6-bit character codes, carried as codes.
-    Chars,
-}
-use K::{Chars, I, Octal, Spare, U};
-
-fn kind_bits(k: K) -> usize {
-    match k {
-        U(n) | I(n) | Spare(n) => n,
-        Octal => 12,
-        Chars => 48,
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Item {
-    Fixed(&'static str, &'static [(&'static str, K)]),
-    TrackStatus,
-    /// RE or SP: a length octet that counts itself, then opaque octets.
-    Explicit(&'static str),
-    Unsupported(&'static str),
-    SpareFrn,
-}
-
+const CAT062: Category = Category { number: 62, edition: "1.21", uap: UAP };
 /// The UAP, FRN 1 to 35 (Table 1 of the category specification).
-const UAP: [Item; 35] = [
+const UAP: &[Item] = &[
     Item::Fixed("I010", &[("SAC", U(8)), ("SIC", U(8))]),
     Item::SpareFrn,
     Item::Fixed("I015", &[("SID", U(8))]),
@@ -112,7 +74,7 @@ const UAP: [Item; 35] = [
     Item::Fixed("I245", &[("STI", U(2)), ("spare", Spare(6)), ("CHARS", Chars)]),
     Item::Unsupported("I062/380 Aircraft Derived Data"),
     Item::Fixed("I040", &[("TRK", U(16))]),
-    Item::TrackStatus,
+    Item::Extended("I080", TRACK_STATUS),
     Item::Unsupported("I062/290 System Track Update Ages"),
     Item::Fixed("I200", &[("TRANS", U(2)), ("LONG", U(2)), ("VERT", U(2)), ("ADF", U(1)), ("spare", Spare(1))]),
     Item::Unsupported("I062/295 Track Data Ages"),
@@ -139,18 +101,6 @@ const UAP: [Item; 35] = [
 
 const MANDATORY: Means = Means::Rejected;
 
-macro_rules! rule {
-    ($p:expr, $t:expr, $m:expr) => {
-        FieldRule { pointer: $p, target: $t, meaning: $m, specials: &[] }
-    };
-    ($p:expr, $t:expr, $m:expr, [$($s:expr),* $(,)?]) => {
-        FieldRule { pointer: $p, target: $t, meaning: $m, specials: &[$($s),*] }
-    };
-}
-
-const PT: Target = Target::Passthrough;
-const FR: Target = Target::Framing;
-const NOT_SENT: &str = "The item was not sent; the extension is omitted, never defaulted";
 const EXTENT_NOT_SENT: &str = "This extent of I062/080 was not sent; the extension is omitted, never defaulted to 0";
 
 const FIELDS: &[FieldRule] = &[
@@ -505,183 +455,6 @@ const FIELDS: &[FieldRule] = &[
     ),
 ];
 
-/// A decoded subfield value.
-#[derive(Debug, Clone, PartialEq)]
-enum Raw {
-    Int(i64),
-    /// Octal digits or hex octets.
-    Text(String),
-    Codes(Vec<u8>),
-}
-
-impl Raw {
-    fn json(&self) -> Value {
-        match self {
-            Raw::Int(n) => Value::from(*n),
-            Raw::Text(s) => Value::from(s.clone()),
-            Raw::Codes(c) => Value::from(c.clone()),
-        }
-    }
-    fn text(&self) -> String {
-        match self {
-            Raw::Int(n) => n.to_string(),
-            Raw::Text(s) => s.clone(),
-            Raw::Codes(c) => c.iter().map(u8::to_string).collect::<Vec<_>>().join(" "),
-        }
-    }
-}
-
-/// One record: its octets, its FSPEC and its fields as (pointer under the record, value).
-struct Rec {
-    bytes: Vec<u8>,
-    fspec: Vec<u8>,
-    fields: Vec<(String, Raw)>,
-}
-
-impl Rec {
-    fn int(&self, name: &str) -> Option<i64> {
-        self.fields.iter().find(|(n, _)| n == name).and_then(|(_, v)| if let Raw::Int(i) = v { Some(*i) } else { None })
-    }
-}
-
-struct Block {
-    len: usize,
-    records: Vec<Rec>,
-}
-
-/// Read one fixed-length item.
-fn read_fixed(name: &str, subs: &[(&'static str, K)], data: &[u8], p: &str) -> Result<Vec<(String, Raw)>, Reason> {
-    let bits: usize = subs.iter().map(|(_, k)| kind_bits(*k)).sum();
-    let short = || reason(ReasonCode::BadFormat, &format!("{p}/{name}"), "record ends inside the item");
-    let octets = data.get(..bits / 8).ok_or_else(short)?;
-    let mut r = BitReader::new(octets, bits);
-    let mut out = Vec::with_capacity(subs.len());
-    for (sub, k) in subs {
-        let v = match k {
-            U(n) | Spare(n) => r.u(*n).map(|v| Raw::Int(v as i64)),
-            I(n) => r.i(*n).map(Raw::Int),
-            Octal => r.u(12).map(|v| Raw::Text(format!("{v:04o}"))),
-            Chars => (0..8).map(|_| r.u(6).map(|c| c as u8)).collect::<Option<Vec<u8>>>().map(Raw::Codes),
-        };
-        out.push((format!("{name}/{sub}"), v.ok_or_else(short)?));
-    }
-    Ok(out)
-}
-
-fn parse_record(data: &[u8], p: &str) -> Result<(Rec, usize), Reason> {
-    let mut at = 0;
-    let mut fspec = Vec::new();
-    loop {
-        let b = *data.get(at).ok_or_else(|| reason(ReasonCode::BadFormat, &format!("{p}/fspec"), "truncated FSPEC"))?;
-        fspec.push(b);
-        at += 1;
-        if b & 1 == 0 {
-            break;
-        }
-        if fspec.len() == 5 {
-            return Err(reason(ReasonCode::NotAllowedValue, &format!("{p}/fspec"), "FSPEC extends past FRN 35"));
-        }
-    }
-    let mut fields = Vec::new();
-    for (i, item) in UAP.iter().enumerate() {
-        let (octet, bit) = (i / 7, 7 - i % 7);
-        if fspec.get(octet).is_none_or(|b| b >> bit & 1 == 0) {
-            continue;
-        }
-        let frn = i + 1;
-        match *item {
-            Item::Fixed(name, subs) => {
-                let got = read_fixed(name, subs, &data[at..], p)?;
-                at += subs.iter().map(|(_, k)| kind_bits(*k)).sum::<usize>() / 8;
-                fields.extend(got);
-            }
-            Item::TrackStatus => {
-                for (e, subs) in TRACK_STATUS.iter().enumerate() {
-                    let b = *data.get(at).ok_or_else(|| {
-                        reason(ReasonCode::BadFormat, &format!("{p}/I080"), "record ends inside I062/080")
-                    })?;
-                    at += 1;
-                    let mut r = BitReader::new(std::slice::from_ref(&b), 8);
-                    for (sub, k) in *subs {
-                        let v = r.u(kind_bits(*k)).unwrap_or(0) as i64;
-                        fields.push((format!("I080/{sub}"), Raw::Int(v)));
-                    }
-                    let fx = i64::from(b & 1);
-                    fields.push((format!("I080/FX/{e}"), Raw::Int(fx)));
-                    if fx == 0 {
-                        break;
-                    }
-                    if e + 1 == TRACK_STATUS.len() {
-                        return Err(reason(
-                            ReasonCode::NotAllowedValue,
-                            &format!("{p}/I080/FX/{e}"),
-                            "I062/080 extends past its sixth extent, which edition 1.21 does not define",
-                        ));
-                    }
-                }
-            }
-            Item::Explicit(name) => {
-                let len = usize::from(*data.get(at).ok_or_else(|| {
-                    reason(ReasonCode::BadFormat, &format!("{p}/{name}/len"), "record ends before the length octet")
-                })?);
-                if len == 0 {
-                    return Err(reason(
-                        ReasonCode::BadFormat,
-                        &format!("{p}/{name}/len"),
-                        "length 0: the length counts its own octet",
-                    ));
-                }
-                let body = data.get(at + 1..at + len).ok_or_else(|| {
-                    reason(ReasonCode::BadFormat, &format!("{p}/{name}/len"), "length runs past the data block")
-                })?;
-                fields.push((format!("{name}/len"), Raw::Int(len as i64)));
-                fields.push((format!("{name}/data"), Raw::Text(hex(body))));
-                at += len;
-            }
-            Item::Unsupported(title) => {
-                return Err(reason(
-                    ReasonCode::NotAllowedValue,
-                    &format!("{p}/fspec"),
-                    format!("FRN {frn} ({title}) is not supported by this adapter"),
-                ));
-            }
-            Item::SpareFrn => {
-                return Err(reason(
-                    ReasonCode::NotAllowedValue,
-                    &format!("{p}/fspec"),
-                    format!("FRN {frn} is spare and must not be set"),
-                ));
-            }
-        }
-    }
-    Ok((Rec { bytes: data[..at].to_vec(), fspec, fields }, at))
-}
-
-fn parse(src: &[u8]) -> Result<Block, Vec<Reason>> {
-    let one = |code, path: &str, d: String| Err(vec![reason(code, path, d)]);
-    if src.len() < 3 {
-        return one(ReasonCode::BadFormat, "", format!("a data block has at least 3 octets, found {}", src.len()));
-    }
-    if u64::from(src[0]) != CAT {
-        return one(ReasonCode::NotAllowedValue, "/cat", format!("category {} is not 62", src[0]));
-    }
-    let len = usize::from(src[1]) << 8 | usize::from(src[2]);
-    if len != src.len() {
-        return one(ReasonCode::BadFormat, "/len", format!("LEN says {len} octets, the data block has {}", src.len()));
-    }
-    if len == 3 {
-        return one(ReasonCode::BadFormat, "/len", "a data block carries at least one record".into());
-    }
-    let mut records = Vec::new();
-    let mut at = 3;
-    while at < len {
-        let (rec, used) = parse_record(&src[at..], &format!("/records/{}", records.len())).map_err(|r| vec![r])?;
-        records.push(rec);
-        at += used;
-    }
-    Ok(Block { len, records })
-}
-
 impl Adapter for Cat062 {
     fn id(&self) -> &'static str {
         "cat062"
@@ -700,9 +473,9 @@ impl Adapter for Cat062 {
     }
 
     fn decode(&self, src: &[u8], ctx: &Context) -> Result<Vec<Decoded>, Vec<Reason>> {
-        let block = parse(src)?;
-        let mut out = Vec::with_capacity(block.records.len());
-        for (i, rec) in block.records.iter().enumerate() {
+        let records = asterix::read(&CAT062, src)?;
+        let mut out = Vec::with_capacity(records.len());
+        for (i, rec) in records.iter().enumerate() {
             // A record that frames correctly but is bad on its own is quarantined alone.
             let mut reasons = Vec::new();
             let p = format!("/records/{i}");
@@ -723,14 +496,6 @@ impl Adapter for Cat062 {
                     &format!("{p}/I070/TOD"),
                     format!("{tod} is 24 h or more after midnight"),
                 ));
-            }
-            let mapped = ["I010/SAC", "I010/SIC", "I040/TRK", "I105/LAT", "I105/LON", "I130/ALT"];
-            let mut ext = BTreeMap::new();
-            for (name, v) in &rec.fields {
-                let framing = name.ends_with("/spare") || name.ends_with("/len") || name.starts_with("I080/FX/");
-                if !mapped.contains(&name.as_str()) && !framing {
-                    ext.insert(format!("{p}/{name}"), v.json());
-                }
             }
             let position = match (rec.int("I105/LAT"), rec.int("I105/LON")) {
                 (Some(lat), Some(lon)) => {
@@ -799,7 +564,8 @@ impl Adapter for Cat062 {
                 detection: Tri::Absent,
                 derived: vec![],
                 originator: Tri::Present(format!("cat062:{sac}/{sic}")),
-                extensions: ext,
+                extensions: rec
+                    .extensions(&p, &["I010/SAC", "I010/SIC", "I040/TRK", "I105/LAT", "I105/LON", "I130/ALT"]),
             };
             out.push(if reasons.is_empty() {
                 Decoded::Envelope(build::envelope(self, ctx, &rec.bytes, i, r))
@@ -811,35 +577,16 @@ impl Adapter for Cat062 {
     }
 
     fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>> {
-        if envelopes.is_empty() {
-            return Err(vec![reason(ReasonCode::BadFormat, "", "a data block carries at least one record")]);
-        }
-        let mut body = Vec::new();
-        for (k, env) in envelopes.iter().enumerate() {
-            body.extend(encode_record(env, k).map_err(|r| vec![r])?);
-        }
-        let len = body.len() + 3;
-        if len > usize::from(u16::MAX) {
-            return Err(vec![reason(ReasonCode::OutOfRange, "/len", "the records exceed 65535 octets")]);
-        }
-        let mut out = vec![CAT as u8, (len >> 8) as u8, len as u8];
-        out.extend(body);
-        Ok(out)
+        asterix::write(&CAT062, envelopes, mapped)
     }
 
     fn source_fields(&self, src: &[u8]) -> Result<Vec<(String, String)>, Vec<Reason>> {
-        let block = parse(src)?;
-        let mut out = vec![("/cat".to_owned(), CAT.to_string()), ("/len".to_owned(), block.len.to_string())];
-        for (i, rec) in block.records.iter().enumerate() {
-            out.push((format!("/records/{i}/fspec"), hex(&rec.fspec)));
-            out.extend(rec.fields.iter().map(|(n, v)| (format!("/records/{i}/{n}"), v.text())));
-        }
-        Ok(out)
+        asterix::source_fields(&CAT062, src)
     }
 }
 
-fn encode_record(env: &Envelope, k: usize) -> Result<Vec<u8>, Reason> {
-    let p = format!("/records/{k}");
+/// The fields the primitives carry, for the record at `p`.
+fn mapped(env: &Envelope, p: &str) -> Result<Mapped, Reason> {
     let ext = |name: &str| build::ext(env, &format!("{p}/{name}"));
     let missing = |name: &str| reason(ReasonCode::MissingRequired, &format!("{p}/{name}"), "needed to rebuild");
     let ext_int = |name: &str| ext(name).and_then(Value::as_i64).ok_or_else(|| missing(name));
@@ -897,129 +644,18 @@ fn encode_record(env: &Envelope, k: usize) -> Result<Vec<u8>, Reason> {
     let velocity = velocity::components(source, speed, course, VEL_LSB_MPS)
         .map_err(|e| reason(ReasonCode::MissingRequired, "/space", format!("I062/185 Vx and Vy: {e}")))?;
 
-    let mut present: Vec<usize> = Vec::new();
-    let mut items: Vec<u8> = Vec::new();
-    for (i, item) in UAP.iter().enumerate() {
-        let bytes: Option<Vec<u8>> = match *item {
-            Item::Fixed(name, subs) => {
-                let is_present = match name {
-                    "I010" | "I040" => true,
-                    "I105" => position.is_some(),
-                    "I130" => altitude.is_some(),
-                    "I185" => velocity.is_some(),
-                    _ => subs.iter().any(|(sub, k)| !matches!(k, Spare(_)) && ext(&format!("{name}/{sub}")).is_some()),
-                };
-                if !is_present {
-                    None
-                } else {
-                    let mut w = BitWriter::new();
-                    for (sub, kind) in subs {
-                        let field = format!("{name}/{sub}");
-                        let v = match field.as_str() {
-                            "I010/SAC" => Raw::Int(sac),
-                            "I010/SIC" => Raw::Int(sic),
-                            "I040/TRK" => Raw::Int(trk),
-                            "I105/LAT" => {
-                                Raw::Int((position.map_or(0.0, |q| q.lat_deg) / LATLON_LSB_DEG).round() as i64)
-                            }
-                            "I105/LON" => {
-                                Raw::Int((position.map_or(0.0, |q| q.lon_deg) / LATLON_LSB_DEG).round() as i64)
-                            }
-                            "I130/ALT" => Raw::Int((altitude.unwrap_or(0.0) / ALT_LSB_M).round() as i64),
-                            "I185/VX" => Raw::Int(velocity.map_or(0, |v| v.0)),
-                            "I185/VY" => Raw::Int(velocity.map_or(0, |v| v.1)),
-                            _ => match kind {
-                                Spare(_) => Raw::Int(0),
-                                Octal => Raw::Text(
-                                    ext(&field).and_then(Value::as_str).ok_or_else(|| missing(&field))?.to_owned(),
-                                ),
-                                Chars => Raw::Codes(
-                                    ext(&field)
-                                        .and_then(Value::as_array)
-                                        .and_then(|a| a.iter().map(|c| c.as_u64().map(|c| c as u8)).collect())
-                                        .ok_or_else(|| missing(&field))?,
-                                ),
-                                _ => Raw::Int(ext_int(&field)?),
-                            },
-                        };
-                        write(&mut w, *kind, &v).ok_or_else(|| {
-                            reason(ReasonCode::OutOfRange, &format!("{p}/{field}"), "does not fit the item")
-                        })?;
-                    }
-                    Some(w.into_bytes())
-                }
-            }
-            Item::TrackStatus => {
-                let first = |e: usize| format!("I080/{}", TRACK_STATUS[e][0].0);
-                let sent = (0..TRACK_STATUS.len()).take_while(|e| ext(&first(*e)).is_some()).count();
-                if sent == 0 {
-                    None
-                } else {
-                    let mut out = Vec::with_capacity(sent);
-                    for (e, subs) in TRACK_STATUS.iter().take(sent).enumerate() {
-                        let mut w = BitWriter::new();
-                        for (sub, kind) in *subs {
-                            let field = format!("I080/{sub}");
-                            let v = if matches!(kind, Spare(_)) { 0 } else { ext_int(&field)? };
-                            write(&mut w, *kind, &Raw::Int(v)).ok_or_else(|| {
-                                reason(ReasonCode::OutOfRange, &format!("{p}/{field}"), "does not fit the item")
-                            })?;
-                        }
-                        w.u(u64::from(e + 1 < sent), 1);
-                        out.extend(w.into_bytes());
-                    }
-                    Some(out)
-                }
-            }
-            Item::Explicit(name) => match ext(&format!("{name}/data")) {
-                None => None,
-                Some(v) => {
-                    let field = format!("{name}/data");
-                    let data = v.as_str().and_then(unhex).ok_or_else(|| {
-                        reason(ReasonCode::BadFormat, &format!("{p}/{field}"), "lowercase hex octets")
-                    })?;
-                    let len = u8::try_from(data.len() + 1)
-                        .map_err(|_| reason(ReasonCode::OutOfRange, &format!("{p}/{field}"), "more than 254 octets"))?;
-                    let mut out = vec![len];
-                    out.extend(data);
-                    Some(out)
-                }
-            },
-            Item::Unsupported(_) | Item::SpareFrn => None,
-        };
-        if let Some(b) = bytes {
-            present.push(i);
-            items.extend(b);
-        }
+    let mut out = Mapped::from([("I010/SAC", sac), ("I010/SIC", sic), ("I040/TRK", trk)]);
+    if let Some(at) = position {
+        out.insert("I105/LAT", (at.lat_deg / LATLON_LSB_DEG).round() as i64);
+        out.insert("I105/LON", (at.lon_deg / LATLON_LSB_DEG).round() as i64);
     }
-    let octets = present.last().map_or(1, |last| last / 7 + 1);
-    let mut fspec = vec![0u8; octets];
-    for i in present {
-        fspec[i / 7] |= 1 << (7 - i % 7);
+    if let Some(m) = altitude {
+        out.insert("I130/ALT", (m / ALT_LSB_M).round() as i64);
     }
-    for b in fspec.iter_mut().take(octets - 1) {
-        *b |= 1;
+    if let Some((vx, vy)) = velocity {
+        out.extend([("I185/VX", vx), ("I185/VY", vy)]);
     }
-    fspec.extend(items);
-    Ok(fspec)
-}
-
-/// Write one subfield; `None` when the value does not fit.
-fn write(w: &mut BitWriter, kind: K, v: &Raw) -> Option<()> {
-    match (kind, v) {
-        (U(n) | Spare(n), Raw::Int(i)) if *i >= 0 && (*i as u64) >> n == 0 => w.u(*i as u64, n),
-        (I(n), Raw::Int(i)) if (-(1i64 << (n - 1))..(1i64 << (n - 1))).contains(i) => w.i(*i, n),
-        (Octal, Raw::Text(s)) if s.len() == 4 && s.bytes().all(|c| (b'0'..=b'7').contains(&c)) => {
-            w.u(u64::from_str_radix(s, 8).ok()?, 12)
-        }
-        (Chars, Raw::Codes(c)) if c.len() == 8 && c.iter().all(|c| *c < 64) => {
-            for c in c {
-                w.u(u64::from(*c), 6);
-            }
-        }
-        _ => return None,
-    }
-    Some(())
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -1028,29 +664,6 @@ mod tests {
 
     #[test]
     fn every_uap_position_is_accounted_for() {
-        let supported: Vec<_> = UAP
-            .iter()
-            .filter_map(|i| match i {
-                Item::Fixed(n, _) | Item::Explicit(n) => Some(*n),
-                Item::TrackStatus => Some("I080"),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(supported.len(), 18);
-        for n in supported {
-            assert!(FIELDS.iter().any(|r| r.pointer.starts_with(&format!("/records/*/{n}/"))), "{n} has no rule");
-        }
-    }
-
-    #[test]
-    fn fixed_items_are_whole_octets() {
-        for item in UAP {
-            if let Item::Fixed(n, subs) = item {
-                assert_eq!(subs.iter().map(|(_, k)| kind_bits(*k)).sum::<usize>() % 8, 0, "{n}");
-            }
-        }
-        for subs in TRACK_STATUS {
-            assert_eq!(subs.iter().map(|(_, k)| kind_bits(*k)).sum::<usize>(), 7);
-        }
+        asterix::check_table(&CAT062, FIELDS);
     }
 }

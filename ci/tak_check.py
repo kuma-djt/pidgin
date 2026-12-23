@@ -6,9 +6,9 @@ libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, klvdata 
 KLV, ci/meshcore/read.py with cryptography's Ed25519 for MeshCore advertisements, OpenDroneID's
 own C decoder (ci/remoteid/read.c) for Remote ID message packs, ci/sapient/read.py with Dstl's
 compiled SAPIENT schema, Apex validator and GeographicLib for SAPIENT, the JSON parser for readsb's
-already-decoded JSON and Batear's status JSON, VolAnti's own packet parser (ci/volanti/oracle.c)
-for VolAnti alerts) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
-look up which source record an event claims to be (its record ID).
+already-decoded JSON and Batear's status JSON, ci/cat048/read.py with libasterix and GeographicLib
+for ASTERIX CAT048, VolAnti's own packet parser (ci/volanti/oracle.c) for VolAnti alerts) and
+each event TAK relayed is decoded by takproto. Pidgin's own output is only used to look up which source record an event claims to be (its record ID).
 
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
     tak_check.py check --readback FILE --context FILE --geoid-dir DIR --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
@@ -30,6 +30,7 @@ The check fails (exit 1) unless, for every feed:
 """
 
 import argparse
+import importlib.util
 import json
 import math
 import os
@@ -67,20 +68,19 @@ SERVER_DETAIL = {"_flow-tags_"}
 # accelerometers)". AIS messages 1-3 and 18 do not name the fixing device (message 5 does, apart),
 # ADS-B and MISB ST 0601 do not name the navigation source, and a MeshCore node's location may
 # be typed in, and a Remote ID Location sends only an accuracy class, so those are h-g-i-g-o, what TAK Server writes for a message with no how
-# (CommonUtil.saToCot). So is a CoT source with none, and <__pidgin> names it absent.
+# (CommonUtil.saToCot). So is a detection's, reported or computed, and a CoT source's with none,
+# which <__pidgin> names absent.
 UNKNOWN_HOW = "h-g-i-g-o"
-HOW = {"adsb": UNKNOWN_HOW, "ais": UNKNOWN_HOW, "cat062": "m-f", "klv": UNKNOWN_HOW, "mavlink": "m-f",
+HOW = {"adsb": UNKNOWN_HOW, "ais": UNKNOWN_HOW, "cat048": UNKNOWN_HOW, "cat062": "m-f", "klv": UNKNOWN_HOW,
+       "mavlink": "m-f",
        "meshcore": UNKNOWN_HOW, "sapient": UNKNOWN_HOW,
        "remoteid": UNKNOWN_HOW, "batear": UNKNOWN_HOW, "batear-wired": UNKNOWN_HOW, "volanti": UNKNOWN_HOW}
-# What ci/tak/prove.sh declares for SAPIENT: its detections are of air objects, and a sensor
+# What ci/tak/prove.sh declares for SAPIENT, CAT048 and the acoustic sensors: detections are of air objects, and a sensor
 # detects out to 2000 m, the length of a wedge or circle when a detection gives no range.
 DETECTION_TYPE = "a-u-A"
 DETECTION_RANGE_M = 2000.0
-SAPIENT_TAXONOMY = "BSI Flex 335 v2.0"
-# Feeds whose records are detections: drawn as a marker, a wedge or a circle, with their classes.
-DETECTIONS = {"sapient", "batear", "batear-wired", "volanti"}
-# Where the operator says each fixed sensor stands: the context's sensor_sites, set by check().
-SITES = {}
+TAXONOMY = {"sapient": "BSI Flex 335 v2.0", "cat048": "ASTERIX CAT048", "batear": "Batear", "batear-wired": "Batear",
+            "volanti": "VolAnti alert tier"}
 
 
 def listen(a):
@@ -317,26 +317,28 @@ def decode_meshcore(raw):
                    callsign=name if xml_safe else None)]
 
 
-sapient = None  # ci/sapient/read.py, loaded on first use
+def reader(feed):
+    """ci/<feed>/read.py, loaded on first use, so other feeds' checks do not need what it imports."""
+    name = f"{feed}_read"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, os.path.join(os.path.dirname(os.path.abspath(__file__)), feed, "read.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules[name] = module
+    return sys.modules[name]
 
 
 def decode_sapient(raw, nodes):
     # Read by ci/sapient/read.py with Dstl's schema and validator; `nodes` is the node state so
     # far in the run. A detection with the target's position is a marker there; else, from a
     # known sensor, a wedge on a true bearing (as wide as twice its error) or a circle at the
-    # range; else it is refused. Loaded here so other feeds' checks do not need Dstl's code.
-    global sapient
-    if sapient is None:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location(
-            "sapient_read", os.path.join(os.path.dirname(os.path.abspath(__file__)), "sapient", "read.py"))
-        sapient = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(sapient)
-    d = sapient.read(raw, nodes)
+    # range; else it is refused.
+    d = reader("sapient").read(raw, nodes)
     if d is None:
         return None
     e = expect(None, None, 0, d["uid"], time_ms=d["time_ms"], alt_state="none")
-    e.update(classes=d["classes"], taxonomy=SAPIENT_TAXONOMY, time_ns=d["time_ns"], refused=False, sapient=d)
+    e.update(classes=d["classes"], refused=False, detection=d, time_ns=d["time_ns"])
     if d["target"]:
         lat, lon, alt, ref = d["target"]
         e.update(lat=lat, lon=lon, pos_tol=1e-9 if d["derived"] else 0.0, type=DETECTION_TYPE, derived=d["derived"])
@@ -364,52 +366,22 @@ def decode_sapient(raw, nodes):
     return [e]
 
 
-def at_site(uid, classes, taxonomy, hz=None, dbfs=None):
-    """An acoustic detection from a fixed sensor that hears no bearing or range: a circle at the
-    sensor's declared site, as wide as the declared range, the unit's time unknown (neither
-    feed sends one); with no declared site, refused. `hz` and `dbfs` are the pitch and loudness,
-    None where the source does not give them."""
-    e = expect(None, None, 0.0, uid, alt_state="none", observed="unknown")
-    e.update(classes=classes, taxonomy=taxonomy, time_ns=None, type="u-d-c-c", circle=DETECTION_RANGE_M,
-             refused=uid not in SITES, hz=hz, dbfs=dbfs)
-    site = SITES.get(uid)
-    if site:
-        e.update(lat=site["lat_deg"], lon=site["lon_deg"])
-        alt = site.get("altitude")
-        if alt and alt["reference"] == "HAE":
-            e.update(alt_state="present", hae=alt["value_m"])
-        elif alt:
-            e.update(alt_state="sensor_msl", msl=alt["value_m"])
-    return [e]
-
-
-def decode_batear(raw, wired):
-    # Read by Python's json: only an alarm is a detection, and Pidgin quarantines the rest, like
-    # a MAVLink frame with no position. The wired detector's harmonic score is its class
-    # confidence (Batear eth_mqtt_task.cpp). Its pitch is an FFT bin of 16000 / 1024 Hz, 0 or
-    # 255 for none; its loudness dBFS plus 120 wired, plus 96 from the LoRa gateway, 0 for none
-    # (audio_processor.h, eth_mqtt_task.cpp, lora_crypto.h).
-    d = json.loads(raw)
-    if (d["drone_detected"] is not True) if wired else (d.get("event") != "alarm"):
+def decode_cat048(raw, sites):
+    # Read by ci/cat048/read.py with libasterix; `sites` is the context's sensor_sites. A target
+    # with a computed position is a marker there. A radar sends no bearing error, so there is no
+    # wedge: a detection with no computed position is refused, and so is a report of none.
+    records = reader("cat048").read(raw, sites)
+    if records is None:
         return None
-    hz = None if d["f0_bin"] in (0, 255) else d["f0_bin"] * 16000 / 1024
-    dbfs = None if d["rms_db"] == 0 else d["rms_db"] - (120 if wired else 96)
-    return at_site(f"batear:{d['detector_id']}", [("drone_detected", d.get("confidence"))], "Batear", hz, dbfs)
-
-
-VOLANTI_TIERS = ["V1", "T2", "T3", "T4"]
-
-
-def decode_volanti(raw):
-    # Read by VolAnti's own lora_pkt_parse: ci/volanti/oracle.c, built against the pinned
-    # firmware by ci/volanti/fetch.sh, its path in PIDGIN_VOLANTI_READ. Pidgin quarantines a
-    # packet it refuses, a drill (TEST), a link test and a tier outside 1 to 4.
-    out = subprocess.run([os.environ["PIDGIN_VOLANTI_READ"], "read"], input=raw.hex() + "\n",
-                         capture_output=True, text=True, check=True).stdout
-    p = json.loads(out)
-    if p["verdict"] != 0 or p["flags"] & 0x07 or not 1 <= p["tier"] <= 4:
-        return None
-    return at_site(f"volanti:N-{p['device_id']:04X}", [(VOLANTI_TIERS[p["tier"] - 1], None)], "VolAnti alert tier")
+    out = []
+    for d in records:
+        lat, lon = d["target"] or (None, None)
+        e = expect(lat, lon, 1e-9, d.get("uid"), alt_state="absent" if d["msl"] is None else "msl", alt_tol=1e-6,
+                   course=d["course"], speed=d["speed"], tol=1e-6, observed="unknown")
+        e.update(msl=d["msl"], classes=d["classes"], refused=d["target"] is None, detection=d, type=DETECTION_TYPE,
+                 derived=True)
+        out.append(e)
+    return out
 
 
 # Remote ID's ID types that name the drone, by their name in the entity ID.
@@ -447,20 +419,74 @@ def decode_remoteid(raw, received_at):
                    time_ms=time_ms, observed="present" if time_ms is not None else "unknown")]
 
 
+def at_site(uid, classes, sites, hz=None, dbfs=None):
+    """An acoustic detection from a fixed sensor that hears no bearing or range: a circle at the
+    sensor's declared site, as wide as the declared range, the unit's time unknown (neither
+    feed sends one); with no declared site, refused. `hz` and `dbfs` are the pitch and loudness,
+    None where the source does not give them."""
+    site = sites.get(uid)
+    e = expect(None, None, 0.0, uid, alt_state="none", observed="unknown")
+    e.update(classes=classes, type="u-d-c-c", circle=DETECTION_RANGE_M, refused=site is None,
+             detection={"modality": "acoustic", "target": None, "sensor": site, "hz": hz, "dbfs": dbfs})
+    if site:
+        e.update(lat=site["lat_deg"], lon=site["lon_deg"])
+        alt = site.get("altitude")
+        if alt and alt["reference"] == "HAE":
+            e.update(alt_state="present", hae=alt["value_m"])
+        elif alt:
+            e.update(alt_state="sensor_msl", msl=alt["value_m"])
+    return [e]
+
+
+def decode_batear(raw, wired, sites):
+    # Read by Python's json: only an alarm is a detection, and Pidgin quarantines the rest, like
+    # a MAVLink frame with no position. The wired detector's harmonic score is its class
+    # confidence (Batear eth_mqtt_task.cpp). Its pitch is an FFT bin of 16000 / 1024 Hz, 0 or
+    # 255 for none; its loudness dBFS plus 120 wired, plus 96 from the LoRa gateway, 0 for none
+    # (audio_processor.h, eth_mqtt_task.cpp, lora_crypto.h).
+    d = json.loads(raw)
+    if (d["drone_detected"] is not True) if wired else (d.get("event") != "alarm"):
+        return None
+    hz = None if d["f0_bin"] in (0, 255) else d["f0_bin"] * 16000 / 1024
+    dbfs = None if d["rms_db"] == 0 else d["rms_db"] - (120 if wired else 96)
+    return at_site(f"batear:{d['detector_id']}", [("drone_detected", d.get("confidence"))], sites, hz, dbfs)
+
+
+VOLANTI_TIERS = ["V1", "T2", "T3", "T4"]
+
+
+def decode_volanti(raw, sites):
+    # Read by VolAnti's own lora_pkt_parse: ci/volanti/oracle.c, built against the pinned
+    # firmware by ci/volanti/fetch.sh, its path in PIDGIN_VOLANTI_READ. Pidgin quarantines a
+    # packet it refuses, a drill (TEST), a link test and a tier outside 1 to 4.
+    out = subprocess.run([os.environ["PIDGIN_VOLANTI_READ"], "read"], input=raw.hex() + "\n",
+                         capture_output=True, text=True, check=True).stdout
+    p = json.loads(out)
+    if p["verdict"] != 0 or p["flags"] & 0x07 or not 1 <= p["tier"] <= 4:
+        return None
+    return at_site(f"volanti:N-{p['device_id']:04X}", [(VOLANTI_TIERS[p["tier"] - 1], None)], sites)
+
+
 DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
-            "meshcore": decode_meshcore, "batear": lambda raw: decode_batear(raw, False),
-            "batear-wired": lambda raw: decode_batear(raw, True), "volanti": decode_volanti}
+            "meshcore": decode_meshcore}
 
 
-def outside(adapter, unit, clocks, received_at):
+def outside(adapter, unit, clocks, received_at, sites={}):
     """The unit's own bytes: from its file, or for a live feed (`--listen`) from its line.
     `clocks` is the MAVLink senders' clocks so far in the same run, read in line order (SAPIENT's
     node state is kept beside them); `received_at` is when the unit arrived, which dates a Remote
-    ID timestamp."""
+    ID timestamp; `sites` is the context's sensor_sites, where the operator says each radar or
+    acoustic sensor is."""
     if adapter == "mavlink":
         decode = lambda raw: decode_mavlink(raw, clocks)
     elif adapter == "sapient":
         decode = lambda raw: decode_sapient(raw, clocks)
+    elif adapter == "cat048":
+        decode = lambda raw: decode_cat048(raw, sites)
+    elif adapter in ("batear", "batear-wired"):
+        decode = lambda raw: decode_batear(raw, adapter == "batear-wired", sites)
+    elif adapter == "volanti":
+        decode = lambda raw: decode_volanti(raw, sites)
     elif adapter == "remoteid":
         decode = lambda raw: decode_remoteid(raw, received_at)
     else:
@@ -493,7 +519,6 @@ def check(a):
     with open(a.context) as f:
         ctx = json.load(f)
     marking = ctx["marking"]
-    SITES.update(ctx.get("sensor_sites", {}))
 
     events = {}
     with open(a.readback, "rb") as f:
@@ -525,7 +550,7 @@ def check(a):
                     recs = unit["records"]
                     # A live feed stamps each unit with the time it arrived.
                     unit_ctx = {**ctx, "received_at": unit.get("received_at", ctx["received_at"])}
-                    expected = outside(adapter, unit, clocks, unit_ctx["received_at"])
+                    expected = outside(adapter, unit, clocks, unit_ctx["received_at"], ctx.get("sensor_sites", {}))
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"
@@ -539,7 +564,7 @@ def check(a):
                         if r["result"] in ("quarantined", "held", "refused") and not r.get("reasons"):
                             fail.append(f"C1 {unit['input']}#{i}: {r['result']} with no reason")
                         rid = r.get("record_id")
-                        # A SAPIENT detection TAK cannot draw is refused, and only that one.
+                        # A detection TAK cannot draw is refused, and only that one.
                         if expected and "refused" in expected[i] and r["result"] in ("sent", "refused") and \
                                 (r["result"] == "refused") != expected[i]["refused"]:
                             fail.append(f"C1 {unit['input']}#{i}: Pidgin {r['result']} it; the source reading says "
@@ -641,10 +666,10 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
         got = None if contact is None else contact.get("callsign")
         if got != exp["callsign"]:
             out.append(f"C2 {where}: callsign at TAK {got!r}, source name {exp['callsign']!r}")
-    if adapter in DETECTIONS:
-        out += compare_detection(where, exp, ev, tag, xml)
+    if "detection" in exp:
+        out += compare_detection(where, TAXONOMY[adapter], exp, ev, tag, xml)
     allowed = SERVER_DETAIL | {"__pidgin"} | (set(exp["detail"]) if adapter == "cot" else {"track", "contact"})
-    if adapter in DETECTIONS:
+    if "detection" in exp:
         allowed |= {"remarks", "sensor", "shape"}
     extra = {c.tag for c in xml.find("detail")} - allowed
     if extra:
@@ -652,7 +677,7 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
     return out
 
 
-def compare_detection(where, exp, ev, tag, xml):
+def compare_detection(where, taxonomy, exp, ev, tag, xml):
     """A detection: its type, its wedge or circle, its classes and what it names."""
     out = []
     if ev.type != exp["type"]:
@@ -672,7 +697,7 @@ def compare_detection(where, exp, ev, tag, xml):
         out.append(f"C2 {where}: a wedge or circle must say in <__pidgin> that it is drawn from the sensor")
     # CoT's time goes to the microsecond; a finer source time is given in <__pidgin><time>.
     t = tag.find("time")
-    ns = exp["time_ns"]
+    ns = exp.get("time_ns")
     if ns is not None and ns % 1000:
         whole, _, frac = (t.get("time") if t is not None else "").rstrip("Z").partition(".")
         got = None
@@ -687,7 +712,7 @@ def compare_detection(where, exp, ev, tag, xml):
     remarks = xml.find("detail/remarks")
     got = [] if remarks is None else [c.rsplit(" ", 1) if not c.endswith(")") else [c, None]
                                        for c in remarks.text.split("; ")]
-    want = [(f"{label} ({exp['taxonomy']})", c) for label, c in exp["classes"]]
+    want = [(f"{label} ({taxonomy})", c) for label, c in exp["classes"]]
     f32 = lambda x: struct.unpack("<f", struct.pack("<f", float(x)))[0]
     if len(got) != len(want) or any(g[0] != w[0] or (w[1] is None) != (g[1] is None) or (w[1] is not None and f32(g[1]) != f32(w[1]))
                                     for g, w in zip(got, want)):

@@ -1,0 +1,18 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "4bf40da8db2147060afe1d27e4b80894291eccbe788df5c0468b452de42c2bde",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "b2651eb70f742df121000c484368bd3712091b2f1127c8e8b877a02c1bdb06d3",
+      "raw_b64": "4RD6MFRgACAACA==",
+      "reasons": [
+        {
+          "path": "/records/0/I040",
+          "code": "missing_required",
+          "detail": "I048/040 shall be sent when there is a detection"
+        }
+      ]
+    }
+  ]
+}
