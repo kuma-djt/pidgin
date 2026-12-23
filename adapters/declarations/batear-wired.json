@@ -1,0 +1,102 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "batear-wired-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "batear-wired",
+    "format": "A wired Batear detector's status payloads on batear/nodes/<id>/status, and its HTTP /api/status, one JSON object per unit",
+    "public_spec": {
+      "title": "Batear eth_mqtt_task.cpp: a wired detector's status payload, and rms_to_db, the level as dBFS + 120",
+      "url": "https://github.com/batear-io/batear/blob/12fe25b0cd81971a6752101aa8b4ac65e4dd7160/main/eth_mqtt_task.cpp#L495-L642"
+    },
+    "schema_hash": "sha256:766fac67bbc2d22eaa6247379e231f40ea2c93873dd03ad5c6c55ec09aa16707"
+  },
+  "target": {
+    "spec_version": "0.3.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/detector_id"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "cast",
+          "to": "string"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.signal.frequency",
+      "source": [
+        "/f0_bin"
+      ],
+      "declared": {
+        "unit": "Hz"
+      },
+      "transforms": [
+        {
+          "op": "linear",
+          "scale": 15.625,
+          "offset": 0
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.signal.level",
+      "source": [
+        "/rms_db"
+      ],
+      "declared": {
+        "reference": "dBFS"
+      },
+      "transforms": [
+        {
+          "op": "linear",
+          "scale": 1,
+          "offset": -120
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.classes",
+      "source": [
+        "/drone_detected",
+        "/confidence"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/seq",
+    "/timestamp",
+    "/tf_used_mb",
+    "/tf_free_mb",
+    "/tf_recording",
+    "/last_recording"
+  ]
+}

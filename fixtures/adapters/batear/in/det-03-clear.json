@@ -1,0 +1,1 @@
+{"drone_detected":false,"event":"clear","detector_id":3,"rssi":-88,"snr":6.0,"rms_db":35,"f0_bin":1,"boot":41,"seq":1209,"battery_v":3.79,"fw_version":"1.4.2","uptime_min":915,"free_heap_kb":131,"tx_fails":2,"flags":0,"bridge":"bt-gw-a","timestamp":55120}

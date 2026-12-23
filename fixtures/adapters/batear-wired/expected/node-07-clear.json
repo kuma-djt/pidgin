@@ -1,0 +1,18 @@
+{
+  "adapter": "batear-wired",
+  "input_sha256": "7f316a1c6d0d1ed7bbdf48437ea8408d05814a2078a74f872df04211ab550b0f",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "7f316a1c6d0d1ed7bbdf48437ea8408d05814a2078a74f872df04211ab550b0f",
+      "raw_b64": "eyJkcm9uZV9kZXRlY3RlZCI6ZmFsc2UsImRldGVjdG9yX2lkIjo3LCJybXNfZGIiOjU2LCJmMF9iaW4iOjAsInNlcSI6MTcsImNvbmZpZGVuY2UiOjAuMDgwMCwidGltZXN0YW1wIjozNjkwfQ==",
+      "reasons": [
+        {
+          "path": "/drone_detected",
+          "code": "not_allowed_value",
+          "detail": "no drone: a clear, or the status between alarms"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "adapter": "batear",
+  "input_sha256": "77d2f01b0159451a1f8f7341f07e3c34205209b2265b37c01dbd80aa63595db8",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "30e9359ae0742dc05735034d5687873cd2178a4303aa012b20be7e12e9fc1d98",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-78b1-a126-a57a85302ef8",
+        "source": {
+          "system": "batear",
+          "schema_hash": "sha256:a7f04b662e8ac988bd078f23684e155ac51d51bc83e8c1a70cd39f4d43083e0a"
+        },
+        "mapping": {
+          "id": "batear-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "batear:9",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "batear",
+              "native_id": "9"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "detection": {
+          "modality": "acoustic",
+          "sensor": {
+            "id": "batear:9"
+          },
+          "signal": {
+            "center_freq_hz": 328.125,
+            "level": {
+              "$unknown": true
+            }
+          },
+          "classes": [
+            {
+              "label": "drone_detected",
+              "taxonomy": "Batear"
+            }
+          ],
+          "classifier": {
+            "name": "Batear",
+            "version": "1.3.9"
+          }
+        },
+        "provenance": {
+          "originator": "batear:9",
+          "chain": [
+            {
+              "step": "decode:batear",
+              "mapping_hash": "sha256:612c63243f316deb0e6f779e6178d421e1375a4c10c7516baacde45ed6a7f4ca"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/json",
+          "raw_b64": "eyJkcm9uZV9kZXRlY3RlZCI6dHJ1ZSwiZXZlbnQiOiJhbGFybSIsImRldGVjdG9yX2lkIjo5LCJyc3NpIjotMTAxLCJzbnIiOi0zLjUsInJtc19kYiI6MCwiZjBfYmluIjoyMSwiYm9vdCI6Nywic2VxIjo2NiwiYmF0dGVyeV92IjozLjU1LCJmd192ZXJzaW9uIjoiMS4zLjkiLCJ1cHRpbWVfbWluIjoyMCwiZnJlZV9oZWFwX2tiIjoxNDAsInR4X2ZhaWxzIjowLCJmbGFncyI6MSwiYnJpZGdlIjoiYnQtZ3ctYiIsInRpbWVzdGFtcCI6MTIwOH0=",
+          "extensions": {
+            "/battery_v": 3.55,
+            "/boot": 7,
+            "/bridge": "bt-gw-b",
+            "/flags": 1,
+            "/free_heap_kb": 140,
+            "/rms_db": 0,
+            "/rssi": -101,
+            "/seq": 66,
+            "/snr": -3.5,
+            "/timestamp": 1208,
+            "/tx_fails": 0,
+            "/uptime_min": 20
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 16,
+    "fields_recovered": 16,
+    "differences": []
+  }
+}

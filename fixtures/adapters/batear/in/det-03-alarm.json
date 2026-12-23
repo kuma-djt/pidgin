@@ -1,0 +1,1 @@
+{"drone_detected":true,"event":"alarm","detector_id":3,"rssi":-87,"snr":7.5,"rms_db":57,"f0_bin":12,"boot":41,"seq":1207,"battery_v":3.80,"fw_version":"1.4.2","uptime_min":913,"free_heap_kb":132,"tx_fails":2,"flags":0,"bridge":"bt-gw-a","timestamp":54873}

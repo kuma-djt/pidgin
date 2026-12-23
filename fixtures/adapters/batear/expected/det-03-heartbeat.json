@@ -1,0 +1,18 @@
+{
+  "adapter": "batear",
+  "input_sha256": "e76ea56dc83a41522040a55fef117bd885e1926bddd884f9c4ba10c6218beedf",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "e76ea56dc83a41522040a55fef117bd885e1926bddd884f9c4ba10c6218beedf",
+      "raw_b64": "eyJkcm9uZV9kZXRlY3RlZCI6dHJ1ZSwiZXZlbnQiOiJoZWFydGJlYXQiLCJkZXRlY3Rvcl9pZCI6MywicnNzaSI6LTg2LCJzbnIiOjguMiwicm1zX2RiIjowLCJmMF9iaW4iOjAsImJvb3QiOjQxLCJzZXEiOjEyMDgsImJhdHRlcnlfdiI6My43OSwiZndfdmVyc2lvbiI6IjEuNC4yIiwidXB0aW1lX21pbiI6OTE0LCJmcmVlX2hlYXBfa2IiOjEzMSwidHhfZmFpbHMiOjIsImZsYWdzIjowLCJicmlkZ2UiOiJidC1ndy1hIiwidGltZXN0YW1wIjo1NDkzM30=",
+      "reasons": [
+        {
+          "path": "/event",
+          "code": "not_allowed_value",
+          "detail": "a heartbeat: telemetry, with no audio fields"
+        }
+      ]
+    }
+  ]
+}
