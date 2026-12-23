@@ -64,7 +64,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Test and simulated targets are sent, and say so.** They reach TAK as markers with "Simulated target report" or "Test target report" in the remarks.
 - **CAT048 only.** A radar's service messages (CAT034) in the same datagram are quarantined one block at a time. Pidgin listens for UDP sent to it; it does not join a multicast group.
 - **To TAK only.** ZMeta has no radar observation, and `pidgin-ditto` takes no `--detection-dimension`, so both refuse every radar target with the reason.
-- **Not yet run on a real radar's data.** Every sample is written by libasterix, an independent ASTERIX library, from the published layouts.
+- **Recorded data, but never a live radar.** CI runs a public capture of seven radars (64 reports) through to the TAK Server. The capture does not say where the radars stand, so their sites are made up: it proves the reports are read right, not that a target lands where the aircraft was.
 
 ## The edge filter
 
