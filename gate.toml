@@ -12,10 +12,11 @@ run = [
   "cd core && cargo clippy --locked --all-targets -- -D warnings",
   "cd core && cargo test --locked",
   "cd core && PROPTEST_CASES=20000 cargo test --release --test fuzz",
+  "ci/prove_local.sh",
 ]
 
 [hard_stops]
-"a dependency" = ['^ci/deps\.allow$', '(^|/)Cargo\.toml$']
+"a dependency" = ['^ci/(deps\.allow|requirements\.txt)$', '(^|/)Cargo\.toml$']
 "the spec" = ['^spec/']
 # Files that hold marking logic: admit's marking checks, the registry, the release engine, the
 # ST 0102 table reader, and the tests and fixtures that pin them. Every other change is held to

@@ -9,7 +9,7 @@ When a review misses something, add a row to the ledger below and close it with 
 | Check | Where | Fails when |
 |---|---|---|
 | Claims are anchored | `pr-gate` job, `ci/kitchen.sh` | The PR body has no `## Claims` section, a claim has no `Anchor:`, or an anchor names no test function, CI job or file in the tree. |
-| Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Resolving sends no event, so rerun the job after resolving. |
+| Review threads resolved | `pr-gate` job | Any review thread is unresolved, bot findings included. Neither a review comment nor resolving a thread starts this job, so edit the PR body after resolving to rerun it. The ruleset blocks a merge with an open thread whatever this job last said. |
 | Codex has reviewed | `pr-gate` job, `gate.toml` `codex_wait_minutes` | Codex's review of the head commit has not finished within 30 minutes. The job waits for it, reading the state block in Codex's own summary comment. A review of an earlier commit still counts when the PR's own change is the same at both (`same_change`, by `git patch-id`), as after merging main into the branch. Codex reviews only the commit a PR opens with, so after any other push comment `@codex review`. |
 | No shortcuts | `pr-gate` job | An added line holds `todo!`, `unimplemented!`, `dbg!`, `#[allow(...)]`, TODO/FIXME/XXX, or a proptest case override. A line can keep one with `gate: allow <reason>` on it. |
 | Markings unchanged | `markings` job, `ci/markings_check.py` | Built from main and from the PR, every feed runs through `pidgin-admit`, `pidgin-release`, `pidgin-adapt`, `pidgin-tak`, `pidgin-zmeta` and `pidgin-ditto` under three contexts (releasable, held, ST 0102 table loaded), and a record both builds send or hold differs in result, marking, held reason or withheld fields, while the PR changes no marking-logic file. With a marking-logic file changed, the job passes and lists the differences for the maintainer. |
@@ -24,6 +24,8 @@ When a review misses something, add a row to the ledger below and close it with 
 | The live record feed matches the flight | `tak` job, `ci/mavlink/live_check.py` | The SITL flight, replayed over UDP into `pidgin-adapt --listen` with its output read from a pipe, does not give one line per frame in order, a position or altitude differs from pymavlink's, another message is not quarantined with its bytes, an envelope fails the published schema, or a `received_at` falls outside the replay or goes back. |
 | ZMeta accepts what was sent | `zmeta` job, `ci/zmeta_check.py` | A record is missing or unaccounted for, an event's position, altitude, course, speed or time differs from the outside decoders, an MSL altitude reaches `geo.alt_m`, a marking differs from the record's, a held record becomes an event, two events share an ID, or ZMeta's own `tools/validate.py --strict` or `tools/check_compat.py` at the pinned release rejects any event (and must reject a copy with one value broken). |
 | Ditto's schema accepts what was sent | `ditto` job, `ci/ditto_check.py` | Under any of the three time units Ditto's references use, a record is missing or unaccounted for, a document's uid, how (`p`), position, altitude, course, speed or time differs from the outside decoders, an MSL altitude loses its value or geoid, a marking differs from the record's, a held record becomes a document, `r` holds detail the source did not send or lacks detail it did, or `ditto_cot`'s own `mapitem` or `generic` schema at the pinned commit rejects any document (and must reject a copy with one field broken). |
+| The same checks before a push | `prove-local` job, `ci/prove_local.sh` | Over the committed inputs, and with no TAK Server, `ci/tak_check.py`, `ci/zmeta_check.py` or `ci/ditto_check.py` finds any of the above. What only TAK Server or a fresh flight shows is left to the `tak` job. |
+| No platform math functions | `test` job, `clippy.toml` | Code calls `sin`, `cos`, `atan2`, `powi` or another function whose last digit differs between platforms. A test that uses one as its outside check, to a tolerance, says so with `gate: allow`. |
 | Aster carries it unchanged | `aster` job, `ci/aster_check.py` | On two real Aster nodes, a CoT or ZMeta event published while the publisher had no contact is missing, doubled or extra at the other node, arrives with different bytes, or names a publisher, priority or lifetime other than the one it was published with; or any of that after the receiver restarts alone. |
 
 ## Ready to merge means GitHub says so
@@ -38,13 +40,15 @@ It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the
 
 `--ready N --update` first merges main into a PR that is behind it (the ruleset requires an up-to-date branch), then reports not ready while the checks rerun. Run it again when they finish: Codex's review carries over, because the PR's own change is the same.
 
+A macOS job that GitHub cancels because it has no free machine is run again by itself, up to four times, ten minutes apart (`.github/workflows/mac-retry.yml`, `ci/mac_retry.sh`). A real failure is never rerun.
+
 ## Hard stops
 
 However green the checks, these always wait for a maintainer to merge by hand. The gate lists them on every run and `--ready` exits 2 for them. They never fail the gate.
 
 | Hard stop | Found by |
 |---|---|
-| A dependency | A change to `ci/deps.allow` or any `Cargo.toml`, or an added `pip install` in a workflow. |
+| A dependency | A change to `ci/deps.allow`, `ci/requirements.txt` (the outside decoders) or any `Cargo.toml`, or an added `pip install` in a workflow. |
 | A `gate: allow` exception | An added line holding `gate: allow`. |
 | A standing rule or rule exception | A change to `docs/standing-rules.md`. |
 | The intent | A change to `docs/intent.md`. |
@@ -125,3 +129,7 @@ Rows before 2026-12-21 name gate tests that now live in the kit (`kitchen/test_g
 | 2026-12-23 | An empty nested protobuf message (an epoch timestamp inside an associated detection) left no leaf, so SAPIENT encode dropped it (Codex on PR 29). | `a_message_reads_and_writes_back_byte_for_byte` (empty `inner` element) |
 | 2026-12-23 | Cutting CoT times to the microsecond also cut Ditto's `exact_time`, which is read from that CoT (Codex on PR 29). | `a_time_finer_than_tak_holds_is_kept_to_the_nanosecond` |
 | 2026-12-23 | Ditto copied only named `<__pidgin>` notes, so a detection's `<display>` (and an MSL sensor altitude in it) was dropped (Codex on PR 29). Ditto now carries every note but those it writes another way. | `how_a_detection_is_drawn_is_carried` |
+| 2026-12-23 | Each review comment restarted the PR gate and cancelled the run a push had started: 78 of the day's 110 gate runs came from review events and 84 were cancelled. The gate now runs on pull request events only. | `.github/workflows/pr-gate.yml` |
+| 2026-12-23 | PR 29's first push used the platform's `sin`, `cos` and `atan2`, whose last digit differs on Windows and macOS. It showed only in the slowest jobs. | `clippy.toml` in the `test` job |
+| 2026-12-23 | A seven-digit time on PR 29, and a radar range on PR 31 after PR 30 merged, were refused only in the `tak` job, though neither needs a TAK Server to find. | `prove-local` |
+| 2026-12-23 | GitHub had no Mac free for 11 of the day's 22 Mac jobs that waited, which left main and ready PRs red until someone reran the job by hand. | `ci/mac_retry.sh` |
