@@ -435,6 +435,40 @@ fn mavlink_encode_keeps_the_full_altitude_range() {
     }
 }
 
+/// Crosswalk order is not identity: an entry from another system ahead of the device's own
+/// changes nothing the acoustic encoders write.
+#[test]
+fn acoustic_encoders_use_their_own_crosswalk_entry() {
+    for (id, path) in [
+        ("volanti", "fixtures/adapters/volanti/in/alert-t4.bin"),
+        ("batear", "fixtures/adapters/batear/in/det-03-alarm.json"),
+    ] {
+        let a = by_id(id).expect("adapter");
+        let env = first_envelope(id, path);
+        let mut other = env.clone();
+        let foreign = pidgin_core::envelope::SourceId { system: "remoteid".into(), native_id: "N-0001".into() };
+        other.identity.crosswalk.insert(0, foreign);
+        assert_eq!(a.encode(&[other]), a.encode(&[env]), "{id}");
+    }
+}
+
+/// A level supplied for a Batear alarm whose own level was unknown (rms_db 0) is written, not
+/// the kept 0.
+#[test]
+fn batear_encode_writes_a_supplied_level_over_the_unknown_byte() {
+    let a = by_id("batear").expect("batear");
+    let mut env = first_envelope("batear", "fixtures/adapters/batear/in/det-09-alarm-level-floor.json");
+    let pidgin_core::Tri::Present(d) = &mut env.detection else { panic!("detection") };
+    let pidgin_core::Tri::Present(s) = &mut d.signal else { panic!("signal") };
+    assert_eq!(s.level, pidgin_core::Tri::Unknown);
+    s.level = pidgin_core::Tri::Present(pidgin_core::envelope::Level {
+        value_db: -40.0,
+        reference: pidgin_core::Tri::Unknown,
+    });
+    let out = String::from_utf8(a.encode(&[env]).expect("encodes")).unwrap();
+    assert!(out.contains("\"rms_db\":56"), "{out}");
+}
+
 /// pidgin-adapt's exact output over each adapter's fixtures, summary line included, checked on
 /// every OS CI runs. The double-run hash job shows two runs agree; this shows they agree with
 /// a reviewed answer.

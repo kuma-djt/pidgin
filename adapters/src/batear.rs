@@ -501,7 +501,13 @@ impl Adapter for Batear {
         if self.0 == Path::Gateway {
             values.insert("event", "alarm".into());
         }
-        let id = env.identity.crosswalk[0].native_id.parse::<u8>().map_err(|_| err("/identity", "0 to 255"))?;
+        let id = env
+            .identity
+            .crosswalk
+            .iter()
+            .find(|c| c.system == self.id())
+            .and_then(|c| c.native_id.parse::<u8>().ok())
+            .ok_or_else(|| err("/identity/crosswalk", "a batear entry, 0 to 255"))?;
         values.insert("detector_id", id.into());
         match signal.map(|s| &s.level) {
             Some(Tri::Present(l)) => {
@@ -535,8 +541,19 @@ impl Adapter for Batear {
         if let Tri::Present(Classifier { version: Tri::Present(v), .. }) = &d.classifier {
             values.insert("fw_version", v.clone().into());
         }
+        // An unknown level or pitch keeps the byte the firmware wrote for it (f0_bin may be 0 or
+        // 255); a known one is the record's own value, never that byte.
+        let unknown = |k: &str| match (k, signal) {
+            ("rms_db", Some(s)) => s.level == Tri::Unknown,
+            ("f0_bin", Some(s)) => s.center_freq_hz == Tri::Unknown,
+            ("rms_db" | "f0_bin", None) => false,
+            _ => true,
+        };
         for (k, v) in &env.payload.extensions {
-            values.insert(k.strip_prefix('/').unwrap_or(k), v.clone());
+            let k = k.strip_prefix('/').unwrap_or(k);
+            if unknown(k) {
+                values.insert(k, v.clone());
+            }
         }
         let mut out = String::from("{");
         for (k, kind) in self.keys() {
