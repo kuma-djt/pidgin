@@ -475,6 +475,12 @@ impl Nodes {
         }) else {
             return;
         };
+        // Mandatory in BSI Flex 335 v2.0, as for a detection: a message without a timestamp sets
+        // nothing, so a message quarantined for it cannot change what later records say.
+        if !top.iter().any(|(n, raw)| matches!((n, raw), (1, Raw::Len(b)) if proto::decode(b, &TIMESTAMP, "").is_ok()))
+        {
+            return;
+        }
         for (n, raw) in &top {
             match (n, raw) {
                 (4, Raw::Len(reg)) => {
@@ -512,7 +518,8 @@ impl Nodes {
 /// A location in decimal degrees as a position and its altitude; `None` in any other units or
 /// without both coordinates.
 fn lat_lng(loc: &Map<String, Value>) -> Option<(Position, Tri<Altitude>)> {
-    if loc.get("coordinate_system").and_then(Value::as_str) != Some(LAT_LNG_DEG_M) {
+    // The datum is mandatory, as a detection's location is refused without one.
+    if loc.get("coordinate_system").and_then(Value::as_str) != Some(LAT_LNG_DEG_M) || !loc.contains_key("datum") {
         return None;
     }
     let (lon, lat) = (loc.get("x")?.as_f64()?, loc.get("y")?.as_f64()?);
@@ -814,6 +821,8 @@ impl Adapter for Sapient {
             proto::insert(&mut tree, p, v.clone());
         }
         let Tri::Present(t) = env.time.observed_at else { return Err(err("/time/observed_at", "the timestamp")) };
+        // The timestamp is mandatory even at the epoch, where both its fields are zero.
+        tree.insert("timestamp".into(), json!({}));
         if t.s != 0 {
             proto::insert(&mut tree, "/timestamp/seconds", json!(t.s));
         }
@@ -923,8 +932,9 @@ mod tests {
         loc.extend(1.0f64.to_le_bytes());
         loc.push(2 << 3 | 1);
         loc.extend(2.0f64.to_le_bytes());
-        loc.extend([7 << 3, system]);
-        let mut unit = len(2, b"n1");
+        loc.extend([7 << 3, system, 8 << 3, 1]);
+        let mut unit = len(1, &[1 << 3, 1]);
+        unit.extend(len(2, b"n1"));
         unit.extend(len(6, &len(7, &loc)));
         unit
     }
@@ -937,6 +947,26 @@ mod tests {
         assert_eq!(site.0, Position { lat_deg: 2.0, lon_deg: 1.0 });
         nodes.read(&status(5));
         assert_eq!(nodes.0["n1"].site, None, "a UTM location leaves no older site to derive from");
+    }
+
+    #[test]
+    fn a_status_report_with_no_timestamp_sets_no_site() {
+        let mut nodes = Nodes::default();
+        nodes.read(&status(1)[4..]);
+        assert_eq!(nodes.0.get("n1"), None, "the message is refused, so it says nothing of the node");
+    }
+
+    #[test]
+    fn a_detection_at_the_epoch_round_trips() {
+        let ctx = Context::from_json(include_bytes!("../../fixtures/adapters/context.json")).expect("context");
+        let src = include_bytes!("../../fixtures/adapters/sapient/in/radar-range-bearing-true.bin");
+        let reg = pidgin_core::Registry::from_json(include_bytes!("../../spec/v0/examples/registry.fictional.json"))
+            .expect("registry");
+        let [Decoded::Envelope(v)] = &Sapient.decode(src, &ctx).expect("accepted")[..] else { panic!("an envelope") };
+        let mut env = Envelope::from_value(v, &reg).expect("valid");
+        env.time.observed_at = Tri::Present(Instant { s: 0, ns: 0 });
+        let out = Sapient.encode(&[env]).expect("the mandatory timestamp is written, empty");
+        assert!(parse(&out).expect("valid").contains_key("timestamp"));
     }
 
     #[test]
