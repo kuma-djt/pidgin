@@ -9,8 +9,13 @@ use pidgin_core::Egress;
 
 use common::{adapter_fixtures, context, read, registry};
 
-const TARGET: Target =
-    Target { stale_after_s: 60, msl_geoid: None, detection_dimension: None, detection_range_m: None };
+const TARGET: Target = Target {
+    stale_after_s: 60,
+    msl_geoid: None,
+    detection_dimension: None,
+    detection_range_m: None,
+    detection_fov_deg: None,
+};
 
 #[test]
 fn every_record_ends_in_exactly_one_result_and_every_event_is_one_well_formed_event() {
@@ -132,7 +137,8 @@ fn an_msl_altitude_becomes_hae_only_with_a_declared_geoid() {
 }
 
 /// A detection is a marker only when the operator names its battle dimension, a wedge only
-/// on a true bearing with an error, and a circle only with a range, measured or declared.
+/// on a true bearing (or one from the sensor's front plus its true heading) with an error or a
+/// declared width, and a circle only with a range, measured or declared.
 #[test]
 fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
     let reg = registry();
@@ -153,13 +159,26 @@ fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
     let located = serde_json::json!({"space": {"datum": "WGS84", "position": {"lat_deg": 21.31, "lon_deg": -157.89}}});
     assert!(event(located.clone(), TARGET).is_err(), "a located detection needs a declared dimension");
     assert!(event(located, declared).unwrap().contains("type='a-u-A'"));
-    // The example's bearing is relative to the sensor: a circle at its range, the bearing named.
-    let circle = event(serde_json::json!({}), TARGET).unwrap();
+    // The example's bearing is from the sensor's front, and its sensor has a true heading: a
+    // wedge on the two added, said so.
+    let turned = event(serde_json::json!({}), TARGET).unwrap();
+    assert!(
+        turned.contains("<sensor azimuth='135' fov='6' range='1500'/>") && turned.contains("azimuth='bearing+heading'"),
+        "{turned}"
+    );
+    // With no heading it cannot be turned: a circle at its range, the bearing named.
+    let mut sensor = base["detection"]["sensor"].clone();
+    sensor.as_object_mut().unwrap().remove("heading");
+    let circle = event(serde_json::json!({"sensor": sensor.clone()}), TARGET).unwrap();
     assert!(
         circle.contains("type='u-d-c-c'")
             && circle.contains("major='1500'")
-            && circle.contains("not_shown='/detection/bearing'")
+            && circle.contains("not_shown='/detection/bearing'"),
+        "{circle}"
     );
+    // A magnetic heading turns nothing: TAK's map is drawn from true north.
+    sensor["heading"] = serde_json::json!({"value_deg": 90.0, "reference": "magnetic"});
+    assert!(event(serde_json::json!({"sensor": sensor}), TARGET).unwrap().contains("type='u-d-c-c'"));
     let true_bearing =
         serde_json::json!({"azimuth_deg": 10.0, "reference": "true", "error": {"value_deg": 2.0, "metric": "1_sigma"}});
     let wedge = event(serde_json::json!({"bearing": true_bearing, "range": null}), declared).unwrap();
@@ -168,6 +187,15 @@ fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
         "{wedge}"
     );
     assert!(event(serde_json::json!({"bearing": true_bearing, "range": null}), TARGET).is_err(), "no range to draw");
+    // A bearing with no error is drawn only as wide as the operator declares, and said so.
+    let no_error = serde_json::json!({"azimuth_deg": 10.0, "reference": "true"});
+    assert!(event(serde_json::json!({"bearing": no_error}), TARGET).is_err(), "no width to draw");
+    let wide = Target { detection_fov_deg: Some(20), ..TARGET };
+    let wedge = event(serde_json::json!({"bearing": no_error}), wide).unwrap();
+    assert!(
+        wedge.contains("<sensor azimuth='10' fov='20' range='1500'/>") && wedge.contains("fov='declared'"),
+        "{wedge}"
+    );
     // XML cannot hold a control character, even escaped: refused, never a malformed event.
     let nul =
         serde_json::json!({"classes": [{"label": "UAV\u{0}", "taxonomy": "BSI Flex 335 v2.0", "confidence": 0.8}]});

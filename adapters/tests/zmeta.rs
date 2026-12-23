@@ -70,8 +70,9 @@ fn detections_become_zmeta_observations_and_classifications() {
     let true_bearing =
         json!({"azimuth_deg": 135.0, "reference": "true", "error": {"value_deg": 3.0, "metric": "1_sigma"}});
     let cases = [
-        // A bearing relative to the array, no bandwidth: kept in features, and ZMeta's 0.
-        ("rf-relative-bearing-no-bandwidth", json!({})),
+        // A bearing relative to the array with no heading, no bandwidth: kept in features, and
+        // ZMeta's 0.
+        ("rf-relative-bearing-no-bandwidth", json!({"detection": {"sensor": {"heading": null}}})),
         ("rf-true-bearing", json!({"detection": {"bearing": true_bearing, "signal": {"bandwidth_hz": 2.0e7}}})),
         (
             "acoustic-configured-sensor",
@@ -86,6 +87,9 @@ fn detections_become_zmeta_observations_and_classifications() {
         ),
         ("radar", json!({"detection": {"modality": "radar"}})),
         ("rf-no-level", json!({"detection": {"signal": {"level": null}}})),
+        // A bearing relative to the array, turned to true by the sensor's true heading; the
+        // measured angle stays in features.
+        ("rf-turned-by-heading", json!({})),
     ];
     let mut out = String::new();
     for (n, (name, patch)) in cases.into_iter().enumerate() {
