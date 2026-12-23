@@ -31,6 +31,7 @@ class HardStops(unittest.TestCase):
     def test_each_hard_stop_is_found(self):
         cases = {
             ("ci/deps.allow", "+serde"): "a dependency: ci/deps.allow",
+            ("ci/requirements.txt", "+pyais==3.3.1"): "a dependency: ci/requirements.txt",
             ("tak/Cargo.toml", "+ring = 1"): "a dependency: tak/Cargo.toml",
             ("spec/v0/envelope.schema.json", "+{}"): "the spec: spec/v0/envelope.schema.json",
             ("docs/standing-rules.md", "+24b."): "a standing rule: docs/standing-rules.md",

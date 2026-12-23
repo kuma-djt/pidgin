@@ -3,29 +3,41 @@
 # by another client, checked by ci/tak_check.py against outside decoders. CI only.
 #
 #   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir> <geoid dir>
+#   ci/tak/prove.sh --dry <pidgin-tak binary> <work dir>
+#
+# --dry needs no TAK Server: the same feeds, flags and check over the committed inputs only, with
+# the events pidgin-tak would send taken as read back. It finds a wrong value or an event an
+# outside decoder refuses, but not what TAK Server itself loses or changes (ci/prove_local.sh).
 #
 # The flight dir holds one MAVLink frame per file from a fresh ArduPilot SITL flight
 # (ci/mavlink/fly.py). The geoid dir holds GeographicLib's egm96-15.pgm, fetched and checked
 # against the committed copy; GeoidEval reads it to check every hae made from an MSL altitude.
 # Runs from the repo root. The TAK Server must be listening on 127.0.0.1:8089 (ci/tak/serve.sh).
 set -euo pipefail
+dry= gpl= flight= klv_flight=
+if [ "$1" = --dry ]; then
+  dry=1
+  set -- "$2" "" "$3" "" adapters/geoid
+fi
 bin=$(realpath "$1")
-certs=$(realpath "$2")
 mkdir -p "$3"
 work=$(realpath "$3")
-flight=$(realpath "$4")
 geoid=$(realpath "$5")
 reg=spec/v0/examples/registry.fictional.json
 ctx=fixtures/adapters/context.sites.json
 
-# The CroatiaControlLtd/asterix CAT062 sample is GPL-2.0: fetched here, pinned by hash, never
-# committed. One ASTERIX data block per file, as the adapter reads them (CAT, LEN; Part 1).
-gpl="$work/cat062-gpl"
-mkdir -p "$gpl"
-curl -sSfL -o "$work/cat062cat065.raw" \
-  https://raw.githubusercontent.com/CroatiaControlLtd/asterix/2c442a31e52d13c46675db3f9a6218714e6e2440/install/sample_data/cat062cat065.raw
-echo "2916c2c01ee66d316d51bf125e28f4133a38abb7b19ee5eef1a0d7f6aaf1a53d  $work/cat062cat065.raw" | sha256sum -c -
-python3 - "$work/cat062cat065.raw" "$gpl" <<'PY'
+if [ -z "$dry" ]; then
+  certs=$(realpath "$2")
+  flight=$(realpath "$4")
+
+  # The CroatiaControlLtd/asterix CAT062 sample is GPL-2.0: fetched here, pinned by hash, never
+  # committed. One ASTERIX data block per file, as the adapter reads them (CAT, LEN; Part 1).
+  gpl="$work/cat062-gpl"
+  mkdir -p "$gpl"
+  curl -sSfL -o "$work/cat062cat065.raw" \
+    https://raw.githubusercontent.com/CroatiaControlLtd/asterix/2c442a31e52d13c46675db3f9a6218714e6e2440/install/sample_data/cat062cat065.raw
+  echo "2916c2c01ee66d316d51bf125e28f4133a38abb7b19ee5eef1a0d7f6aaf1a53d  $work/cat062cat065.raw" | sha256sum -c -
+  python3 - "$work/cat062cat065.raw" "$gpl" <<'PY'
 import sys
 data, at, n = open(sys.argv[1], "rb").read(), 0, 0
 while at < len(data):
@@ -34,22 +46,28 @@ while at < len(data):
     at, n = at + size, n + 1
 PY
 
-# The SITL flight's positions again, as the KLV a video drone sends beside its video.
-python3 ci/klv/from_mavlink.py "$flight" "$work/klv-flight"
+  # The SITL flight's positions again, as the KLV a video drone sends beside its video.
+  klv_flight="$work/klv-flight"
+  python3 ci/klv/from_mavlink.py "$flight" "$klv_flight"
+fi
 
 inputs() {
   case $1 in
     ais | cot | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
     cat062) echo "fixtures/adapters/cat062/in $gpl" ;;
-    klv) echo "fixtures/adapters/klv/in fixtures/public/klv $work/klv-flight" ;;
+    klv) echo "fixtures/adapters/klv/in fixtures/public/klv $klv_flight" ;;
     mavlink) echo "fixtures/adapters/mavlink/in $flight" ;;
     *) echo "fixtures/adapters/$1/in" ;;
   esac
 }
-tak() {
+pidgin_tak() {
   "$bin" --adapter "$1" --registry $reg --context "$2" --partner RUR --scheme RURITANIA --stale-after 60 \
-    --msl-geoid egm96 $detections --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
-    --key "$certs/sender.nopass.key" $(inputs "$1")
+    --msl-geoid egm96 $detections "${@:3}" $(inputs "$1")
+}
+tak() {
+  if [ -n "$dry" ]; then pidgin_tak "$@"; return; fi
+  pidgin_tak "$@" --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
+    --key "$certs/sender.nopass.key"
 }
 
 # One readback client per sending run, connected only while that run's events arrive. TAK Server
@@ -60,6 +78,7 @@ tak() {
 # never received a live event TAK had confirmed; with a client per run, kept under that rate, none
 # was lost. settle fails a run that sends more than that rate.
 listen() {
+  if [ -n "$dry" ]; then return; fi
   python3 ci/tak_check.py listen --out "$work/readback-$1.xml" --seconds 600 --host 127.0.0.1 --port 8089 \
     --server-name takserver --ca "$certs/ca.pem" --cert "$certs/listener.pem" --key "$certs/listener.nopass.key" \
     > "$work/listen-$1.log" 2>&1 &
@@ -70,6 +89,12 @@ listen() {
 # so a late event that should not be there still lands in its readback; give up waiting after 60 s.
 settle() {
   local file="$work/readback-$1.xml" want size=-1
+  if [ -n "$dry" ]; then
+    python3 -c 'import json, sys
+for line in open(sys.argv[1]):
+    print(*(r["event"] for r in json.loads(line).get("records", []) if r["result"] == "sent"), sep="")' "$2" > "$file"
+    return
+  fi
   want=$({ grep -o '"result":"sent"' "$2" || true; } | wc -l)
   if [ "$want" -gt $((250 * $(nproc))) ]; then
     echo "$1: $want events for one readback client, over TAK's $((250 * $(nproc))) a minute here" >&2
@@ -101,9 +126,20 @@ done
 
 # C4: what was sent is the same as a dry run, byte for byte.
 for f in $feeds; do
-  "$bin" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
-    --msl-geoid egm96 $detections $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
+  pidgin_tak "$f" $ctx | cmp - "$work/sent-$f.jsonl"
 done
+
+# Every feed's output against the outside decoders; the arguments are further sent files.
+check() {
+  cat "$work"/readback-*.xml > "$work/readback.xml"
+  python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx --geoid-dir "$geoid" \
+    --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) "$@" \
+    --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)
+}
+if [ -n "$dry" ]; then
+  check
+  exit
+fi
 
 # The flight dates its own positions: once SITL's GPS gives the autopilot a time, its SYSTEM_TIME
 # frames tie the boot clock to UTC, so its GLOBAL_POSITION_INT frames after that reach TAK with
@@ -188,7 +224,4 @@ if units != radio["packets"] or skipped != radio["skipped"]:
              f"{len(units)} units out and {skipped} bytes skipped, not the same")
 PY
 
-cat "$work"/readback-*.xml > "$work/readback.xml"
-python3 ci/tak_check.py check --readback "$work/readback.xml" --context $ctx --geoid-dir "$geoid" \
-  --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) "mavlink=$work/live-mavlink.jsonl" "meshcore=$work/live-meshcore.jsonl" \
-  --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)
+check "mavlink=$work/live-mavlink.jsonl" "meshcore=$work/live-meshcore.jsonl"
