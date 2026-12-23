@@ -16,10 +16,13 @@ feed_inputs() {
   if [ -d "fixtures/public/$1" ]; then echo "fixtures/public/$1"; fi
 }
 
-# outside_readers <dir>: build the outside decoders written in C, and say where ci/tak_check.py
-# finds them: OpenDroneID's own for Remote ID, VolAnti's own for VolAnti.
+# outside_readers <dir>: fetch and build the outside decoders that pip does not install, and say
+# where ci/tak_check.py finds them: OpenDroneID's own for Remote ID, VolAnti's own for VolAnti,
+# Dstl's schema and validator for SAPIENT.
 outside_readers() {
   ci/remoteid/fetch.sh "$1/opendroneid"
   ci/volanti/fetch.sh "$1/volanti"
+  ci/sapient/fetch.sh "$1/sapient"
   export PIDGIN_ODID_READ="$1/opendroneid/read" PIDGIN_VOLANTI_READ="$1/volanti/oracle"
+  export PYTHONPATH="$1/sapient/apex"
 }
