@@ -1,0 +1,18 @@
+{
+  "adapter": "remoteid",
+  "input_sha256": "c53643935a44e9866a6abd519aa02f6799858e6a26bc8a83e7742ad2fa638af5",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "c53643935a44e9866a6abd519aa02f6799858e6a26bc8a83e7742ad2fa638af5",
+      "raw_b64": "8hkDAhIxNTk2RjNBQkMwMDAwMDAxAAAAAAAAABIiIzEDnv7r6szO6Fh9DKkM+AdbQwoAAgASIiMxA57+6+rMzuhYfQypDPgHW0MKAAIA",
+      "reasons": [
+        {
+          "path": "/messages/2/type",
+          "code": "duplicate",
+          "detail": "more than 1 location message(s) in one pack"
+        }
+      ]
+    }
+  ]
+}

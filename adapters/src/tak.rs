@@ -47,7 +47,8 @@ pub struct Target {
 /// tracker, and MAVLink's GLOBAL_POSITION_INT is "the filtered global position (e.g. fused GPS
 /// and accelerometers)", so both are `m-f` (machine, fused). AIS (from whatever fixing device
 /// the ship has, named only in another message), ADS-B and KLV (from the platform's navigation
-/// source, unnamed) and MeshCore (from a GPS or typed in by hand) do not say, so they get
+/// source, unnamed), MeshCore (from a GPS or typed in by hand) and Remote ID (the drone's own
+/// position source, unnamed; only its accuracy class is sent) do not say, so they get
 /// `h-g-i-g-o`: MITRE's code for a position from a non-CoT source of unvouched quality, and
 /// what TAK Server itself writes when a message gives no `how`.
 const TRACK_TYPES: &[(&str, &str, &str)] = &[
@@ -57,6 +58,7 @@ const TRACK_TYPES: &[(&str, &str, &str)] = &[
     ("klv", "a-u-A", UNKNOWN_HOW),
     ("mavlink", "a-u-A", "m-f"),
     ("meshcore", "a-u-G", UNKNOWN_HOW),
+    ("remoteid", "a-u-A", UNKNOWN_HOW),
 ];
 
 /// `how` for a position whose source does not say how it was obtained.
