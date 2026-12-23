@@ -14,7 +14,7 @@ mkdir -p "$3"
 work=$(realpath "$3")
 flight=${4:+$(realpath "$4")}
 reg=spec/v0/examples/registry.fictional.json
-ctx=fixtures/adapters/context.json
+ctx=fixtures/adapters/context.sites.json
 
 inputs() {
   case $1 in
@@ -31,8 +31,11 @@ zm() {
 # OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
 ci/remoteid/fetch.sh "$work/opendroneid"
 export PIDGIN_ODID_READ="$work/opendroneid/read"
+# VolAnti's own parser reads every VolAnti packet (ci/tak_check.py decode_volanti).
+ci/volanti/fetch.sh "$work/volanti"
+export PIDGIN_VOLANTI_READ="$work/volanti/oracle"
 
-feeds="adsb ais cat062 cot mavlink meshcore sapient remoteid"
+feeds="adsb ais cat062 cot mavlink meshcore sapient remoteid batear batear-wired volanti"
 for f in $feeds; do
   zm "$f" $ctx > "$work/sent-$f.jsonl"
   # Same output on a second run, byte for byte.

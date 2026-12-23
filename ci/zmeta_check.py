@@ -1,7 +1,8 @@
 """Check Pidgin's ZMeta output against the sources and against ZMeta's own validator.
 
 CI only, like ci/tak_check.py, whose outside decoders this reuses: pyais, libasterix, takproto,
-pymavlink, ci/meshcore/read.py, ci/sapient/read.py and the JSON parser read each source unit, and Pidgin's output
+pymavlink, ci/meshcore/read.py, ci/sapient/read.py, VolAnti's own parser and the JSON parser read
+each source unit, and Pidgin's output
 is only used to look up which source record an event claims to be (its event ID is the record ID).
 
     zmeta_check.py --zmeta DIR --context FILE --sent ADAPTER=JSONL... --held ADAPTER=JSONL... [--detections JSONL...]
@@ -31,7 +32,7 @@ import tempfile
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tak_check import ms, outside  # noqa: E402
+from tak_check import DETECTIONS, SITES, ms, outside  # noqa: E402
 
 RELEASE = "v1.1.27"
 EXTENSION = "vendor.pidgin.record"
@@ -48,6 +49,7 @@ def check(a):
     fail = []
     with open(a.context) as f:
         ctx = json.load(f)
+    SITES.update(ctx.get("sensor_sites", {}))
     events = {}
     counts = {}
     for kind, specs in (("sent", a.sent), ("held", a.held)):
@@ -79,6 +81,12 @@ def check(a):
                             want = "sent" if d["modality"] == "eo" and (d["target"] or d["sensor"]) else "refused"
                             if r["result"] != want:
                                 fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
+                        if adapter in DETECTIONS - {"sapient"} and expected and r["result"] in ("sent", "refused"):
+                            # A ZMeta acoustic observation needs a position, a pitch and a loudness.
+                            e = expected[i]
+                            want = "refused" if e["refused"] or e["hz"] is None or e["dbfs"] is None else "sent"
+                            if r["result"] != want:
+                                fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
                         if r["result"] != "sent":
                             continue
                         if kind == "held":
@@ -90,6 +98,8 @@ def check(a):
                             fail.append(f"Z1 {where}: event ID {ev['event']['event_id']} is not record ID {r['record_id']}")
                         if adapter == "sapient":
                             fail += compare_detection(where, expected[i]["sapient"], evs, ctx)
+                        elif adapter in DETECTIONS:
+                            fail += compare_acoustic(where, expected[i], evs, ctx)
                         else:
                             fail += compare(where, adapter, expected[i], ev, ctx)
                         for e in evs:
@@ -97,7 +107,7 @@ def check(a):
                             if prior != e:
                                 fail.append(f"Z4 {where}: two different events carry ID {e['event']['event_id']}")
     # Detections of every form ZMeta holds, written by the zmeta egress test from the spec's
-    # example: no feed makes RF or acoustic detections yet, so ZMeta's validator reads these.
+    # example: no feed makes an RF detection yet, so ZMeta's validator reads these too.
     for path in a.detections:
         with open(path) as f:
             for line in f:
@@ -187,15 +197,50 @@ def compare_detection(where, d, evs, ctx):
         out.append(f"Z2 {where}: ts in ZMeta {obs['event']['ts']}, source {d['time_ms']} ms")
     if payload["extensions"][EXTENSION].get("marking") != ctx["marking"]:
         out.append(f"Z3 {where}: marking in ZMeta {payload['extensions'][EXTENSION].get('marking')}, record marking {ctx['marking']}")
+    return out + classifications(where, obs, inferences, d["classes"], "BSI Flex 335 v2.0")
+
+
+def compare_acoustic(where, exp, evs, ctx):
+    """A Batear detection: an ACOUSTIC observation at the detector's declared site, with the
+    pitch and loudness the source gives, and its classifications."""
+    out = []
+    obs, inferences = evs[0], evs[1:]
+    payload = obs["payload"]
+    geo, features = payload["geo"], payload["features"]
+    if (obs["event"]["event_subtype"], payload["modality"]) != ("ACOUSTIC", "ACOUSTIC"):
+        out.append(f"Z2 {where}: an acoustic detection, ZMeta {obs['event']['event_subtype']} {payload['modality']}")
+    if features.get("entity_id") != exp["uid"] or features.get("geo_of") != "sensor":
+        out.append(f"Z2 {where}: entity {features.get('entity_id')!r} geo_of {features.get('geo_of')!r}; "
+                   f"the source names {exp['uid']!r}, drawn at the sensor")
+    if (geo.get("lat"), geo.get("lon")) != (exp["lat"], exp["lon"]):
+        out.append(f"Z2 {where}: geo {geo}, declared site {exp['lat']}, {exp['lon']}")
+    alt = {"present": ("alt_m", exp.get("hae")), "sensor_msl": ("altitude_m", exp.get("msl"))}.get(exp["alt_state"])
+    if alt is None and ("alt_m" in geo or geo.get("dimensionality") != "2D"):
+        out.append(f"Z2 {where}: no altitude declared, ZMeta geo {geo}")
+    if alt and (geo if alt[0] == "alt_m" else features).get(alt[0]) != alt[1]:
+        out.append(f"Z2 {where}: declared altitude {exp['alt_state']} {alt[1]}, ZMeta geo {geo} features {features}")
+    if (features.get("center_freq_hz"), features.get("spl_db"), features.get("level_reference")) != (exp["hz"], exp["dbfs"], "DBFS"):
+        out.append(f"Z2 {where}: pitch and level in ZMeta {features}, source {exp['hz']} Hz {exp['dbfs']} dBFS")
+    record = payload["extensions"][EXTENSION]
+    if ts_ms(obs["event"]["ts"]) != ms(ctx["received_at"]) or "/time/observed_at" not in record.get("unknown", []):
+        out.append(f"Z2 {where}: the source sends no time; ZMeta ts {obs['event']['ts']}, record {record}")
+    if record.get("marking") != ctx["marking"]:
+        out.append(f"Z3 {where}: marking in ZMeta {record.get('marking')}, record marking {ctx['marking']}")
+    return out + classifications(where, obs, inferences, exp["classes"], exp["taxonomy"])
+
+
+def classifications(where, obs, inferences, classes, taxonomy):
+    """One ZMeta classification per class with a confidence, from the GATEWAY classifier."""
+    out = []
     f32 = lambda x: struct.unpack("<f", struct.pack("<f", x))[0]
-    want = [(label, c) for label, c in d["classes"] if c is not None]
+    want = [(label, c) for label, c in classes if c is not None]
     got = [(e["payload"]["claim"]["class"], e.get("confidence")) for e in inferences]
     if len(got) != len(want) or any(g[0] != w[0] or f32(g[1]) != f32(w[1]) for g, w in zip(got, want)):
         out.append(f"Z2 {where}: classifications in ZMeta {got}, classes with a confidence at the source {want}")
     for e in inferences:
         src, oid = e["source"], obs["event"]["event_id"]
         if (src["node_role"], src["producer"]) != ("GATEWAY", "detector-pidgin") or e["lineage"]["based_on"] != [oid] \
-                or e["payload"]["based_on"] != [oid] or e["payload"]["claim"].get("source_taxonomy") != "BSI Flex 335 v2.0":
+                or e["payload"]["based_on"] != [oid] or e["payload"]["claim"].get("source_taxonomy") != taxonomy:
             out.append(f"Z2 {where}: classification {e['event']['event_id']} source {src}, lineage {e['lineage']}, claim {e['payload']['claim']}")
     return out
 
