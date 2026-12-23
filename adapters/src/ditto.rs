@@ -16,8 +16,8 @@
 //! so a detail it cannot hold whole is refused with a reason, never cut. `<__pidgin>` becomes
 //! `r.__pidgin`, a JSON object: record ID, source, the record's marking, every field marking
 //! (keyed by pointer, so none can collide), the fields withheld at release, what the event
-//! cannot tell apart (unknown or absent), and an altitude or course not in the event's
-//! reference. Markings are carried as the envelope holds them, never changed.
+//! cannot tell apart (unknown or absent), how a detection is drawn, and an altitude or
+//! course not in the event's reference. Markings are carried as the envelope holds them, never changed.
 //!
 //! Ditto's references disagree on the unit of `b`, `n` and `o` (see [`TimeUnits`]), so the
 //! operator declares which reader the mesh runs; it is never assumed. A time the declared unit
@@ -221,9 +221,11 @@ fn from_event(env: &Envelope, xml: &str, target: &Target) -> Result<Value, Reaso
     for child in detail.map_or(&[][..], |d| &d.children[..]) {
         let path = format!("/event/detail/{}", child.name);
         if child.name == "__pidgin" {
-            // The altitude or course the event could not hold in its own reference.
+            // Every note the event could not hold (an altitude or course in another reference,
+            // how a detection is drawn), beside the provenance and markings already written
+            // and the whole times read above.
             for note in &child.children {
-                if matches!(note.name.as_str(), "altitude" | "course") {
+                if !matches!(note.name.as_str(), "marking" | "field_marking" | "time") {
                     record.insert(note.name.clone(), Value::Object(attributes(note)));
                 }
             }

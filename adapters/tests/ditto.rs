@@ -63,6 +63,16 @@ fn a_time_finer_than_tak_holds_is_kept_to_the_nanosecond() {
 }
 
 #[test]
+fn how_a_detection_is_drawn_is_carried() {
+    let v: serde_json::Value =
+        serde_json::from_slice(&read("fixtures/conformance/valid/detection-observation.json")).unwrap();
+    let env = pidgin_core::Envelope::from_value(&v, &registry()).expect("valid");
+    let doc = ditto::document(&env, &target(TimeUnits::Java)).expect("a circle at the range");
+    let display = &doc["document"]["r"]["__pidgin"]["display"];
+    assert_eq!((&display["length_m"], &display["length"]), (&json!("1500"), &json!("measured")), "{doc}");
+}
+
+#[test]
 fn a_partner_the_marking_does_not_name_gets_no_ditto_document() {
     let reg = registry();
     let egress = Egress::new("SYL", "RURITANIA", &reg).expect("SYL is a fictional partner");
