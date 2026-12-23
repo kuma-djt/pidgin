@@ -1,0 +1,210 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "f81fce45c3a4d8fab198d13b91f46ccce61ff2a9cb7bd9ca31be53513b6ba888",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "4f8c0caed455f9062debd22277a2c679532e4f71a28520bcbc473fcc6dc32f42",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7f01-a03f-99d196e20de1",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/21",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "21"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 36.8002068755173,
+            "lon_deg": -20.025563897354232
+          }
+        },
+        "detection": {
+          "modality": "radar",
+          "sensor": {
+            "id": "cat048:250/48",
+            "position": {
+              "lat_deg": 36.5,
+              "lon_deg": -20.25
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 120.0,
+              "reference": "MSL"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 30.9979248046875,
+            "reference": "true"
+          },
+          "range": {
+            "value_m": 38892.0
+          }
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            },
+            {
+              "step": "derive:space.position:range_bearing_to_position",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8RD6MFRgACAVABYLABU=",
+          "extensions": {
+            "/records/0/I020/RAB": 0,
+            "/records/0/I020/RDP": 0,
+            "/records/0/I020/SIM": 0,
+            "/records/0/I020/SPI": 0,
+            "/records/0/I020/TYP": 1,
+            "/records/0/I140/TOD": 5529600
+          }
+        }
+      }
+    },
+    {
+      "outcome": "quarantined",
+      "input_sha256": "aec407defe92fb2a1ae8f5de89c3fc40de8353079429e85b57d601de25907900",
+      "raw_b64": "8RD6MKjAASAWABbBABY=",
+      "reasons": [
+        {
+          "path": "/records/1/I140/TOD",
+          "code": "out_of_range",
+          "detail": "11059201 is more than 24 h after midnight"
+        }
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "684dfc8fce0eee67bca5de986ac084cb8bd31a075d520a39f55528700120a729",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-70d8-9bf0-181f664e7e89",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/23",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "23"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 36.82164768634909,
+            "lon_deg": -19.98999129197995
+          }
+        },
+        "detection": {
+          "modality": "radar",
+          "sensor": {
+            "id": "cat048:250/48",
+            "position": {
+              "lat_deg": 36.5,
+              "lon_deg": -20.25
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 120.0,
+              "reference": "MSL"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 32.9974365234375,
+            "reference": "true"
+          },
+          "range": {
+            "value_m": 42596.0
+          }
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            },
+            {
+              "step": "derive:space.position:range_bearing_to_position",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8RD6MFRgACAXABd3ABc=",
+          "extensions": {
+            "/records/2/I020/RAB": 0,
+            "/records/2/I020/RDP": 0,
+            "/records/2/I020/SIM": 0,
+            "/records/2/I020/SPI": 0,
+            "/records/2/I020/TYP": 1,
+            "/records/2/I140/TOD": 5529600
+          }
+        }
+      }
+    }
+  ]
+}

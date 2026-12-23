@@ -312,6 +312,24 @@ mod tests {
         assert_eq!(units(mavlink, b"\xfd\x40"), vec![b"\xfd\x40".as_slice()]);
     }
 
+    /// The fixtures are single data blocks written by libasterix (ci/cat048/fixtures.py), one of
+    /// them CAT034: a radar sends its north markers and target reports in the same datagram.
+    #[test]
+    fn a_datagram_of_asterix_data_blocks_comes_apart_block_by_block() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/adapters/cat048/in");
+        let blocks: Vec<Vec<u8>> = fs::read_dir(dir).unwrap().map(|e| fs::read(e.unwrap().path()).unwrap()).collect();
+        let datagram = blocks.concat();
+        let whole: Vec<&[u8]> = blocks.iter().map(Vec::as_slice).collect();
+        for id in ["cat048", "cat062"] {
+            assert_eq!(units(by_id(id).unwrap(), &datagram), whole);
+        }
+        // A length shorter than its own header, and a block cut short, reach the adapter whole.
+        let cat048 = by_id("cat048").unwrap();
+        for bad in [&b"\x30\x00\x02\x30\x00\x03"[..], b"\x30\x00\x09\xf0", b"\x30"] {
+            assert_eq!(units(cat048, bad), vec![bad]);
+        }
+    }
+
     /// A frame as MeshCore's ArduinoSerialInterface::writeFrame writes it: `>`, the length
     /// little-endian, the frame.
     fn frame(body: &[u8]) -> Vec<u8> {

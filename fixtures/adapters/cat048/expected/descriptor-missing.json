@@ -1,0 +1,18 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "60efa71a33a3e65ccd52a0363d12bdad70893caa7e8a07ca0a2ee46fbf901bdf",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "c7b5ca78b093b452e4a39e554cdc171f1e4e1fdd896048e5ec4e7ccb295a695d",
+      "raw_b64": "0PowVGAABQADjg==",
+      "reasons": [
+        {
+          "path": "/records/0/I020",
+          "code": "missing_required",
+          "detail": "I048/020 shall be present in every record"
+        }
+      ]
+    }
+  ]
+}

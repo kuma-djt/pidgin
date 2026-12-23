@@ -16,7 +16,7 @@ work=$(realpath "$3")
 flight=$(realpath "$4")
 geoid=$(realpath "$5")
 reg=spec/v0/examples/registry.fictional.json
-ctx=fixtures/adapters/context.json
+ctx=fixtures/adapters/context.sites.json
 
 # The CroatiaControlLtd/asterix CAT062 sample is GPL-2.0: fetched here, pinned by hash, never
 # committed. One ASTERIX data block per file, as the adapter reads them (CAT, LEN; Part 1).
@@ -81,14 +81,14 @@ settle() {
   wait "$listener" || true
 }
 
-# What tak_check.py expects of detections: air objects, detected out to 2000 m, a wedge with no
-# bearing error 10 degrees wide.
+# What tak_check.py expects of detections (SAPIENT, CAT048, KrakenSDR): air objects, detected out
+# to 2000 m, a wedge with no bearing error 10 degrees wide.
 detections="--detection-dimension air --detection-range 2000 --detection-fov 10"
 # OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
 ci/remoteid/fetch.sh "$work/opendroneid"
 export PIDGIN_ODID_READ="$work/opendroneid/read"
 
-feeds="adsb ais cat062 cot klv mavlink meshcore sapient krakensdr remoteid"
+feeds="adsb ais cat048 cat062 cot klv mavlink meshcore sapient krakensdr remoteid"
 for f in $feeds; do
   listen "sent-$f"
   tak "$f" $ctx > "$work/sent-$f.jsonl"

@@ -104,6 +104,42 @@ fn cat062_record_from_the_eurocontrol_item_layouts() {
     close(&env["space"]["course"]["value_deg"], 90.0);
 }
 
+/// ASTERIX CAT048 data block, one record: EUROCONTROL CAT048 specification, UAP and item
+/// layouts. The radar is SAC 250, SIC 48, declared at 36.5, -20.25 in the test context, and the
+/// target's position is GeographicLib's geodesic Direct from there, 37 040 m due east.
+#[test]
+fn cat048_record_from_the_eurocontrol_item_layouts() {
+    #[rustfmt::skip]
+    let src: Vec<u8> = vec![
+        48, 0x00, 24,           // CAT 048, LEN 24 octets
+        0b1111_0001,            // FSPEC: FRN 1 (010), 2 (140), 3 (020), 4 (040), FX
+        0b0001_0101,            //        FRN 11 (161), 13 (200), FX
+        0b0000_1000,            //        FRN 19 (110)
+        250, 48,                // I048/010 SAC 250, SIC 48
+        0x07, 0x08, 0x00,       // I048/140 3600 s * 128 = 460800
+        0b0010_0000,            // I048/020 TYP 1, single PSR detection
+        0x14, 0x00,             // I048/040 RHO 20 NM * 256 = 5120
+        0x40, 0x00,             //          THETA 90 deg = 2^14 LSB of 360/2^16 deg
+        0x00, 7,                // I048/161 track number 7
+        0x04, 0x00,             // I048/200 groundspeed 2^10 * 2^-14 = 1/16 NM/s
+        0x80, 0x00,             //          heading 180 deg
+        0x01, 0x90,             // I048/110 400 * 25 ft = 10000 ft
+    ];
+    let env = envelope("cat048", &src);
+
+    assert_eq!(env["identity"]["entity_id"], "cat048:250/48/7");
+    assert_eq!(env["detection"]["sensor"]["id"], "cat048:250/48");
+    close(&env["detection"]["bearing"]["azimuth_deg"], 90.0);
+    assert_eq!(env["detection"]["bearing"]["reference"], "true");
+    close(&env["detection"]["range"]["value_m"], 20.0 * 1852.0);
+    close(&env["space"]["position"]["lat_deg"], 36.499283675277965);
+    close(&env["space"]["position"]["lon_deg"], -19.836568617505286);
+    close(&env["space"]["altitude"]["value_m"], 10_000.0 * 0.3048);
+    assert_eq!(env["space"]["altitude"]["reference"], "MSL");
+    close(&env["space"]["speed_mps"], 1852.0 / 16.0);
+    close(&env["space"]["course"]["value_deg"], 180.0);
+}
+
 /// readsb aircraft.json (README-json.md): alt_geom in feet, gs in knots, track in degrees.
 #[test]
 fn adsb_aircraft_from_the_readsb_field_list() {

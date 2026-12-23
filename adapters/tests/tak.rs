@@ -158,6 +158,12 @@ fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
     let declared = Target { detection_dimension: Some(tak::Dimension::Air), detection_range_m: Some(800), ..TARGET };
     let located = serde_json::json!({"space": {"datum": "WGS84", "position": {"lat_deg": 21.31, "lon_deg": -157.89}}});
     assert!(event(located.clone(), TARGET).is_err(), "a located detection needs a declared dimension");
+    // A radar's own velocity goes with the target, as a track's does.
+    let mut moving = located.clone();
+    moving["space"]["course"] = serde_json::json!({"value_deg": 271.5, "reference": "true"});
+    moving["space"]["speed_mps"] = serde_json::json!(12.25);
+    let moving = event(moving, declared).unwrap();
+    assert!(moving.contains("<detail><track course='271.5' speed='12.25'/>"), "{moving}");
     assert!(event(located, declared).unwrap().contains("type='a-u-A'"));
     // The example's bearing is from the sensor's front, and its sensor has a true heading: a
     // wedge on the two added, said so.
@@ -206,4 +212,28 @@ fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
     let env = pidgin_core::Envelope::from_value(&v, &reg).expect("valid");
     let refused = tak::event(&env, TARGET).expect_err("an XML-unsafe uid is refused");
     assert_eq!(refused[0].path, "/identity/entity_id", "{refused:?}");
+}
+
+/// A radar target reaches TAK at the position its declared site gives; a report with no
+/// detection, or from a radar with no declared site, is refused with the reason.
+#[test]
+fn a_radar_target_needs_a_detection_and_a_declared_site() {
+    let reg = registry();
+    let egress = Egress::new("RUR", "RURITANIA", &reg).expect("fixture partner is valid");
+    let target = Target { detection_dimension: Some(tak::Dimension::Air), ..TARGET };
+    let unit = |file: &str| {
+        let src = read(&format!("fixtures/adapters/cat048/in/{file}.ast"));
+        match tak::unit(by_id("cat048").expect("adapter"), &src, &context(), &reg, &egress, target).remove(0) {
+            Sent::Sent { event, .. } => Ok(event),
+            Sent::Refused { reasons, .. } => Err(reasons[0].path.clone()),
+            other => panic!("{file}: {other:?}"),
+        }
+    };
+    let event = unit("track-moving").expect("sent");
+    for part in ["uid='cat048:250/48/77'", "<track course='", "<position derived='range_bearing_to_position'/>"] {
+        assert!(event.contains(part), "{part} in {event}");
+    }
+    assert_eq!(unit("track-end"), Err("/identity/kind".into()));
+    assert_eq!(unit("extrapolated"), Err("/identity/kind".into()));
+    assert_eq!(unit("radar-without-a-site"), Err("/detection/sensor/position".into()));
 }

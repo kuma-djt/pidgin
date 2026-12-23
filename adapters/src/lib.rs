@@ -15,8 +15,10 @@
 
 pub mod adsb;
 pub mod ais;
+mod asterix;
 pub mod bits;
 pub mod build;
+pub mod cat048;
 pub mod cat062;
 pub mod cot;
 pub mod derive;
@@ -31,6 +33,7 @@ pub mod proto;
 pub mod remoteid;
 pub mod roundtrip;
 pub mod sapient;
+pub mod sites;
 pub mod st0102;
 pub mod tak;
 pub mod time;
@@ -63,6 +66,9 @@ pub struct Context {
     /// How the operator's registry scheme writes MISB ST 0102 markings, for KLV packets that
     /// carry their own. Optional; without it those packets are quarantined.
     pub st0102: Option<st0102::Table>,
+    /// Where the operator says each fixed sensor stands, for feeds that never report it.
+    /// Optional; a sensor with no entry has no position.
+    pub sensor_sites: sites::Sites,
     /// Each MAVLink sender's clock, from the SYSTEM_TIME frames earlier in the feed. The
     /// transport reads every unit into it, in order, before decoding the unit; never configured.
     pub mavlink_clocks: mavlink::Clocks,
@@ -72,12 +78,14 @@ pub struct Context {
 }
 
 impl Context {
-    /// `{"received_at": {"s": .., "ns": ..} | {"$unknown": true}, "marking": {...}, "st0102": {...}}`,
-    /// `st0102` optional ([`st0102::Table`]).
+    /// `{"received_at": {"s": .., "ns": ..} | {"$unknown": true}, "marking": {...}, "st0102": {...},
+    /// "sensor_sites": {...}}`, the last two optional ([`st0102::Table`], [`sites::Sites`]).
     pub fn from_json(bytes: &[u8]) -> Result<Context, String> {
         let v: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         let obj = v.as_object().ok_or("context must be an object")?;
-        if let Some(k) = obj.keys().find(|k| !matches!(k.as_str(), "received_at" | "marking" | "st0102")) {
+        if let Some(k) =
+            obj.keys().find(|k| !matches!(k.as_str(), "received_at" | "marking" | "st0102" | "sensor_sites"))
+        {
             return Err(format!("context key {k:?} is not defined"));
         }
         let received_at = match obj.get("received_at") {
@@ -99,10 +107,15 @@ impl Context {
             None => None,
             Some(t) => Some(serde_json::from_value(t.clone()).map_err(|e| format!("st0102: {e}"))?),
         };
+        let sensor_sites = match obj.get("sensor_sites") {
+            None => sites::Sites::default(),
+            Some(s) => serde_json::from_value(s.clone()).map_err(|e| format!("sensor_sites: {e}"))?,
+        };
         Ok(Context {
             received_at,
             marking,
             st0102,
+            sensor_sites,
             mavlink_clocks: mavlink::Clocks::default(),
             sapient_nodes: sapient::Nodes::default(),
         })
@@ -159,6 +172,7 @@ pub fn all() -> &'static [&'static dyn Adapter] {
     &[
         &adsb::Adsb,
         &ais::Ais,
+        &cat048::Cat048,
         &cat062::Cat062,
         &cot::Cot,
         &klv::Klv,

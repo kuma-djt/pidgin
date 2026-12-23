@@ -13,7 +13,8 @@
 //!
 //! A detection (an `observation` with a `detection` group) becomes one of three events, by what
 //! it knows: a marker at the target when it has the target's position, reported or derived (the
-//! type's battle dimension from the operator, never inferred, the classes in `<remarks>`); else
+//! type's battle dimension from the operator, never inferred, a known course and speed in
+//! `<track>`, the classes in `<remarks>`); else
 //! a wedge from the sensor along a true bearing (ATAK's sensor marker with `<sensor azimuth fov
 //! range>`, as ATAK-CIV's `SensorDetailHandler` reads it, the width twice the bearing error or,
 //! with none, the operator's declared width); a bearing from the sensor's front counts as true
@@ -211,24 +212,7 @@ fn build_event(env: &Envelope, target: Target) -> Result<String, Reason> {
         })?;
     let (space, position) = target_point(env)?;
     let altitude = &space.altitude;
-    let mut detail = String::new();
-    let course = match &space.course {
-        Tri::Present(c) if c.reference == Tri::Present("true".into()) => Some(c.value_deg),
-        Tri::Present(_) | Tri::Unknown | Tri::Absent => None,
-    };
-    let speed = match space.speed_mps {
-        Tri::Present(v) => Some(v),
-        Tri::Unknown | Tri::Absent => None,
-    };
-    if course.is_some() || speed.is_some() {
-        detail.push_str("<track");
-        for (name, v) in [("course", course), ("speed", speed)] {
-            if let Some(v) = v {
-                detail.push_str(&format!(" {name}='{v}'"));
-            }
-        }
-        detail.push_str("/>");
-    }
+    let mut detail = track(space);
     let callsign = CALLSIGNS
         .iter()
         .find(|(s, _)| *s == env.source.system)
@@ -240,6 +224,23 @@ fn build_event(env: &Envelope, target: Target) -> Result<String, Reason> {
         detail.push_str(&format!("<contact callsign='{}'/>", escape(name)));
     }
     point_event(env, target, Point { cot_type, how, position, altitude, detail, pidgin: String::new() })
+}
+
+/// `<track course speed>`: a known course from true north and a known speed, or nothing.
+fn track(space: &Space) -> String {
+    let course = match &space.course {
+        Tri::Present(c) if c.reference == Tri::Present("true".into()) => Some(c.value_deg),
+        Tri::Present(_) | Tri::Unknown | Tri::Absent => None,
+    };
+    let speed = match space.speed_mps {
+        Tri::Present(v) => Some(v),
+        Tri::Unknown | Tri::Absent => None,
+    };
+    let attrs: String = [("course", course), ("speed", speed)]
+        .into_iter()
+        .filter_map(|(name, v)| v.map(|v| format!(" {name}='{v}'")))
+        .collect();
+    if attrs.is_empty() { attrs } else { format!("<track{attrs}/>") }
 }
 
 /// The record's own position and altitude, or why CoT cannot place it.
@@ -273,7 +274,8 @@ fn detection_event(env: &Envelope, d: &Detection, target: Target) -> Result<Stri
             .find_map(|h| h.step.strip_prefix("derive:space.position:"))
             .map(|t| format!("<position derived='{}'/>", escape(t)))
             .unwrap_or_default();
-        let point = Point { cot_type: &cot_type, how: UNKNOWN_HOW, position, altitude, detail: remarks(d)?, pidgin };
+        let detail = track(space) + &remarks(d)?;
+        let point = Point { cot_type: &cot_type, how: UNKNOWN_HOW, position, altitude, detail, pidgin };
         return point_event(env, target, point);
     }
     let sensor = match &d.sensor {

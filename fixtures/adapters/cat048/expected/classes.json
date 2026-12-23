@@ -1,0 +1,464 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "7e603140fe1cb2457449028b6451aca04576a5e7be91437ac34a96566238acbd",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "80f0bc61cc7b2cf800fe5e734ffef08d2c0d8804273d735728a7bf3c45bf6521",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-79f1-b934-6f13f930eadf",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/plot/5529600/1792/14564",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "plot/5529600/1792/14564"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 36.520196571856005,
+            "lon_deg": -20.107458327145387
+          }
+        },
+        "detection": {
+          "modality": "radar",
+          "sensor": {
+            "id": "cat048:250/48",
+            "position": {
+              "lat_deg": 36.5,
+              "lon_deg": -20.25
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 120.0,
+              "reference": "MSL"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 80.00244140625,
+            "reference": "true"
+          },
+          "range": {
+            "value_m": 12964.0
+          },
+          "classes": [
+            {
+              "label": "Birds",
+              "taxonomy": "ASTERIX CAT048"
+            }
+          ]
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            },
+            {
+              "step": "derive:space.position:range_bearing_to_position",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8QFE+jBUYAAgBwA45CcagAAL",
+          "extensions": {
+            "/records/0/I020/RAB": 0,
+            "/records/0/I020/RDP": 0,
+            "/records/0/I020/SIM": 0,
+            "/records/0/I020/SPI": 0,
+            "/records/0/I020/TYP": 1,
+            "/records/0/I030/codes": [
+              19,
+              13
+            ],
+            "/records/0/I120/CAL/CAL": 11,
+            "/records/0/I120/CAL/D": 0,
+            "/records/0/I140/TOD": 5529600
+          }
+        }
+      }
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "eb2aca00a855b5ccf755d847ef1cf74b54a04c42e1207a0ca61df179d07a26a4",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7342-b5e2-e74b5f75e985",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/plot/5529600/2048/14746",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "plot/5529600/2048/14746"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 36.520769492294086,
+            "lon_deg": -20.0866177425294
+          }
+        },
+        "detection": {
+          "modality": "radar",
+          "sensor": {
+            "id": "cat048:250/48",
+            "position": {
+              "lat_deg": 36.5,
+              "lon_deg": -20.25
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 120.0,
+              "reference": "MSL"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 81.002197265625,
+            "reference": "true"
+          },
+          "range": {
+            "value_m": 14816.0
+          },
+          "classes": [
+            {
+              "label": "Helicopter",
+              "taxonomy": "ASTERIX CAT048"
+            }
+          ]
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            },
+            {
+              "step": "derive:space.position:range_bearing_to_position",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8QFA+jBUYAAgCAA5mjA=",
+          "extensions": {
+            "/records/1/I020/RAB": 0,
+            "/records/1/I020/RDP": 0,
+            "/records/1/I020/SIM": 0,
+            "/records/1/I020/SPI": 0,
+            "/records/1/I020/TYP": 1,
+            "/records/1/I030/codes": [
+              24
+            ],
+            "/records/1/I140/TOD": 5529600
+          }
+        }
+      }
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "064ff0f54c0647c34da57f49d0352a54d5a3e7d18b7640309f9fc032def8b97c",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7169-9e03-938c07699194",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/plot/5529600/2304/14928",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "plot/5529600/2304/14928"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 36.52075708793611,
+            "lon_deg": -20.065715124538006
+          }
+        },
+        "detection": {
+          "modality": "radar",
+          "sensor": {
+            "id": "cat048:250/48",
+            "position": {
+              "lat_deg": 36.5,
+              "lon_deg": -20.25
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 120.0,
+              "reference": "MSL"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 82.001953125,
+            "reference": "true"
+          },
+          "range": {
+            "value_m": 16668.0
+          },
+          "classes": [
+            {
+              "label": "Plot potentially caused by Wind Turbine",
+              "taxonomy": "ASTERIX CAT048"
+            },
+            {
+              "label": "Fixed PSR plot",
+              "taxonomy": "ASTERIX CAT048"
+            }
+          ]
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            },
+            {
+              "step": "derive:space.position:range_bearing_to_position",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8QFA+jBUYAAgCQA6UC8O",
+          "extensions": {
+            "/records/2/I020/RAB": 0,
+            "/records/2/I020/RDP": 0,
+            "/records/2/I020/SIM": 0,
+            "/records/2/I020/SPI": 0,
+            "/records/2/I020/TYP": 1,
+            "/records/2/I030/codes": [
+              23,
+              7
+            ],
+            "/records/2/I140/TOD": 5529600
+          }
+        }
+      }
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "f67a30eaf7bdd8e76b5e5a09a7525bcefb8bcad94f491c62354ec6e3b5cf7d1a",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-74cd-833d-16e78824b1f9",
+        "source": {
+          "system": "cat048",
+          "schema_hash": "sha256:1adbae2f3c7d4dbefd453e0eb47b5e16a6af87f91f24b44e2367f545dc8c0305"
+        },
+        "mapping": {
+          "id": "cat048-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "cat048:250/48/9",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "cat048",
+              "native_id": "9"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 36.520157851896194,
+            "lon_deg": -20.044769764404872
+          }
+        },
+        "detection": {
+          "modality": "radar",
+          "sensor": {
+            "id": "cat048:250/48",
+            "position": {
+              "lat_deg": 36.5,
+              "lon_deg": -20.25
+            },
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 120.0,
+              "reference": "MSL"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 83.001708984375,
+            "reference": "true"
+          },
+          "range": {
+            "value_m": 18520.0
+          },
+          "classes": [
+            {
+              "label": "Simulated target report",
+              "taxonomy": "ASTERIX CAT048"
+            },
+            {
+              "label": "Test target report",
+              "taxonomy": "ASTERIX CAT048"
+            },
+            {
+              "label": "Report from field monitor (fixed transponder)",
+              "taxonomy": "ASTERIX CAT048"
+            },
+            {
+              "label": "Ghost target track",
+              "taxonomy": "ASTERIX CAT048"
+            }
+          ]
+        },
+        "provenance": {
+          "originator": "cat048:250/48",
+          "chain": [
+            {
+              "step": "decode:cat048",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            },
+            {
+              "step": "derive:space.position:range_bearing_to_position",
+              "mapping_hash": "sha256:1f4e98a0348488402edd12f628e2bec1e4a7c786b9c465f3796ad4d9d51b252f"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8RL6MFRgAFOACgA7BgAJQUA=",
+          "extensions": {
+            "/records/3/I020/ERR": 0,
+            "/records/3/I020/FOE_FRI": 0,
+            "/records/3/I020/ME": 0,
+            "/records/3/I020/MI": 0,
+            "/records/3/I020/RAB": 1,
+            "/records/3/I020/RDP": 0,
+            "/records/3/I020/SIM": 1,
+            "/records/3/I020/SPI": 0,
+            "/records/3/I020/TST": 1,
+            "/records/3/I020/TYP": 2,
+            "/records/3/I020/XPP": 0,
+            "/records/3/I140/TOD": 5529600,
+            "/records/3/I170/CDM": 0,
+            "/records/3/I170/CNF": 0,
+            "/records/3/I170/DOU": 0,
+            "/records/3/I170/GHO": 1,
+            "/records/3/I170/MAH": 0,
+            "/records/3/I170/RAD": 2,
+            "/records/3/I170/SUP": 0,
+            "/records/3/I170/TCC": 0,
+            "/records/3/I170/TRE": 0
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 61,
+    "fields_recovered": 61,
+    "differences": []
+  }
+}
