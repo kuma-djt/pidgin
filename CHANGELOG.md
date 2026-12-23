@@ -2,6 +2,10 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
+## Unreleased
+
+- **Drone Remote ID into TAK, ZMeta and Ditto.** The broadcast most drones must now send (ASTM F3411 / ASD-STAN EN 4709-002, as an Open Drone ID message pack) becomes a CoT event (`a-u-A`, uid `remoteid:<ID type>:<ID>`), a ZMeta observation or a Ditto document: the drone's ID, position, geodetic altitude, course, speed and time, checked against OpenDroneID's own decoder after the official TAK Server relays it. Single Bluetooth 4 messages, and packs with no ID or no position, are quarantined with the reason. See [docs/known-limits.md](docs/known-limits.md#drone-remote-id).
+
 ## v0.2.0
 
 Second alpha, still a pre-release. What's new since v0.1.0 (19 December) is below. Not fit for operational use, and not yet run on a physical Raspberry Pi: read [docs/known-limits.md](docs/known-limits.md) first. To try it on a Pi 5, follow [docs/pi-test.md](docs/pi-test.md).
