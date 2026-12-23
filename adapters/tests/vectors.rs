@@ -308,3 +308,89 @@ fn meshcore_refuses_to_encode_a_moved_position_under_the_old_signature() {
     let reasons = encode(&env).expect_err("moved position refused");
     assert_eq!(reasons[0].path, "/signature");
 }
+
+/// A Remote ID message pack from OpenDroneID's encoder (ci/remoteid/fixtures.c), its values worked
+/// by hand from the layouts in opendroneid.h. Header f2 19 02: pack (0xF), version 2, 25-byte
+/// messages, 2 of them. Location byte 1 is 0x22: airborne (2), east-west flag set, speed steps of
+/// 0.25; direction byte 35 + 180 = 215 degrees; speed byte 49 x 0.25 = 12.25 m/s; latitude bytes
+/// 9e fe eb ea, little-endian 0xeaebfe9e = -353632610 x 1e-7; geodetic altitude 3241 x 0.5 - 1000
+/// = 620.5 m; timestamp 10 tenths = 1.0 s past the hour, and the context's pack arrived
+/// 1797379201.5 s, 1.5 s past one.
+#[test]
+fn remoteid_pack_worked_by_hand_from_the_message_layout() {
+    let src = common::read("fixtures/adapters/remoteid/in/serial-in-flight.bin");
+    let env = envelope("remoteid", &src);
+    assert_eq!(env["identity"]["entity_id"], "remoteid:serial:1596F3ABC0000001");
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 1_797_379_201_u64, "ns": 0}));
+    close(&env["space"]["position"]["lat_deg"], -35.363261);
+    close(&env["space"]["position"]["lon_deg"], 149.16523);
+    close(&env["space"]["altitude"]["value_m"], 620.5);
+    assert_eq!(env["space"]["altitude"]["reference"], "HAE");
+    close(&env["space"]["course"]["value_deg"], 215.0);
+    close(&env["space"]["speed_mps"], 12.25);
+    let ext = &env["payload"]["extensions"];
+    assert_eq!(ext["/messages/1/location/direction"], 35);
+    assert_eq!(ext["/messages/1/location/ew_direction"], 1);
+    assert_eq!(ext["/messages/1/location/status"], 2, "airborne");
+}
+
+/// An edited envelope encodes as edited: the ID, the time and the speed written are the
+/// envelope's, never the source bytes kept in its extensions.
+#[test]
+fn remoteid_encodes_the_envelope_not_the_old_bytes() {
+    let src = common::read("fixtures/adapters/remoteid/in/serial-in-flight.bin");
+    let adapter = by_id("remoteid").expect("adapter");
+    let mut env = envelope("remoteid", &src);
+    let encode = |v: &Value| adapter.encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
+    assert_eq!(encode(&env).expect("unchanged encodes"), src);
+
+    env["identity"]["crosswalk"][0]["native_id"] = Value::from("1596F3ABC0000002");
+    env["identity"]["entity_id"] = Value::from("remoteid:serial:1596F3ABC0000002");
+    env["time"]["observed_at"] = serde_json::json!({"s": 1_797_379_201_u64, "ns": 300_000_000});
+    env["space"]["speed_mps"] = Value::from(80.25);
+    let back = envelope("remoteid", &encode(&env).expect("edited encodes"));
+    assert_eq!(back["identity"]["entity_id"], "remoteid:serial:1596F3ABC0000002");
+    assert_eq!(back["time"]["observed_at"], env["time"]["observed_at"]);
+    close(&back["space"]["speed_mps"], 80.25);
+
+    // Remote ID holds tenths of a second after the hour, no finer, and no hour of its own.
+    env["time"]["observed_at"] = serde_json::json!({"s": 1_797_379_201_u64, "ns": 350_000_000});
+    assert_eq!(encode(&env).expect_err("off the tenth")[0].path, "/time/observed_at");
+    env["time"]["observed_at"] = serde_json::json!({"s": 1_797_379_201_u64 - 7200, "ns": 0});
+    assert_eq!(encode(&env).expect_err("two hours back")[0].path, "/time/observed_at");
+}
+
+/// Review findings on PR 28: the Basic ID comes from the crosswalk entry of Remote ID itself,
+/// never another system's, and never one the pack would read as no ID; a pack that would lose its
+/// Location is refused; and a timestamp of 36000 (the full hour) comes back as 36000, not as
+/// the 0 that names the same instant.
+#[test]
+fn remoteid_keeps_its_own_id_and_an_hour_end_timestamp() {
+    let mut src = common::read("fixtures/adapters/remoteid/in/serial-in-flight.bin");
+    let adapter = by_id("remoteid").expect("adapter");
+    let encode = |v: &Value| adapter.encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
+
+    let mut env = envelope("remoteid", &src);
+    let own = env["identity"]["crosswalk"][0].clone();
+    env["identity"]["crosswalk"] = serde_json::json!([{"system": "cot", "native_id": "OTHER-ID"}, own]);
+    assert_eq!(encode(&env).expect("encodes"), src, "the cot entry is not the drone's serial");
+    env["identity"]["crosswalk"] = serde_json::json!([{"system": "cot", "native_id": "OTHER-ID"}]);
+    assert_eq!(encode(&env).expect_err("no remoteid entry")[0].path, "/identity/crosswalk");
+
+    // A binary ID of all zeros is no ID: the pack would not name the drone (Codex on PR 28).
+    let session = common::read("fixtures/adapters/remoteid/in/session-id-all-unknown.bin");
+    let mut env = envelope("remoteid", &session);
+    env["identity"]["crosswalk"][0]["native_id"] = Value::from("0".repeat(40));
+    assert_eq!(encode(&env).expect_err("all-zero ID")[0].path, "/identity/crosswalk");
+
+    // Without the Location's message metadata the pack would lose the position (Codex on PR 28).
+    let mut env = envelope("remoteid", &src);
+    env["payload"]["extensions"].as_object_mut().unwrap().remove("/messages/1/version");
+    assert_eq!(encode(&env).expect_err("no Location")[0].path, "/messages");
+
+    // Location timestamp bytes 21-22 of the second message: 36000 = 0x8ca0, little-endian.
+    src[3 + 25 + 21..3 + 25 + 23].copy_from_slice(&36_000u16.to_le_bytes());
+    let env = envelope("remoteid", &src);
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 1_797_379_200_u64, "ns": 0}));
+    assert_eq!(encode(&env).expect("encodes"), src);
+}

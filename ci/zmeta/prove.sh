@@ -28,7 +28,11 @@ zm() {
     --producer packet-analyzer-pidgin --platform-id pidgin-ci $(inputs "$1")
 }
 
-feeds="adsb ais cat062 cot mavlink meshcore"
+# OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
+ci/remoteid/fetch.sh "$work/opendroneid"
+export PIDGIN_ODID_READ="$work/opendroneid/read"
+
+feeds="adsb ais cat062 cot mavlink meshcore remoteid"
 for f in $feeds; do
   zm "$f" $ctx > "$work/sent-$f.jsonl"
   # Same output on a second run, byte for byte.

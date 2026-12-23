@@ -1,0 +1,119 @@
+{
+  "adapter": "remoteid",
+  "input_sha256": "c0216dabff26d3ad38e8091a5486a478d41828396639361f681f4b36a7dc5bc2",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "3d0543c06c05ab6ff1d073ebe40c8f7a712cc5c81e4a446d2bb72bd6c8d5b12d",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7196-adfb-7f7c656cdd89",
+        "source": {
+          "system": "remoteid",
+          "schema_hash": "sha256:ca8175b099b1929c0fa675e1f1e35da6e8048bfe175ca0be68f42bedff67dd67"
+        },
+        "mapping": {
+          "id": "remoteid-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "remoteid:serial:1596F3ABC0000001",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "remoteid",
+              "native_id": "1596F3ABC0000001"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379199,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -35.363261,
+            "lon_deg": 149.16523
+          },
+          "altitude": {
+            "value_m": 620.5,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 0.0,
+            "reference": "true"
+          },
+          "speed_mps": 80.25
+        },
+        "provenance": {
+          "originator": "remoteid:serial:1596F3ABC0000001",
+          "chain": [
+            {
+              "step": "decode:remoteid",
+              "mapping_hash": "sha256:b99e98bba2d47fbab5c1eeca068701cefa187486560e0aa4de542c5322d931f9"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8hkHAhExNTk2RjNBQkMwMDAwMDAxAAAAAAAAAAIhUlVSLU9QLTAwNDIAAAAAAAAAAAAAAAASIQAWA57+6+rMzuhYfQypDPgHW0OWjAIAIhAAEYEa3g6goaKjpKWmp6ipqqusra6vsDIAU3VydmV5IGZsaWdodCwgZmljdGlvbmFCBBj96+q4yehYAQAAAAAAABKADIEa3g4AUgBSVVJPUDAwMDAwMDAwNDIAAAAAAAAAAA==",
+          "extensions": {
+            "/messages/0/basic_id/id_type": 1,
+            "/messages/0/basic_id/ua_type": 1,
+            "/messages/0/basic_id/uas_id": "1596F3ABC0000001",
+            "/messages/0/version": 2,
+            "/messages/1/basic_id/id_type": 2,
+            "/messages/1/basic_id/ua_type": 1,
+            "/messages/1/basic_id/uas_id": "RUR-OP-0042",
+            "/messages/1/version": 2,
+            "/messages/2/location/altitude_baro": 3197,
+            "/messages/2/location/baro_accuracy": 4,
+            "/messages/2/location/direction": 0,
+            "/messages/2/location/ew_direction": 0,
+            "/messages/2/location/height": 2040,
+            "/messages/2/location/height_type": 0,
+            "/messages/2/location/horizontal_accuracy": 11,
+            "/messages/2/location/speed_accuracy": 3,
+            "/messages/2/location/speed_horizontal": 22,
+            "/messages/2/location/speed_multiplier": 1,
+            "/messages/2/location/speed_vertical": 3,
+            "/messages/2/location/status": 2,
+            "/messages/2/location/timestamp": 35990,
+            "/messages/2/location/timestamp_accuracy": 2,
+            "/messages/2/location/vertical_accuracy": 5,
+            "/messages/2/version": 2,
+            "/messages/3/auth": "100011811ade0ea0a1a2a3a4a5a6a7a8a9aaabacadaeafb0",
+            "/messages/3/version": 2,
+            "/messages/4/self_id": "0053757276657920666c696768742c2066696374696f6e61",
+            "/messages/4/version": 2,
+            "/messages/5/system": "0418fdebeab8c9e8580100000000000012800c811ade0e00",
+            "/messages/5/version": 2,
+            "/messages/6/operator_id": "005255524f50303030303030303034320000000000000000",
+            "/messages/6/version": 2,
+            "/version": 2
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 36,
+    "fields_recovered": 36,
+    "differences": []
+  }
+}

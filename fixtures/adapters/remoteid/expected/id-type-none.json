@@ -1,0 +1,18 @@
+{
+  "adapter": "remoteid",
+  "input_sha256": "ff3118aa0f06566546d13fd8de5c497ca074319d3ecd6cc2ad26b57ba5996d9f",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "ff3118aa0f06566546d13fd8de5c497ca074319d3ecd6cc2ad26b57ba5996d9f",
+      "raw_b64": "8hkCAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIiIzEDnv7r6szO6Fh9DKkM+AdbQwoAAgA=",
+      "reasons": [
+        {
+          "path": "/messages",
+          "code": "missing_required",
+          "detail": "no Basic ID of type 1 to 4 with an ID: the drone has no identity"
+        }
+      ]
+    }
+  ]
+}

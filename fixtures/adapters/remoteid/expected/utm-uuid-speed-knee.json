@@ -1,0 +1,111 @@
+{
+  "adapter": "remoteid",
+  "input_sha256": "01abfa63f656e645d10d2144b80a708173040357381394b29065af5a8989ff7d",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "88e978584ca30a63cf96ca24b948cde159182b5f8b02b198ccbf81e283cd95d4",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7cd1-ae92-d92c91cf4ef7",
+        "source": {
+          "system": "remoteid",
+          "schema_hash": "sha256:ca8175b099b1929c0fa675e1f1e35da6e8048bfe175ca0be68f42bedff67dd67"
+        },
+        "mapping": {
+          "id": "remoteid-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "remoteid:utm:8a3e510c742b4d19b602e59f316d88a700000000",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "remoteid",
+              "native_id": "8a3e510c742b4d19b602e59f316d88a700000000"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": -35.363261,
+            "lon_deg": 149.16523
+          },
+          "altitude": {
+            "value_m": -999.5,
+            "reference": "HAE"
+          },
+          "course": {
+            "value_deg": 359.0,
+            "reference": "true"
+          },
+          "speed_mps": 63.75
+        },
+        "provenance": {
+          "originator": "remoteid:utm:8a3e510c742b4d19b602e59f316d88a700000000",
+          "chain": [
+            {
+              "step": "decode:remoteid",
+              "mapping_hash": "sha256:b99e98bba2d47fbab5c1eeca068701cefa187486560e0aa4de542c5322d931f9"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/octet-stream",
+          "raw_b64": "8hkDAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI0ij5RDHQrTRm2AuWfMW2IpwAAAAAAAAASIrP/A57+6+rMzuhYfQwBAPgHW0MAAAIA",
+          "extensions": {
+            "/messages/0/basic_id/id_type": 0,
+            "/messages/0/basic_id/ua_type": 0,
+            "/messages/0/basic_id/uas_id": "0000000000000000000000000000000000000000",
+            "/messages/0/version": 2,
+            "/messages/1/basic_id/id_type": 3,
+            "/messages/1/basic_id/ua_type": 4,
+            "/messages/1/basic_id/uas_id": "8a3e510c742b4d19b602e59f316d88a700000000",
+            "/messages/1/version": 2,
+            "/messages/2/location/altitude_baro": 3197,
+            "/messages/2/location/baro_accuracy": 4,
+            "/messages/2/location/direction": 179,
+            "/messages/2/location/ew_direction": 1,
+            "/messages/2/location/height": 2040,
+            "/messages/2/location/height_type": 0,
+            "/messages/2/location/horizontal_accuracy": 11,
+            "/messages/2/location/speed_accuracy": 3,
+            "/messages/2/location/speed_horizontal": 255,
+            "/messages/2/location/speed_multiplier": 0,
+            "/messages/2/location/speed_vertical": 3,
+            "/messages/2/location/status": 2,
+            "/messages/2/location/timestamp": 0,
+            "/messages/2/location/timestamp_accuracy": 2,
+            "/messages/2/location/vertical_accuracy": 5,
+            "/messages/2/version": 2,
+            "/version": 2
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 28,
+    "fields_recovered": 28,
+    "differences": []
+  }
+}

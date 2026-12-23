@@ -25,6 +25,7 @@ pub mod geoid;
 pub mod klv;
 pub mod mavlink;
 pub mod meshcore;
+pub mod remoteid;
 pub mod roundtrip;
 pub mod st0102;
 pub mod tak;
@@ -135,7 +136,16 @@ pub trait Adapter: Sync {
 
 /// Every adapter this crate ships, sorted by id.
 pub fn all() -> &'static [&'static dyn Adapter] {
-    &[&adsb::Adsb, &ais::Ais, &cat062::Cat062, &cot::Cot, &klv::Klv, &mavlink::Mavlink, &meshcore::Meshcore]
+    &[
+        &adsb::Adsb,
+        &ais::Ais,
+        &cat062::Cat062,
+        &cot::Cot,
+        &klv::Klv,
+        &mavlink::Mavlink,
+        &meshcore::Meshcore,
+        &remoteid::Remoteid,
+    ]
 }
 
 pub fn by_id(id: &str) -> Option<&'static dyn Adapter> {

@@ -23,12 +23,12 @@ inputs() {
   esac
 }
 outputs=()
-for f in adsb ais cat062 cot klv mavlink meshcore; do
+for f in adsb ais cat062 cot klv mavlink meshcore remoteid; do
   "$tak" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
     --msl-geoid egm96 $(inputs "$f") > "$work/cot-$f.jsonl"
   outputs+=("cot=$work/cot-$f.jsonl")
 done
-for f in adsb ais cat062 cot mavlink meshcore; do
+for f in adsb ais cat062 cot mavlink meshcore remoteid; do
   "$zmeta" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA \
     --producer packet-analyzer-pidgin --platform-id pidgin-ci $(inputs "$f") > "$work/zmeta-$f.jsonl"
   outputs+=("zmeta=$work/zmeta-$f.jsonl")

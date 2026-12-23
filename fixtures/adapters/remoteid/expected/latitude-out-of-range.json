@@ -1,0 +1,18 @@
+{
+  "adapter": "remoteid",
+  "input_sha256": "e797f27f034e2ff38c53f80c0648488cfb42f4fb0cfd261ece0c6919b9d02fc1",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "e797f27f034e2ff38c53f80c0648488cfb42f4fb0cfd261ece0c6919b9d02fc1",
+      "raw_b64": "8hkCAhIxNTk2RjNBQkMwMDAwMDAxAAAAAAAAABIiIzEDgNmfOMzO6Fh9DKkM+AdbQwoAAgA=",
+      "reasons": [
+        {
+          "path": "/messages/1/location/lat",
+          "code": "out_of_range",
+          "detail": "950000000 is beyond 90 degrees"
+        }
+      ]
+    }
+  ]
+}
