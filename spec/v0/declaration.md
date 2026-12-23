@@ -18,7 +18,7 @@ A model may propose a declaration at design time. That proposal is untrusted inp
     "public_spec": {"title": "...", "url": "https://..."},
     "schema_hash": "sha256:<64 hex>"
   },
-  "target": {"spec_version": "0.2.0"},
+  "target": {"spec_version": "0.2.0" or "0.3.0"},
   "default_marking": { marking block },
   "fields": [ Field, ... ],
   "passthrough": ["/source/pointer", ...]
@@ -55,6 +55,15 @@ A declaration missing a required reading fails to parse. Units, datum and refere
 | `uncertainty.cep` | `unit`: `m`, `ft`, `nmi` |
 | `uncertainty.confidence` | `scale`: `unit_interval`, `percent` |
 | `uncertainty.stale`, `provenance.originator` | none |
+| `detection.modality`, `detection.sensor.id`, `detection.classes`, `detection.classifier` | none (spec 0.3.0) |
+| `detection.sensor.position` | as `space.position` |
+| `detection.sensor.altitude` | as `space.altitude` |
+| `detection.sensor.heading` | as `space.course` |
+| `detection.bearing` | `angle_unit`: `deg`, `rad`; `reference`: `true`, `magnetic`, `grid`, `sensor`, `unknown` |
+| `detection.elevation`, `detection.bearing_error` | `angle_unit`: `deg`, `rad` |
+| `detection.range`, `detection.range_error` | `unit`: `m`, `km`, `ft`, `nmi` |
+| `detection.signal.frequency` | `unit`: `Hz` |
+| `detection.signal.level` | `reference`: `dBm`, `dBFS`, `dB_SPL_20uPa`, `dB_re_1uPa`, `relative`, `unknown` |
 
 A reading key not listed for the target is an error.
 
@@ -68,6 +77,7 @@ A reading key not listed for the target is an error.
 | `split` | `separator` (non-empty), `index` (0 or more) | |
 | `join` | `separator` | Needs two or more `source` pointers. |
 | `lookup` | `table`: object of string to string, non-empty | Keys not in the table quarantine the field; there is no default. |
+| `range_bearing_to_position` | none | Target `space.position` only (spec 0.3.0). The target's position from the sensor's position, a bearing from true north and a range: the direct geodesic on the WGS 84 ellipsoid, with the ground distance `range * cos(elevation)` when an elevation is given and the range itself when not. The record keeps the sensor position, bearing and range it came from, and its provenance chain gains a hop `derive:space.position:range_bearing_to_position`. A bearing from any other north, or a sensor with no position, leaves `space.position` out. |
 
 No other operation exists. There is no way to run arbitrary code.
 

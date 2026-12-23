@@ -40,6 +40,19 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Only what the companion radio passes on.** The firmware hands the host a heard packet only when it fits its 176-byte serial frame with three bytes of signal data, so an advertisement over 173 bytes (one that has crossed many repeaters on wide path hashes) never reaches Pidgin.
 - **Tested on a pseudo-terminal, not a radio.** CI plays the companion's serial stream from MeshCore's source; no real radio has been read yet. The Windows serial path (`mode`, `\\.\COM3`) is not run in CI at all.
 
+## SAPIENT and other detections
+
+- **Decimal degrees and metres only.** A SAPIENT detection in radians, kilometres or UTM is quarantined, never converted. Dstl's own sample detection report is in UTM, so it is quarantined.
+- **x is longitude.** SAPIENT's `location.proto` defines x as longitude and y as latitude. Dstl's test harness sample puts a latitude in x; a feed that does the same would land in the wrong place. The declaration records this as a hypothesis.
+- **The time is when the node sent the message.** A SAPIENT message's timestamp is its send time, not when the sensor detected the object.
+- **No signal values.** SAPIENT names no units for its signal fields, so they are carried but not mapped. ZMeta's RF and acoustic observations need a frequency and a level, so SAPIENT RF and acoustic detections are refused for ZMeta; only camera detections reach it. ZMeta has no radar observation, so radar goes to TAK only.
+- **Sensor state comes from earlier messages.** A node's modality and position come from its registration and status reports earlier in the same feed. A detection from a node not yet heard from has an unknown modality and no sensor position, so TAK can draw it only if it carries the target's own location.
+- **What you declare.** A located detection reaches TAK only with `--detection-dimension`, since Pidgin never reads "UAV" as air. A wedge or circle with no measured range needs `--detection-range`, and that length is for display only.
+- **CoT times stop at the microsecond.** TAK's Python readers (takproto, PyTAK) parse no finer, so a finer time (SAPIENT's are to the 100 ns) is cut toward the past in the event, and `<__pidgin><time>` gives it in full.
+- **Computed positions are flat.** A radar target's position computed from range and bearing has no altitude.
+- **Not yet seen on a device.** CI checks that TAK Server relays the sensor wedges and range circles unchanged, as ATAK-CIV's source reads them. Nobody has looked at how ATAK draws them yet. ATAK rounds a wedge's azimuth, width and length to whole numbers.
+- **Classifications in ZMeta go as a gateway.** ZMeta's reference policy lets only certain producers classify, so classifications are sent as node role `GATEWAY` from producer `detector-pidgin` until ZMeta's policy names Pidgin.
+
 ## The edge filter
 
 - **Only what Pidgin maps passes.** `pidgin-filter` checks a message by translating it, so a message Pidgin has no mapping for is blocked as not mapped, however well formed. On MAVLink only GLOBAL_POSITION_INT passes; heartbeats, attitude and commands are blocked. Do not put it on a control link.
@@ -65,4 +78,4 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV, MeshCore, Remote ID). Pointing Pidgin at a feed it has no adapter for does not work yet.
 - **No Lattice or Maven output yet.** TAK (CoT) is the only target that sends.
 - **Semantic checks are planned, not built.** Units, datum and references are declared per adapter; the checks that test a declaration against physics are not in the runtime yet.
-- **The spec is a draft** (envelope 0.2.0) and may change before 1.0.
+- **The spec is a draft** (envelope 0.3.0) and may change before 1.0.

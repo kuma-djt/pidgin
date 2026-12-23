@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "9b794f1238924ff9314bc91917dc9ad9d550ad4a9afd47e043a7d6440e6012f9",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "9b794f1238924ff9314bc91917dc9ad9d550ad4a9afd47e043a7d6440e6012f9",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiMkoKGjAxSkZYMDAwMDAwMDAwMDAwMDAwMDAwMFMxEAEYASoHRGVmYXVsdDofCc3MzMzMvGPAEc3MzMzMTDVAGQAAAAAAAChAOAFAAQ==",
+      "reasons": [
+        {
+          "path": "/status_report",
+          "code": "not_allowed_value",
+          "detail": "a status_report is read as node state before decoding, never a record"
+        }
+      ]
+    }
+  ]
+}

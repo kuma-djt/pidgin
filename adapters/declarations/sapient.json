@@ -1,0 +1,292 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "sapient-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "sapient",
+    "format": "BSI Flex 335 v2.0 SapientMessage carrying a DetectionReport, protobuf wire format, one message per unit without its TCP length prefix",
+    "public_spec": {
+      "title": "BSI Flex 335 v2.0 DetectionReport (detection_report.proto), Dstl SAPIENT-Proto-Files",
+      "url": "https://github.com/dstl/SAPIENT-Proto-Files/blob/244a741c13bcee628f84944aef91e4a66854bd7d/bsi_flex_335_v2_0/detection_report.proto"
+    },
+    "schema_hash": "sha256:98102328aaff09fb1eb9ab819303e5ff2e6aa856662cc8ee92cc45ad059de79a"
+  },
+  "target": {
+    "spec_version": "0.3.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "time.observed_at",
+      "source": [
+        "/timestamp/seconds",
+        "/timestamp/nanos"
+      ],
+      "declared": {
+        "epoch_unit": "s",
+        "zone": "UTC"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "provenance.originator",
+      "source": [
+        "/node_id"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/detection_report/object_id"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.elevation",
+      "source": [
+        "/detection_report/range_bearing/elevation"
+      ],
+      "declared": {
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.bearing",
+      "source": [
+        "/detection_report/range_bearing/azimuth",
+        "/detection_report/range_bearing/datum"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "unknown"
+      },
+      "transforms": [
+        {
+          "op": "lookup",
+          "table": {
+            "RANGE_BEARING_DATUM_TRUE": "true",
+            "RANGE_BEARING_DATUM_MAGNETIC": "magnetic",
+            "RANGE_BEARING_DATUM_GRID": "grid",
+            "RANGE_BEARING_DATUM_PLATFORM": "sensor",
+            "RANGE_BEARING_DATUM_UNSPECIFIED": "unknown"
+          }
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.range",
+      "source": [
+        "/detection_report/range_bearing/range"
+      ],
+      "declared": {
+        "unit": "m"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.bearing_error",
+      "source": [
+        "/detection_report/range_bearing/azimuth_error"
+      ],
+      "declared": {
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.range_error",
+      "source": [
+        "/detection_report/range_bearing/range_error"
+      ],
+      "declared": {
+        "unit": "m"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": [
+        "/detection_report/location/x",
+        "/detection_report/location/y"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lon_lat",
+        "angle_unit": "deg"
+      },
+      "transforms": [
+        {
+          "op": "range_bearing_to_position"
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "lat_lon",
+          "reading": {
+            "datum": "WGS84",
+            "axis_order": "lat_lon",
+            "angle_unit": "deg"
+          },
+          "basis": "Dstl's own test-harness sample (Default.DetectionReport.json) puts 51.17 in x and -1.82 in y, a latitude first; location.proto says x is normally longitude",
+          "proposed_by": "person"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": [
+        "/detection_report/location/z"
+      ],
+      "declared": {
+        "unit": "m",
+        "reference": "unknown"
+      },
+      "transforms": [
+        {
+          "op": "lookup",
+          "table": {
+            "LOCATION_DATUM_WGS84_E": "HAE",
+            "LOCATION_DATUM_WGS84_G": "MSL",
+            "LOCATION_DATUM_UNSPECIFIED": "unknown"
+          }
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "uncertainty.confidence",
+      "source": [
+        "/detection_report/detection_confidence"
+      ],
+      "declared": {
+        "scale": "unit_interval"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "detection.classes",
+      "source": [
+        "/detection_report/classification/*/type",
+        "/detection_report/classification/*/confidence"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/destination_id",
+    "/additional_information",
+    "/detection_report/report_id",
+    "/detection_report/task_id",
+    "/detection_report/state",
+    "/detection_report/range_bearing/elevation_error",
+    "/detection_report/location/x_error",
+    "/detection_report/location/y_error",
+    "/detection_report/location/z_error",
+    "/detection_report/location/datum",
+    "/detection_report/location/utm_zone",
+    "/detection_report/track_info/*/type",
+    "/detection_report/track_info/*/value",
+    "/detection_report/track_info/*/error",
+    "/detection_report/prediction_location/range_bearing/elevation",
+    "/detection_report/prediction_location/range_bearing/azimuth",
+    "/detection_report/prediction_location/range_bearing/range",
+    "/detection_report/prediction_location/range_bearing/elevation_error",
+    "/detection_report/prediction_location/range_bearing/azimuth_error",
+    "/detection_report/prediction_location/range_bearing/range_error",
+    "/detection_report/prediction_location/range_bearing/coordinate_system",
+    "/detection_report/prediction_location/range_bearing/datum",
+    "/detection_report/prediction_location/location/x",
+    "/detection_report/prediction_location/location/y",
+    "/detection_report/prediction_location/location/z",
+    "/detection_report/prediction_location/location/x_error",
+    "/detection_report/prediction_location/location/y_error",
+    "/detection_report/prediction_location/location/z_error",
+    "/detection_report/prediction_location/location/coordinate_system",
+    "/detection_report/prediction_location/location/datum",
+    "/detection_report/prediction_location/location/utm_zone",
+    "/detection_report/prediction_location/predicted_timestamp/seconds",
+    "/detection_report/prediction_location/predicted_timestamp/nanos",
+    "/detection_report/object_info/*/type",
+    "/detection_report/object_info/*/value",
+    "/detection_report/object_info/*/error",
+    "/detection_report/classification/*/sub_class/*/type",
+    "/detection_report/classification/*/sub_class/*/confidence",
+    "/detection_report/classification/*/sub_class/*/level",
+    "/detection_report/classification/*/sub_class/*/sub_class/*/type",
+    "/detection_report/classification/*/sub_class/*/sub_class/*/confidence",
+    "/detection_report/classification/*/sub_class/*/sub_class/*/level",
+    "/detection_report/behaviour/*/type",
+    "/detection_report/behaviour/*/confidence",
+    "/detection_report/associated_file/*/type",
+    "/detection_report/associated_file/*/url",
+    "/detection_report/signal/*/amplitude",
+    "/detection_report/signal/*/start_frequency",
+    "/detection_report/signal/*/centre_frequency",
+    "/detection_report/signal/*/stop_frequency",
+    "/detection_report/signal/*/pulse_duration",
+    "/detection_report/associated_detection/*/timestamp/seconds",
+    "/detection_report/associated_detection/*/timestamp/nanos",
+    "/detection_report/associated_detection/*/node_id",
+    "/detection_report/associated_detection/*/object_id",
+    "/detection_report/associated_detection/*/association_type",
+    "/detection_report/derived_detection/*/timestamp/seconds",
+    "/detection_report/derived_detection/*/timestamp/nanos",
+    "/detection_report/derived_detection/*/node_id",
+    "/detection_report/derived_detection/*/object_id",
+    "/detection_report/enu_velocity/east_rate",
+    "/detection_report/enu_velocity/north_rate",
+    "/detection_report/enu_velocity/up_rate",
+    "/detection_report/enu_velocity/east_rate_error",
+    "/detection_report/enu_velocity/north_rate_error",
+    "/detection_report/enu_velocity/up_rate_error",
+    "/detection_report/colour",
+    "/detection_report/id"
+  ]
+}

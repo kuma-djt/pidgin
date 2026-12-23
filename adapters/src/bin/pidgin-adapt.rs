@@ -78,7 +78,7 @@ fn listen(adapter: &dyn Adapter, addr: &str, mut ctx: Context, reg: &Registry) -
         if let Some((at, from, bytes)) = feed.next()? {
             ctx.received_at = Tri::Present(at);
             for unit in units(adapter, &bytes) {
-                ctx.mavlink_clocks.read(unit);
+                ctx.read(unit);
                 print(&from, &run(adapter, unit, &ctx, reg))?;
             }
         }
@@ -92,7 +92,7 @@ fn files(adapter: &dyn Adapter, paths: &[String], mut ctx: Context, reg: &Regist
         (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
     for file in files {
         let (name, bytes) = file?;
-        ctx.mavlink_clocks.read(&bytes);
+        ctx.read(&bytes);
         let report = run(adapter, &bytes, &ctx, reg);
         let bad = report.outcomes.iter().filter(|o| !o.is_accepted()).count();
         units_quarantined += bad;

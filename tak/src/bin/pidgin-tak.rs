@@ -1,5 +1,5 @@
 //! `pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id>
-//!  --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem>
+//!  --stale-after <seconds> [--msl-geoid egm96] [--detection-dimension air|ground|sea-surface|subsurface|space] [--detection-range <metres>] [--send <host:port> --server-name <name> --ca <pem>
 //!  --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]`
 //!
 //! Runs every input through ingest, release toward one partner, and the TAK mapping
@@ -44,7 +44,7 @@ use std::time::Duration;
 
 use pidgin_adapters::bits::hex;
 use pidgin_adapters::geoid::Geoid;
-use pidgin_adapters::tak::{self, Sent, Target};
+use pidgin_adapters::tak::{self, Dimension, Sent, Target};
 use pidgin_adapters::{Adapter, Context, by_id};
 use pidgin_core::{Egress, Registry, Tri};
 use rustls::pki_types::pem::PemObject;
@@ -66,6 +66,8 @@ const NAMES: &[&str] = &[
     "--scheme",
     "--stale-after",
     "--msl-geoid",
+    "--detection-dimension",
+    "--detection-range",
     "--send",
     "--server-name",
     "--ca",
@@ -109,7 +111,17 @@ fn run() -> Result<(), String> {
         Some(name) => Some(Geoid::from_name(name).ok_or("--msl-geoid: the geoid Pidgin knows is egm96")?),
         None => None,
     };
-    let target = Target { stale_after_s, msl_geoid };
+    let detection_dimension = match flags.get("--detection-dimension") {
+        Some(name) => {
+            Some(Dimension::parse(name).ok_or(format!("--detection-dimension: one of {}", Dimension::NAMES))?)
+        }
+        None => None,
+    };
+    let detection_range_m = match flags.get("--detection-range") {
+        Some(m) => Some(m.parse().map_err(|_| "--detection-range must be whole metres")?),
+        None => None,
+    };
+    let target = Target { stale_after_s, msl_geoid, detection_dimension, detection_range_m };
     let mut server = match flags.get("--send") {
         Some(addr) => Some(connect(addr, need("--server-name")?, need("--ca")?, need("--cert")?, need("--key")?)?),
         None => None,
@@ -120,7 +132,7 @@ fn run() -> Result<(), String> {
         (None, false) => {
             let (mut ctx, mut counts) = (ctx, BTreeMap::<&str, usize>::new());
             for (name, bytes) in inputs::read_each(&paths)?.collect::<Result<Vec<_>, _>>()? {
-                ctx.mavlink_clocks.read(&bytes);
+                ctx.read(&bytes);
                 feed.unit(json!({"input": name}), &bytes, &ctx, &mut counts, server.as_mut())?;
             }
             if let Some(server) = server {
@@ -178,7 +190,7 @@ impl Feed<'_> {
             if let Some((at, from, bytes)) = feed.next()? {
                 ctx.received_at = Tri::Present(at);
                 for unit in units(self.adapter, &bytes) {
-                    ctx.mavlink_clocks.read(unit);
+                    ctx.read(unit);
                     let line = json!({"input": from, "received_at": at, "hex": hex(unit)});
                     self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
                 }

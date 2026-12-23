@@ -689,6 +689,8 @@ impl Adapter for Remoteid {
             valid_until: Tri::Absent,
             space: Tri::Present(space),
             uncertainty: Tri::Absent,
+            detection: Tri::Absent,
+            derived: vec![],
             originator: Tri::Present(entity),
             extensions: ext,
         };

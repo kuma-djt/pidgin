@@ -1,0 +1,153 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "67d22a7fa6d1063cc218a26b412c75be092508d3784d06e634a570a5f700ad33",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "f7820a5aa3dd29a444856a2f829b50c7ba68706770530b7873a2f14db9923eac",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7972-ac34-75bb263925ef",
+        "source": {
+          "system": "sapient",
+          "schema_hash": "sha256:98102328aaff09fb1eb9ab819303e5ff2e6aa856662cc8ee92cc45ad059de79a"
+        },
+        "mapping": {
+          "id": "sapient-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "sapient:a8654cdf-4328-47de-81fa-c495589e30c9:01GGYFBAXH4VYRQYEX7S3XGK3H",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "sapient",
+              "native_id": "01GGYFBAXH4VYRQYEX7S3XGK3H"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1688733857,
+            "ns": 27638700
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 51.1739726374,
+            "lon_deg": -1.82237671048
+          },
+          "altitude": {
+            "value_m": 788.0,
+            "reference": "HAE"
+          }
+        },
+        "uncertainty": {
+          "confidence": 0.99
+        },
+        "detection": {
+          "modality": {
+            "$unknown": true
+          },
+          "sensor": {
+            "id": "a8654cdf-4328-47de-81fa-c495589e30c9"
+          },
+          "classes": [
+            {
+              "label": "Human",
+              "taxonomy": "BSI Flex 335 v2.0",
+              "confidence": 0.8
+            }
+          ]
+        },
+        "provenance": {
+          "originator": "sapient:a8654cdf-4328-47de-81fa-c495589e30c9",
+          "chain": [
+            {
+              "step": "decode:sapient",
+              "mapping_hash": "sha256:091130e9357961f29b7a505e34e216c5db441a5752d5ac9bd2e56da86ca02210"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/x-protobuf; proto=sapient_msg.bsi_flex_335_v2_0.SapientMessage",
+          "raw_b64": "CgsIoZGgpQYQrPeWDRIkYTg2NTRjZGYtNDMyOC00N2RlLTgxZmEtYzQ5NTU4OWUzMGM5GiRhODY1NGNkZi00MzI4LTQ3ZGUtODFmYS1jNDk1NTg5ZTMwYzE6gwUKGjAxR0dZRkJBWEdERzdBR0FIUlo2WFNOWTEyEhowMUdHWUZCQVhINFZZUlFZRVg3UzNYR0szSBoaMDFHR1lGQkFYSE5WOUROME43NERGWDI5NTIiCVRlc3RTdGF0ZTI6Cf4OSHt0KP2/ERQEQrxElklAGQAAAAAAoIhAIQAAAAAAABRAKQAAAAAAABRAMQAAAAAAABRAOAFAAT2kcH0/QhwKClRlc3RPYmplY3QSCVRlc3RWYWx1ZR1mZqY/Sk4SPwkUBEK8RJZJQBH+Dkh7dCj9vxkAAAAAAKCIQCEAAAAAAAAUQCkAAAAAAAAUQDEAAAAAAAAUQDgFQAFKAzMwVRoLCKGRoKUGEKz3lg1SDwoDQUJDEgNBQkMdMzOzP1obCgVIdW1hbhXNzEw/Gg0KBE1hbGUVmpkZPxgBYhAKCWxvaXRlcmluZxWamRk/ahcKA1VSTBIQVGhlUGF0aFRvVGhlRmlsZXIZDQAAgD8VAAAAQB0AAEBAJQAAgEAtAACgQHpRCgsIoZGgpQYQrPeWDRIkYTg2NTRjZGYtNDMyOC00N2RlLTgxZmEtYzQ5NTU4OWUzMGM5GhowMUg0UjYzRDdOVk44NDQ0WjVNNzdXRUJZMiACggFPCgsIoZGgpQYQrPeWDRIkYTg2NTRjZGYtNDMyOC00N2RlLTgxZmEtYzQ5NTU4OWUzMGM5GhowMUg0UjYzRDdOVk44NDQ0WjVNNzdXRUJZMpoBNgkAAAAAAADwPxEAAAAAAAAAQBkAAAAAAAAIQCEAAAAAAAAQQCkAAAAAAAAUQDEAAAAAAAAYQLIBA1JlZLoBGjAxSDRSNjNEN05WTjg0NDRaNU03N1dFQlkz",
+          "extensions": {
+            "/destination_id": "a8654cdf-4328-47de-81fa-c495589e30c1",
+            "/detection_report/associated_detection/0/association_type": "ASSOCIATION_RELATION_PARENT",
+            "/detection_report/associated_detection/0/node_id": "a8654cdf-4328-47de-81fa-c495589e30c9",
+            "/detection_report/associated_detection/0/object_id": "01H4R63D7NVN8444Z5M77WEBY2",
+            "/detection_report/associated_detection/0/timestamp/nanos": 27638700,
+            "/detection_report/associated_detection/0/timestamp/seconds": 1688733857,
+            "/detection_report/associated_file/0/type": "URL",
+            "/detection_report/associated_file/0/url": "ThePathToTheFile",
+            "/detection_report/behaviour/0/confidence": 0.6,
+            "/detection_report/behaviour/0/type": "loitering",
+            "/detection_report/classification/0/sub_class/0/confidence": 0.6,
+            "/detection_report/classification/0/sub_class/0/level": 1,
+            "/detection_report/classification/0/sub_class/0/type": "Male",
+            "/detection_report/colour": "Red",
+            "/detection_report/derived_detection/0/node_id": "a8654cdf-4328-47de-81fa-c495589e30c9",
+            "/detection_report/derived_detection/0/object_id": "01H4R63D7NVN8444Z5M77WEBY2",
+            "/detection_report/derived_detection/0/timestamp/nanos": 27638700,
+            "/detection_report/derived_detection/0/timestamp/seconds": 1688733857,
+            "/detection_report/enu_velocity/east_rate": 1,
+            "/detection_report/enu_velocity/east_rate_error": 4,
+            "/detection_report/enu_velocity/north_rate": 2,
+            "/detection_report/enu_velocity/north_rate_error": 5,
+            "/detection_report/enu_velocity/up_rate": 3,
+            "/detection_report/enu_velocity/up_rate_error": 6,
+            "/detection_report/id": "01H4R63D7NVN8444Z5M77WEBY3",
+            "/detection_report/location/datum": "LOCATION_DATUM_WGS84_E",
+            "/detection_report/location/x_error": 5,
+            "/detection_report/location/y_error": 5,
+            "/detection_report/location/z_error": 5,
+            "/detection_report/object_info/0/error": 1.4,
+            "/detection_report/object_info/0/type": "ABC",
+            "/detection_report/object_info/0/value": "ABC",
+            "/detection_report/prediction_location/location/coordinate_system": "LOCATION_COORDINATE_SYSTEM_UTM_M",
+            "/detection_report/prediction_location/location/datum": "LOCATION_DATUM_WGS84_E",
+            "/detection_report/prediction_location/location/utm_zone": "30U",
+            "/detection_report/prediction_location/location/x": 51.1739726374,
+            "/detection_report/prediction_location/location/x_error": 5,
+            "/detection_report/prediction_location/location/y": -1.82237671048,
+            "/detection_report/prediction_location/location/y_error": 5,
+            "/detection_report/prediction_location/location/z": 788,
+            "/detection_report/prediction_location/location/z_error": 5,
+            "/detection_report/prediction_location/predicted_timestamp/nanos": 27638700,
+            "/detection_report/prediction_location/predicted_timestamp/seconds": 1688733857,
+            "/detection_report/report_id": "01GGYFBAXGDG7AGAHRZ6XSNY12",
+            "/detection_report/signal/0/amplitude": 1,
+            "/detection_report/signal/0/centre_frequency": 3,
+            "/detection_report/signal/0/pulse_duration": 5,
+            "/detection_report/signal/0/start_frequency": 2,
+            "/detection_report/signal/0/stop_frequency": 4,
+            "/detection_report/state": "TestState",
+            "/detection_report/task_id": "01GGYFBAXHNV9DN0N74DFX2952",
+            "/detection_report/track_info/0/error": 1.3,
+            "/detection_report/track_info/0/type": "TestObject",
+            "/detection_report/track_info/0/value": "TestValue"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 64,
+    "fields_recovered": 64,
+    "differences": []
+  }
+}

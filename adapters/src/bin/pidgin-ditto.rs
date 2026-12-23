@@ -87,7 +87,11 @@ fn run() -> Result<(), String> {
         None => None,
     };
     let time_units = TimeUnits::from_name(&need("--time-units")?).ok_or(USAGE)?;
-    let target = Target { tak: tak::Target { stale_after_s, msl_geoid }, peer_key: need("--peer-key")?, time_units };
+    let target = Target {
+        tak: tak::Target { stale_after_s, msl_geoid, detection_dimension: None, detection_range_m: None },
+        peer_key: need("--peer-key")?,
+        time_units,
+    };
     if paths.is_empty() {
         return Err(USAGE.into());
     }
@@ -95,7 +99,7 @@ fn run() -> Result<(), String> {
     let mut counts = BTreeMap::<&str, usize>::new();
     let mut out = io::stdout().lock();
     for (name, bytes) in inputs::read_each(&paths)?.collect::<Result<Vec<_>, _>>()? {
-        ctx.mavlink_clocks.read(&bytes);
+        ctx.read(&bytes);
         let records = ditto::unit(adapter, &bytes, &ctx, &reg, &egress, &target);
         for r in &records {
             let result = match r {

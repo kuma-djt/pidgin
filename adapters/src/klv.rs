@@ -430,6 +430,8 @@ impl Adapter for Klv {
                 speed_mps: speed,
             }),
             uncertainty: Tri::Absent,
+            detection: Tri::Absent,
+            derived: vec![],
             originator: Tri::Present(entity_id),
             extensions,
         };

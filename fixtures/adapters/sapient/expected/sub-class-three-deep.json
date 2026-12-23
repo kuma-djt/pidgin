@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "6d0ac32ae060aa03b81b786f078bbd5f0d1c75a7dfe93db57f74b8b41e499e9e",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "6d0ac32ae060aa03b81b786f078bbd5f0d1c75a7dfe93db57f74b8b41e499e9e",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiOqUBChowMUpGWDAwMDAwMDAwMDAwMDAwMDAwMDBSMRIaMDFKRlgwMDAwMDAwMDAwMDAwMDAwMDAwQjEqOgkAAAAAAAAAQBEAAAAAAIBGQBkAAAAAAHCXQCEAAAAAAADgPykAAAAAAAD4PzEAAAAAAAAkQDgBQAE9ZmZmP1oqCgdWZWhpY2xlGh8KBExhbmQYASIVCgdUcmFja2VkGAIiCAoEVGFuaxgD",
+      "reasons": [
+        {
+          "path": "/detection_report/classification/0/sub_class",
+          "code": "not_allowed_value",
+          "detail": "sub-classes nested more than two levels deep are not mapped"
+        }
+      ]
+    }
+  ]
+}

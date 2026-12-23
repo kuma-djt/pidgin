@@ -11,11 +11,20 @@
 //! when the operator declares the geoid the feed's MSL is on; the MSL value stays in
 //! `<__pidgin>` with the geoid named.
 //!
+//! A detection (an `observation` with a `detection` group) becomes one of three events, by what
+//! it knows: a marker at the target when it has the target's position, reported or derived (the
+//! type's battle dimension from the operator, never inferred, the classes in `<remarks>`); else
+//! a wedge from the sensor along a true bearing (ATAK's sensor marker with `<sensor azimuth fov
+//! range>`, as ATAK-CIV's `SensorDetailHandler` reads it, the width twice the bearing error);
+//! else a circle round the sensor at the range (ATAK's drawing circle, `u-d-c-c`, as
+//! `DrawingCircleImporter` reads it). A wedge's length and a circle's radius are the measured
+//! range or, with none, the operator's declared detection range, and `<__pidgin>` says which.
+//!
 //! An envelope CoT cannot carry (no known position, no time at all) is refused with a reason:
 //! it is counted, never sent half-formed. Deterministic: no clock; `stale` comes from the
 //! envelope or from the declared `stale_after_s`.
 
-use pidgin_core::envelope::Marking;
+use pidgin_core::envelope::{Altitude, Detection, Marking, Position, Range, Space};
 use pidgin_core::{Egress, Envelope, Instant, Reason, ReasonCode, Registry, Tri};
 use serde_json::{Map, Value, json};
 
@@ -35,6 +44,50 @@ pub struct Target {
     /// The geoid the sources' MSL altitudes are measured from. With it an MSL altitude is
     /// written as `hae` = MSL + geoid height; without it `hae` is unknown. Never assumed.
     pub msl_geoid: Option<Geoid>,
+    /// The battle dimension of what the feed's sensors detect, for the CoT type of a located
+    /// detection. Without it a located detection is refused: a class such as "UAV" is never
+    /// read as air.
+    pub detection_dimension: Option<Dimension>,
+    /// How far the feed's sensors detect, in metres: the length of a wedge or the radius of a
+    /// circle when a detection gives no range. For display only; never written as a range.
+    pub detection_range_m: Option<u32>,
+}
+
+/// A battle dimension, as the second letter of a CoT atom's type after the affiliation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dimension {
+    Air,
+    Ground,
+    SeaSurface,
+    Subsurface,
+    Space,
+}
+
+impl Dimension {
+    /// The names `--detection-dimension` takes.
+    pub const NAMES: &'static str = "air|ground|sea-surface|subsurface|space";
+
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "air" => Self::Air,
+            "ground" => Self::Ground,
+            "sea-surface" => Self::SeaSurface,
+            "subsurface" => Self::Subsurface,
+            "space" => Self::Space,
+            _ => return None,
+        })
+    }
+
+    /// MIL-STD-2525's letter, as CoT writes it.
+    fn code(self) -> char {
+        match self {
+            Self::Air => 'A',
+            Self::Ground => 'G',
+            Self::SeaSurface => 'S',
+            Self::Subsurface => 'U',
+            Self::Space => 'P',
+        }
+    }
 }
 
 /// The CoT type and `how` for a track from each source that has no CoT event of its own.
@@ -87,8 +140,8 @@ pub fn unit(
 
 /// The CoT event for one released envelope.
 pub fn event(env: &Envelope, target: Target) -> Result<String, Vec<Reason>> {
-    let tag = pidgin_element(env, target);
     if env.source.system == "cot" {
+        let tag = pidgin_element(env, target, "");
         let detail = build::ext(env, "/event/detail").and_then(Value::as_str);
         // An event Pidgin already sent would carry two provenance records, the old one first.
         if detail
@@ -125,16 +178,206 @@ pub fn event(env: &Envelope, target: Target) -> Result<String, Vec<Reason>> {
         };
         return Ok(out);
     }
-    build_event(env, target, &tag).map_err(|r| vec![r])
+    build_event(env, target).map_err(|r| vec![r])
 }
 
-fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reason> {
+/// The event's point: where it is drawn, its CoT type and how, and the detail it carries.
+struct Point<'a> {
+    cot_type: &'a str,
+    how: &'a str,
+    position: &'a Position,
+    altitude: &'a Tri<Altitude>,
+    detail: String,
+    /// Children for `<__pidgin>`: what the event shows that the record does not hold as such.
+    pidgin: String,
+}
+
+fn build_event(env: &Envelope, target: Target) -> Result<String, Reason> {
+    if let (Tri::Present(d), "observation") = (&env.detection, env.identity.kind.as_str()) {
+        return detection_event(env, d, target);
+    }
     let (cot_type, how) = TRACK_TYPES
         .iter()
         .find(|(s, ..)| *s == env.source.system)
         .filter(|_| env.identity.kind == "track")
         .map(|(_, t, h)| (*t, *h))
-        .ok_or_else(|| reason(ReasonCode::NotAllowedValue, "/identity/kind", "TAK egress carries tracks only"))?;
+        .ok_or_else(|| {
+            reason(ReasonCode::NotAllowedValue, "/identity/kind", "TAK egress carries tracks and detections only")
+        })?;
+    let (space, position) = target_point(env)?;
+    let altitude = &space.altitude;
+    let mut detail = String::new();
+    let course = match &space.course {
+        Tri::Present(c) if c.reference == Tri::Present("true".into()) => Some(c.value_deg),
+        Tri::Present(_) | Tri::Unknown | Tri::Absent => None,
+    };
+    let speed = match space.speed_mps {
+        Tri::Present(v) => Some(v),
+        Tri::Unknown | Tri::Absent => None,
+    };
+    if course.is_some() || speed.is_some() {
+        detail.push_str("<track");
+        for (name, v) in [("course", course), ("speed", speed)] {
+            if let Some(v) = v {
+                detail.push_str(&format!(" {name}='{v}'"));
+            }
+        }
+        detail.push_str("/>");
+    }
+    let callsign = CALLSIGNS
+        .iter()
+        .find(|(s, _)| *s == env.source.system)
+        .and_then(|(_, p)| build::ext(env, p))
+        .and_then(Value::as_str)
+        // Such a name stays in the record.
+        .filter(|n| !n.is_empty() && xml_safe(n));
+    if let Some(name) = callsign {
+        detail.push_str(&format!("<contact callsign='{}'/>", escape(name)));
+    }
+    point_event(env, target, Point { cot_type, how, position, altitude, detail, pidgin: String::new() })
+}
+
+/// The record's own position and altitude, or why CoT cannot place it.
+fn target_point(env: &Envelope) -> Result<(&Space, &Position), Reason> {
+    let Tri::Present(space) = &env.space else {
+        return Err(reason(ReasonCode::MissingRequired, "/space", "a CoT event needs a point"));
+    };
+    let Tri::Present(pos) = &space.position else {
+        return Err(reason(ReasonCode::MissingRequired, "/space/position", "a CoT event needs a known position"));
+    };
+    Ok((space, pos))
+}
+
+/// A detection's event: a marker at the target, a wedge from the sensor, or a circle round it.
+fn detection_event(env: &Envelope, d: &Detection, target: Target) -> Result<String, Reason> {
+    if let Ok((space, position)) = target_point(env) {
+        let altitude = &space.altitude;
+        let dimension = target.detection_dimension.ok_or_else(|| {
+            reason(
+                ReasonCode::MissingRequired,
+                "/detection",
+                "a located detection needs the operator's detection dimension; Pidgin never infers air, ground or sea",
+            )
+        })?;
+        let cot_type = format!("a-u-{}", dimension.code());
+        // A position Pidgin computed says so, by the transform that made it.
+        let pidgin = env
+            .provenance
+            .chain
+            .iter()
+            .find_map(|h| h.step.strip_prefix("derive:space.position:"))
+            .map(|t| format!("<position derived='{}'/>", escape(t)))
+            .unwrap_or_default();
+        let point = Point { cot_type: &cot_type, how: UNKNOWN_HOW, position, altitude, detail: remarks(d)?, pidgin };
+        return point_event(env, target, point);
+    }
+    let sensor = match &d.sensor {
+        Tri::Present(s) => Some(s),
+        Tri::Unknown | Tri::Absent => None,
+    };
+    let Some((sensor, Tri::Present(position))) = sensor.map(|s| (s, &s.position)) else {
+        return Err(reason(
+            ReasonCode::MissingRequired,
+            "/detection/sensor/position",
+            "a detection with no target position is drawn from its sensor, and the sensor's position is not known",
+        ));
+    };
+    let mut detail = remarks(d)?;
+    let (cot_type, shape, length) = match &d.bearing {
+        Tri::Present(b) if b.reference == Tri::Present("true".into()) => {
+            let Tri::Present(e) = &b.error else {
+                return Err(reason(
+                    ReasonCode::MissingRequired,
+                    "/detection/bearing/error",
+                    "a wedge is as wide as the bearing error, and the bearing has none",
+                ));
+            };
+            let length = display_length(&d.range, target, "wedge")?;
+            detail.push_str(&format!(
+                "<sensor azimuth='{}' fov='{}' range='{}'/>",
+                b.azimuth_deg,
+                2.0 * e.value_deg,
+                length.0
+            ));
+            ("b-m-p-s-p-loc", "wedge", length)
+        }
+        // No true bearing: the range, or the declared one, round the sensor.
+        _ => {
+            let length = display_length(&d.range, target, "circle")?;
+            detail.push_str(&format!("<shape><ellipse major='{0}' minor='{0}' angle='0'/></shape>", length.0));
+            ("u-d-c-c", "circle", length)
+        }
+    };
+    let mut pidgin = format!("<display shape='{shape}' length_m='{}' length='{}' at='sensor'", length.0, length.1);
+    // A bearing the circle cannot show (not from true north) is named, never dropped unsaid.
+    if shape == "circle" && !d.bearing.is_absent() {
+        pidgin.push_str(" not_shown='/detection/bearing'");
+    }
+    if let Tri::Present(a) = &sensor.altitude {
+        if a.reference != Tri::Present("HAE".into()) {
+            pidgin.push_str(&format!(
+                " sensor_altitude_m='{}' sensor_altitude_reference='{}'",
+                a.value_m,
+                tri_text(&a.reference)
+            ));
+        }
+    }
+    pidgin.push_str("/>");
+    point_event(env, target, Point { cot_type, how: UNKNOWN_HOW, position, altitude: &sensor.altitude, detail, pidgin })
+}
+
+/// A wedge's length or a circle's radius: the measured range, else the operator's declared one.
+fn display_length(range: &Tri<Range>, target: Target, shape: &str) -> Result<(f64, &'static str), Reason> {
+    match (range, target.detection_range_m) {
+        (Tri::Present(r), _) => Ok((r.value_m, "measured")),
+        (Tri::Unknown | Tri::Absent, Some(m)) => Ok((f64::from(m), "declared")),
+        (Tri::Unknown | Tri::Absent, None) => Err(reason(
+            ReasonCode::MissingRequired,
+            "/detection/range",
+            format!("a {shape} needs a range, and there is none measured or declared"),
+        )),
+    }
+}
+
+/// The classes, as the source wrote them, for ATAK's remarks: `label (taxonomy) confidence`.
+/// A class that XML cannot hold is refused, never sent as a malformed event.
+fn remarks(d: &Detection) -> Result<String, Reason> {
+    let Tri::Present(classes) = &d.classes else { return Ok(String::new()) };
+    let mut text = Vec::with_capacity(classes.len());
+    for (i, c) in classes.iter().enumerate() {
+        let mut t = c.label.clone();
+        if let Tri::Present(tax) = &c.taxonomy {
+            t.push_str(&format!(" ({tax})"));
+        }
+        if !xml_safe(&t) {
+            return Err(reason(
+                ReasonCode::NotAllowedValue,
+                &format!("/detection/classes/{i}"),
+                "XML 1.0 cannot hold a control character, even escaped",
+            ));
+        }
+        if let Tri::Present(p) = c.confidence {
+            t.push_str(&format!(" {p}"));
+        }
+        text.push(t);
+    }
+    Ok(format!("<remarks>{}</remarks>", escape(&text.join("; "))))
+}
+
+/// Whether XML 1.0 can hold `s`: no control character, even escaped, and no U+FFFE or U+FFFF.
+fn xml_safe(s: &str) -> bool {
+    !s.chars().any(|c| c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}'))
+}
+
+fn point_event(env: &Envelope, target: Target, p: Point) -> Result<String, Reason> {
+    let Point { cot_type, how, position: pos, altitude, detail, pidgin } = p;
+    if !xml_safe(&env.identity.entity_id) {
+        return Err(reason(
+            ReasonCode::NotAllowedValue,
+            "/identity/entity_id",
+            "a CoT uid; XML 1.0 cannot hold a control character, even escaped",
+        ));
+    }
     // CoT's time is when the event was generated. When the source gave no full observation
     // time (AIS sends only the second, CAT062 only the time of day), the event was generated
     // when this node received the record, and <__pidgin> names observed_at as unknown.
@@ -152,13 +395,7 @@ fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reas
             .and_then(|s| Instant::new(s, observed.ns))
             .ok_or_else(|| reason(ReasonCode::OutOfRange, "/time/observed_at", "stale time is out of range"))?,
     };
-    let Tri::Present(space) = &env.space else {
-        return Err(reason(ReasonCode::MissingRequired, "/space", "a CoT event needs a point"));
-    };
-    let Tri::Present(pos) = &space.position else {
-        return Err(reason(ReasonCode::MissingRequired, "/space/position", "a CoT event needs a known position"));
-    };
-    let hae = match (&space.altitude, target.msl_geoid) {
+    let hae = match (altitude, target.msl_geoid) {
         (Tri::Present(a), _) if a.reference == Tri::Present("HAE".into()) => Some(a.value_m),
         (Tri::Present(a), Some(g)) if a.reference == Tri::Present("MSL".into()) => {
             Some(a.value_m + g.height(pos.lat_deg, pos.lon_deg))
@@ -170,49 +407,27 @@ fn build_event(env: &Envelope, target: Target, tag: &str) -> Result<String, Reas
         return Err(reason(ReasonCode::OutOfRange, "/space/altitude/value_m", "CoT reads this hae as unknown"));
     }
     let hae = hae.unwrap_or(UNKNOWN);
-    let course = match &space.course {
-        Tri::Present(c) if c.reference == Tri::Present("true".into()) => Some(c.value_deg),
-        Tri::Present(_) | Tri::Unknown | Tri::Absent => None,
-    };
-    let speed = match space.speed_mps {
-        Tri::Present(v) => Some(v),
-        Tri::Unknown | Tri::Absent => None,
-    };
-    let time = |t: Instant| {
+    let full = |t: Instant| {
         format_rfc3339_utc(t, fraction_digits(t.ns))
             .ok_or_else(|| reason(ReasonCode::OutOfRange, "/time", "time is past 9999"))
     };
+    // To the microsecond at most: TAK's Python readers (takproto, PyTAK) parse no finer. A
+    // finer time is cut toward the past, and <__pidgin><time> gives both to the nanosecond.
+    let time = |t: Instant| full(Instant { ns: t.ns - t.ns % 1000, ..t });
+    let mut pidgin = pidgin;
+    if observed.ns % 1000 != 0 || stale.ns % 1000 != 0 {
+        pidgin.push_str(&format!("<time time='{}' stale='{}'/>", full(observed)?, full(stale)?));
+    }
     let observed = time(observed)?;
-    let mut out = format!(
+    Ok(format!(
         "<event version='2.0' uid='{}' type='{cot_type}' how='{how}' time='{observed}' start='{observed}' stale='{}'>\
-         <point lat='{}' lon='{}' hae='{hae}' ce='{UNKNOWN}' le='{UNKNOWN}' /><detail>",
+         <point lat='{}' lon='{}' hae='{hae}' ce='{UNKNOWN}' le='{UNKNOWN}' /><detail>{detail}{}</detail></event>",
         escape(&env.identity.entity_id),
         time(stale)?,
         pos.lat_deg,
         pos.lon_deg,
-    );
-    if course.is_some() || speed.is_some() {
-        out.push_str("<track");
-        for (name, v) in [("course", course), ("speed", speed)] {
-            if let Some(v) = v {
-                out.push_str(&format!(" {name}='{v}'"));
-            }
-        }
-        out.push_str("/>");
-    }
-    let callsign = CALLSIGNS
-        .iter()
-        .find(|(s, _)| *s == env.source.system)
-        .and_then(|(_, p)| build::ext(env, p))
-        .and_then(Value::as_str)
-        // XML 1.0 cannot hold a control character, even escaped; such a name stays in the record.
-        .filter(|n| !n.is_empty() && !n.chars().any(|c| c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}')));
-    if let Some(name) = callsign {
-        out.push_str(&format!("<contact callsign='{}'/>", escape(name)));
-    }
-    out.push_str(tag);
-    out.push_str("</detail></event>");
-    Ok(out)
+        pidgin_element(env, target, &pidgin),
+    ))
 }
 
 /// Fewest fraction digits that show `ns` exactly.
@@ -222,7 +437,7 @@ pub(crate) fn fraction_digits(ns: u32) -> u32 {
 
 /// `<__pidgin>`: what a TAK reader needs to check provenance and releasability, and every
 /// primitive the event above could not hold.
-fn pidgin_element(env: &Envelope, target: Target) -> String {
+fn pidgin_element(env: &Envelope, target: Target, extra: &str) -> String {
     let mut out = format!("<__pidgin record_id='{}' source='{}'", escape(&env.record_id), escape(&env.source.system));
     if !env.withheld.is_empty() {
         out.push_str(&format!(" withheld='{}'", escape(&env.withheld.join(" "))));
@@ -255,6 +470,7 @@ fn pidgin_element(env: &Envelope, target: Target) -> String {
             }
         }
     }
+    out.push_str(extra);
     out.push_str("</__pidgin>");
     out
 }

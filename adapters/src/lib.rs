@@ -19,14 +19,17 @@ pub mod bits;
 pub mod build;
 pub mod cat062;
 pub mod cot;
+pub mod derive;
 pub mod ditto;
 pub mod fields;
 pub mod geoid;
 pub mod klv;
 pub mod mavlink;
 pub mod meshcore;
+pub mod proto;
 pub mod remoteid;
 pub mod roundtrip;
+pub mod sapient;
 pub mod st0102;
 pub mod tak;
 pub mod time;
@@ -62,6 +65,9 @@ pub struct Context {
     /// Each MAVLink sender's clock, from the SYSTEM_TIME frames earlier in the feed. The
     /// transport reads every unit into it, in order, before decoding the unit; never configured.
     pub mavlink_clocks: mavlink::Clocks,
+    /// What each SAPIENT node has said about itself in the feed so far (its type and
+    /// location). Read like the clocks; never configured.
+    pub sapient_nodes: sapient::Nodes,
 }
 
 impl Context {
@@ -92,7 +98,20 @@ impl Context {
             None => None,
             Some(t) => Some(serde_json::from_value(t.clone()).map_err(|e| format!("st0102: {e}"))?),
         };
-        Ok(Context { received_at, marking, st0102, mavlink_clocks: mavlink::Clocks::default() })
+        Ok(Context {
+            received_at,
+            marking,
+            st0102,
+            mavlink_clocks: mavlink::Clocks::default(),
+            sapient_nodes: sapient::Nodes::default(),
+        })
+    }
+
+    /// Read one source unit, in feed order, into the state later units are decoded against:
+    /// the MAVLink clocks and the SAPIENT nodes. Call it before decoding the unit.
+    pub fn read(&mut self, unit: &[u8]) {
+        self.mavlink_clocks.read(unit);
+        self.sapient_nodes.read(unit);
     }
 }
 
@@ -144,6 +163,7 @@ pub fn all() -> &'static [&'static dyn Adapter] {
         &klv::Klv,
         &mavlink::Mavlink,
         &meshcore::Meshcore,
+        &sapient::Sapient,
         &remoteid::Remoteid,
     ]
 }

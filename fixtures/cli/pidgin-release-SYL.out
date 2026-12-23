@@ -5,12 +5,12 @@
       "scheme": "SYLDAVIA"
     },
     "counts": {
-      "inputs": 51,
-      "quarantined": 44,
-      "released": 5,
-      "released_partial": 2,
+      "inputs": 61,
+      "quarantined": 53,
+      "released": 6,
+      "released_partial": 3,
       "held_records": 2,
-      "held_fields": 2
+      "held_fields": 3
     },
     "equivalences": [
       {
@@ -27,6 +27,14 @@
         "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f607182",
         "scope": "field",
         "path": "/space/position",
+        "code": "marking_not_representable",
+        "detail": "SYLDAVIA cannot represent REL TO LEAGUE"
+      },
+      {
+        "input": "fixtures/conformance/valid/detection-observation.json",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f6071a0",
+        "scope": "field",
+        "path": "/detection/sensor/position",
         "code": "marking_not_representable",
         "detail": "SYLDAVIA cannot represent REL TO LEAGUE"
       },
@@ -161,6 +169,105 @@
           "path": "",
           "code": "not_json",
           "detail": "recursion limit exceeded at line 1 column 128"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-bearing-360.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/detection/bearing/azimuth_deg",
+          "code": "out_of_range",
+          "detail": "360 is outside [0, 360)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-bearing-reference-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/detection/bearing/reference",
+          "code": "missing_required",
+          "detail": "reference is required (it may be unknown)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-classes-empty.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/detection/classes",
+          "code": "empty_value",
+          "detail": "must have at least one entry"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-in-0.2.0.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/spec_version",
+          "code": "unsupported_version",
+          "detail": "detection needs spec 0.3.0"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-level-reference-not-allowed.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/detection/signal/level/reference",
+          "code": "not_allowed_value",
+          "detail": "\"dBuV\" is not one of [\"dBm\", \"dBFS\", \"dB_SPL_20uPa\", \"dB_re_1uPa\", \"relative\"]"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-modality-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/detection/modality",
+          "code": "missing_required",
+          "detail": "modality is required (it may be unknown)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-on-a-track.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/identity/kind",
+          "code": "not_allowed_value",
+          "detail": "a record with a detection is an observation"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-sensor-position-source-missing.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/detection/sensor/position_source",
+          "code": "missing_required",
+          "detail": "position_source is required (it may be unknown)"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/conformance/malformed/detection-unknown-key.json",
+      "outcome": "quarantined",
+      "reasons": [
+        {
+          "path": "/detection/target_name",
+          "code": "unknown_field",
+          "detail": "key \"target_name\" is not defined here"
         }
       ]
     },
@@ -350,7 +457,7 @@
         {
           "path": "/spec_version",
           "code": "unsupported_version",
-          "detail": "spec version \"0.0.1\" is not supported; expected 0.2.0"
+          "detail": "spec version \"0.0.1\" is not supported; expected one of 0.2.0, 0.3.0"
         }
       ]
     },
@@ -509,7 +616,7 @@
         {
           "path": "/spec_version",
           "code": "unsupported_version",
-          "detail": "spec version \"0.1.0\" is not supported; expected 0.2.0"
+          "detail": "spec version \"0.1.0\" is not supported; expected one of 0.2.0, 0.3.0"
         },
         {
           "path": "/time/observed_at",
@@ -530,7 +637,7 @@
         {
           "path": "/spec_version",
           "code": "unsupported_version",
-          "detail": "spec version \"9.9.9\" is not supported; expected 0.2.0"
+          "detail": "spec version \"9.9.9\" is not supported; expected one of 0.2.0, 0.3.0"
         }
       ]
     },
@@ -665,6 +772,139 @@
         },
         "withheld": [
           "/space/position"
+        ],
+        "payload": {
+          "content_type": "text/plain",
+          "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+          "extensions": {
+            "/nav_status": "under way using engine"
+          }
+        }
+      }
+    },
+    {
+      "input": "fixtures/conformance/valid/detection-observation.json",
+      "outcome": "released",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f6071a0",
+        "source": {
+          "system": "sapient",
+          "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+        },
+        "mapping": {
+          "id": "sapient-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "sapient:node-1:obj-1",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "sapient",
+              "native_id": "obj-1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 0
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          },
+          "source_clock": "gps",
+          "valid_until": {
+            "$unknown": true
+          }
+        },
+        "uncertainty": {
+          "confidence": 0.8
+        },
+        "detection": {
+          "modality": "rf",
+          "sensor": {
+            "id": "node-1",
+            "position_source": "configured",
+            "altitude": {
+              "value_m": 12.0,
+              "reference": "HAE"
+            },
+            "heading": {
+              "value_deg": 90.0,
+              "reference": "true"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 45.0,
+            "reference": "sensor",
+            "elevation_deg": 2.5,
+            "error": {
+              "value_deg": 3.0,
+              "metric": {
+                "$unknown": true
+              }
+            }
+          },
+          "range": {
+            "value_m": 1500.0,
+            "error": {
+              "value_m": 25.0,
+              "metric": "1_sigma"
+            }
+          },
+          "signal": {
+            "center_freq_hz": 2437000000.0,
+            "bandwidth_hz": {
+              "$unknown": true
+            },
+            "level": {
+              "value_db": -62.0,
+              "reference": "dBm"
+            }
+          },
+          "classes": [
+            {
+              "label": "UAV",
+              "taxonomy": "sapient",
+              "confidence": 0.7
+            },
+            {
+              "label": "bird",
+              "taxonomy": {
+                "$unknown": true
+              }
+            }
+          ],
+          "classifier": {
+            "name": "example-classifier",
+            "version": "1.0"
+          }
+        },
+        "provenance": {
+          "originator": {
+            "$unknown": true
+          },
+          "chain": [
+            {
+              "step": "ingest",
+              "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "SYLDAVIA",
+          "level": "RESTRICTED",
+          "dissem": [],
+          "rel_to": [
+            "RUR",
+            "SYL"
+          ]
+        },
+        "withheld": [
+          "/detection/sensor/position"
         ],
         "payload": {
           "content_type": "text/plain",
@@ -1006,4 +1246,4 @@
   ]
 }
 --- stderr ---
-51 inputs toward SYL in SYLDAVIA: 5 released (2 with fields withheld), 2 held, 44 quarantined; 2 fields withheld
+61 inputs toward SYL in SYLDAVIA: 6 released (3 with fields withheld), 2 held, 53 quarantined; 3 fields withheld

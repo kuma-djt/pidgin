@@ -1,4 +1,4 @@
-//! The envelope: one record, seven primitive groups and the raw payload.
+//! The envelope: one record, its primitive groups and the raw payload.
 //! See `spec/v0/envelope.md`. The only way to build an [`Envelope`] is [`Envelope::from_value`],
 //! so every envelope in memory has passed boundary validation.
 
@@ -14,15 +14,31 @@ use crate::reason::{Reason, ReasonCode, Reasons};
 use crate::registry::Registry;
 use crate::tri::{Tri, UNKNOWN_KEY};
 
-pub const SPEC_VERSION: &str = "0.2.0";
+/// The newest spec version this build reads and writes.
+pub const SPEC_VERSION: &str = "0.3.0";
+/// Every spec version this build reads. 0.3.0 only adds the optional `detection` group, so a
+/// record without one is written as 0.2.0 and every 0.2.0 reader still takes it.
+pub const SPEC_VERSIONS: &[&str] = &["0.2.0", SPEC_VERSION];
+
+/// The oldest spec version that defines every group a record carries: the version it is
+/// written in.
+pub fn spec_version_for(has_detection: bool) -> &'static str {
+    if has_detection { SPEC_VERSION } else { SPEC_VERSIONS[0] }
+}
 
 const ENTITY_KINDS: &[&str] = &["track", "platform", "sensor", "observation", "message"];
 const SOURCE_CLOCKS: &[&str] = &["gps", "ntp", "free_running"];
 const DATUMS: &[&str] = &["WGS84"];
 const ALTITUDE_REFS: &[&str] = &["HAE", "MSL", "AGL"];
 const COURSE_REFS: &[&str] = &["true", "magnetic"];
+const MODALITIES: &[&str] = &["rf", "acoustic", "radar", "eo", "ir", "seismic", "other"];
+const POSITION_SOURCES: &[&str] = &["measured", "configured"];
+/// `sensor`: measured from the sensor's own front, as an antenna array or a radar face reads it.
+const BEARING_REFS: &[&str] = &["true", "magnetic", "grid", "sensor"];
+const ERROR_METRICS: &[&str] = &["1_sigma", "95_percent"];
+const LEVEL_REFS: &[&str] = &["dBm", "dBFS", "dB_SPL_20uPa", "dB_re_1uPa", "relative"];
 /// Groups a field marking may point into.
-const MARKABLE_GROUPS: &[&str] = &["identity", "time", "space", "uncertainty", "provenance"];
+const MARKABLE_GROUPS: &[&str] = &["identity", "time", "space", "uncertainty", "provenance", "detection"];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Envelope {
@@ -36,6 +52,9 @@ pub struct Envelope {
     pub space: Tri<Space>,
     #[serde(skip_serializing_if = "Tri::is_absent")]
     pub uncertainty: Tri<Uncertainty>,
+    /// What a sensor detected and from where (0.3.0). Only on an observation.
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub detection: Tri<Detection>,
     pub provenance: Provenance,
     pub releasability: Marking,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -160,6 +179,104 @@ pub struct Uncertainty {
     pub stale: Tri<bool>,
 }
 
+/// One sensor detection: the sensor, where it looked, what it heard or saw. `space` stays the
+/// target's own position, there only when the source located the target; the detection
+/// confidence is `uncertainty.confidence`. Every angle, level and position names its reference.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Detection {
+    pub modality: Tri<String>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub sensor: Tri<Sensor>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub bearing: Tri<Bearing>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub range: Tri<Range>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub signal: Tri<Signal>,
+    /// Classes as the source wrote them, never mapped onto another taxonomy.
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub classes: Tri<Vec<Class>>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub classifier: Tri<Classifier>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Sensor {
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub id: Tri<String>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub position: Tri<Position>,
+    /// `measured` (the sensor's own fix) or `configured` (an operator's survey); required with a
+    /// position.
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub position_source: Tri<String>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub altitude: Tri<Altitude>,
+    /// Which way the sensor's front faces, so a `sensor` bearing can be turned to true.
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub heading: Tri<Course>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Bearing {
+    pub azimuth_deg: f64,
+    pub reference: Tri<String>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub elevation_deg: Tri<f64>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub error: Tri<AngleError>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AngleError {
+    pub value_deg: f64,
+    pub metric: Tri<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Range {
+    pub value_m: f64,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub error: Tri<LengthError>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LengthError {
+    pub value_m: f64,
+    pub metric: Tri<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Signal {
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub center_freq_hz: Tri<f64>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub bandwidth_hz: Tri<f64>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub level: Tri<Level>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Level {
+    pub value_db: f64,
+    pub reference: Tri<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Class {
+    pub label: String,
+    pub taxonomy: Tri<String>,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub confidence: Tri<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Classifier {
+    pub name: String,
+    #[serde(skip_serializing_if = "Tri::is_absent")]
+    pub version: Tri<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Provenance {
     pub originator: Tri<String>,
@@ -226,6 +343,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
             "time",
             "space",
             "uncertainty",
+            "detection",
             "provenance",
             "releasability",
             "field_markings",
@@ -235,13 +353,13 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
     )?;
     let spec_version = top.present_with(r, "spec_version", |r, v, p| {
         let s = read::string(r, v, p)?;
-        if s == SPEC_VERSION {
+        if SPEC_VERSIONS.contains(&s.as_str()) {
             Some(s)
         } else {
             r.push(
                 ReasonCode::UnsupportedVersion,
                 p,
-                format!("spec version {s:?} is not supported; expected {SPEC_VERSION}"),
+                format!("spec version {s:?} is not supported; expected one of {}", SPEC_VERSIONS.join(", ")),
             );
             None
         }
@@ -263,6 +381,17 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
     let time = top.present_with(r, "time", time);
     let space = top.tri(r, "space", false, space);
     let uncertainty = top.tri(r, "uncertainty", false, uncertainty);
+    let detection = top.tri(r, "detection", false, detection);
+    if let Some(d) = &detection
+        && !d.is_absent()
+    {
+        if spec_version.as_deref().is_some_and(|s| s != SPEC_VERSION) {
+            r.push(ReasonCode::UnsupportedVersion, "/spec_version", format!("detection needs spec {SPEC_VERSION}"));
+        }
+        if identity.as_ref().is_some_and(|i| i.kind != "observation") {
+            r.push(ReasonCode::NotAllowedValue, "/identity/kind", "a record with a detection is an observation");
+        }
+    }
     let provenance = top.present_with(r, "provenance", provenance);
     let releasability = match top.slot(r, "releasability") {
         Some(Slot::Value(m)) => marking(r, m, "/releasability", reg),
@@ -296,6 +425,7 @@ fn parse(r: &mut Reasons, v: &Value, reg: &Registry) -> Option<Envelope> {
         time: time?,
         space: space?,
         uncertainty: uncertainty?,
+        detection: detection?,
         provenance: provenance?,
         releasability: releasability?,
         field_markings: field_markings?,
@@ -396,24 +526,9 @@ fn instant(r: &mut Reasons, v: &Value, p: &str) -> Option<Instant> {
 fn space(r: &mut Reasons, v: &Value, p: &str) -> Option<Space> {
     let o = Obj::new(r, v, p, &["datum", "position", "altitude", "course", "speed_mps"])?;
     let datum = o.tri(r, "datum", true, read::one_of(DATUMS));
-    let position = o.tri(r, "position", false, |r, v, p| {
-        let o = Obj::new(r, v, p, &["lat_deg", "lon_deg"])?;
-        let lat = o.present_with(r, "lat_deg", read::number_in(-90.0, 90.0, false));
-        let lon = o.present_with(r, "lon_deg", read::number_in(-180.0, 180.0, false));
-        Some(Position { lat_deg: lat?, lon_deg: lon? })
-    });
-    let altitude = o.tri(r, "altitude", false, |r, v, p| {
-        let o = Obj::new(r, v, p, &["value_m", "reference"])?;
-        let value = o.present_with(r, "value_m", read::number_in(f64::MIN, f64::MAX, false));
-        let reference = o.tri(r, "reference", true, read::one_of(ALTITUDE_REFS));
-        Some(Altitude { value_m: value?, reference: reference? })
-    });
-    let course = o.tri(r, "course", false, |r, v, p| {
-        let o = Obj::new(r, v, p, &["value_deg", "reference"])?;
-        let value = o.present_with(r, "value_deg", read::number_in(0.0, 360.0, true));
-        let reference = o.tri(r, "reference", true, read::one_of(COURSE_REFS));
-        Some(Course { value_deg: value?, reference: reference? })
-    });
+    let position = o.tri(r, "position", false, position);
+    let altitude = o.tri(r, "altitude", false, altitude);
+    let course = o.tri(r, "course", false, course);
     let speed_mps = o.tri(r, "speed_mps", false, read::number_in(0.0, f64::MAX, false));
     Some(Space { datum: datum?, position: position?, altitude: altitude?, course: course?, speed_mps: speed_mps? })
 }
@@ -450,6 +565,109 @@ fn covariance(r: &mut Reasons, v: &Value, p: &str) -> Option<[f64; 6]> {
         }
     }
     ok.then_some(out)
+}
+
+fn position(r: &mut Reasons, v: &Value, p: &str) -> Option<Position> {
+    let o = Obj::new(r, v, p, &["lat_deg", "lon_deg"])?;
+    let lat = o.present_with(r, "lat_deg", read::number_in(-90.0, 90.0, false));
+    let lon = o.present_with(r, "lon_deg", read::number_in(-180.0, 180.0, false));
+    Some(Position { lat_deg: lat?, lon_deg: lon? })
+}
+
+fn altitude(r: &mut Reasons, v: &Value, p: &str) -> Option<Altitude> {
+    let o = Obj::new(r, v, p, &["value_m", "reference"])?;
+    let value = o.present_with(r, "value_m", read::number_in(f64::MIN, f64::MAX, false));
+    let reference = o.tri(r, "reference", true, read::one_of(ALTITUDE_REFS));
+    Some(Altitude { value_m: value?, reference: reference? })
+}
+
+/// An angle from 0 up to 360 degrees and the north it is measured from.
+fn course(r: &mut Reasons, v: &Value, p: &str) -> Option<Course> {
+    let o = Obj::new(r, v, p, &["value_deg", "reference"])?;
+    let value = o.present_with(r, "value_deg", read::number_in(0.0, 360.0, true));
+    let reference = o.tri(r, "reference", true, read::one_of(COURSE_REFS));
+    Some(Course { value_deg: value?, reference: reference? })
+}
+
+fn detection(r: &mut Reasons, v: &Value, p: &str) -> Option<Detection> {
+    let o = Obj::new(r, v, p, &["modality", "sensor", "bearing", "range", "signal", "classes", "classifier"])?;
+    let modality = o.tri(r, "modality", true, read::one_of(MODALITIES));
+    let sensor = o.tri(r, "sensor", false, |r, v, p| {
+        let o = Obj::new(r, v, p, &["id", "position", "position_source", "altitude", "heading"])?;
+        let id = o.tri(r, "id", false, read::string);
+        let position = o.tri(r, "position", false, position);
+        let located = matches!(position, Some(Tri::Present(_)));
+        let position_source = o.tri(r, "position_source", located, read::one_of(POSITION_SOURCES));
+        let altitude = o.tri(r, "altitude", false, altitude);
+        let heading = o.tri(r, "heading", false, course);
+        Some(Sensor {
+            id: id?,
+            position: position?,
+            position_source: position_source?,
+            altitude: altitude?,
+            heading: heading?,
+        })
+    });
+    let bearing = o.tri(r, "bearing", false, |r, v, p| {
+        let o = Obj::new(r, v, p, &["azimuth_deg", "reference", "elevation_deg", "error"])?;
+        let azimuth = o.present_with(r, "azimuth_deg", read::number_in(0.0, 360.0, true));
+        let reference = o.tri(r, "reference", true, read::one_of(BEARING_REFS));
+        let elevation = o.tri(r, "elevation_deg", false, read::number_in(-90.0, 90.0, false));
+        let error = o.tri(r, "error", false, |r, v, p| {
+            let o = Obj::new(r, v, p, &["value_deg", "metric"])?;
+            let value = o.present_with(r, "value_deg", read::number_in(0.0, 180.0, false));
+            let metric = o.tri(r, "metric", true, read::one_of(ERROR_METRICS));
+            Some(AngleError { value_deg: value?, metric: metric? })
+        });
+        Some(Bearing { azimuth_deg: azimuth?, reference: reference?, elevation_deg: elevation?, error: error? })
+    });
+    let range = o.tri(r, "range", false, |r, v, p| {
+        let o = Obj::new(r, v, p, &["value_m", "error"])?;
+        let value = o.present_with(r, "value_m", read::number_in(0.0, f64::MAX, false));
+        let error = o.tri(r, "error", false, |r, v, p| {
+            let o = Obj::new(r, v, p, &["value_m", "metric"])?;
+            let value = o.present_with(r, "value_m", read::number_in(0.0, f64::MAX, false));
+            let metric = o.tri(r, "metric", true, read::one_of(ERROR_METRICS));
+            Some(LengthError { value_m: value?, metric: metric? })
+        });
+        Some(Range { value_m: value?, error: error? })
+    });
+    let signal = o.tri(r, "signal", false, |r, v, p| {
+        let o = Obj::new(r, v, p, &["center_freq_hz", "bandwidth_hz", "level"])?;
+        let center = o.tri(r, "center_freq_hz", false, read::number_in(0.0, f64::MAX, false));
+        let bandwidth = o.tri(r, "bandwidth_hz", false, read::number_in(0.0, f64::MAX, false));
+        let level = o.tri(r, "level", false, |r, v, p| {
+            let o = Obj::new(r, v, p, &["value_db", "reference"])?;
+            let value = o.present_with(r, "value_db", read::number_in(f64::MIN, f64::MAX, false));
+            let reference = o.tri(r, "reference", true, read::one_of(LEVEL_REFS));
+            Some(Level { value_db: value?, reference: reference? })
+        });
+        Some(Signal { center_freq_hz: center?, bandwidth_hz: bandwidth?, level: level? })
+    });
+    let classes = o.tri(r, "classes", false, |r, v, p| {
+        non_empty_list(r, v, p, |r, v, p| {
+            let o = Obj::new(r, v, p, &["label", "taxonomy", "confidence"])?;
+            let label = o.present_with(r, "label", read::string);
+            let taxonomy = o.tri(r, "taxonomy", true, read::string);
+            let confidence = o.tri(r, "confidence", false, read::number_in(0.0, 1.0, false));
+            Some(Class { label: label?, taxonomy: taxonomy?, confidence: confidence? })
+        })
+    });
+    let classifier = o.tri(r, "classifier", false, |r, v, p| {
+        let o = Obj::new(r, v, p, &["name", "version"])?;
+        let name = o.present_with(r, "name", read::string);
+        let version = o.tri(r, "version", false, read::string);
+        Some(Classifier { name: name?, version: version? })
+    });
+    Some(Detection {
+        modality: modality?,
+        sensor: sensor?,
+        bearing: bearing?,
+        range: range?,
+        signal: signal?,
+        classes: classes?,
+        classifier: classifier?,
+    })
 }
 
 fn provenance(r: &mut Reasons, v: &Value, p: &str) -> Option<Provenance> {

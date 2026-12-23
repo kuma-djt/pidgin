@@ -1,6 +1,6 @@
-# Envelope, spec 0.2.0
+# Envelope, spec 0.3.0
 
-Every record is one JSON object: the envelope. It holds a header, seven primitive groups and the raw source payload. The envelope is **closed**: a key not listed here is an error. The open place is `payload.extensions`.
+Every record is one JSON object: the envelope. It holds a header, the primitive groups and the raw source payload. The envelope is **closed**: a key not listed here is an error. The open place is `payload.extensions`.
 
 ## Tri-state values
 
@@ -20,7 +20,7 @@ Every primitive marked *tri* below is in one of three states:
 
 | Key | Type | Rule |
 |---|---|---|
-| `spec_version` | string | Present required. Must be `"0.2.0"`. |
+| `spec_version` | string | Present required. `"0.2.0"` or `"0.3.0"`. A record names the oldest version that defines every group it carries: `"0.3.0"` with a `detection` group, `"0.2.0"` without, so a 0.2.0 reader still takes every record it can read. |
 | `record_id` | string | Present required. A UUIDv7 in lowercase canonical form. Assigned upstream; the runtime never generates it. |
 | `source.system` | string | Present required, non-empty. The system the record came from (`ais`, `cot`, ...). |
 | `source.schema_hash` | string | Present required. `sha256:` plus 64 lowercase hex digits: the hash of the source schema the mapping was built against. A mismatch at runtime is drift. |
@@ -71,6 +71,22 @@ Absent is legal; a guess is not.
 | `confidence` | tri number | Optional. In [0, 1]. |
 | `stale` | tri boolean | Optional. |
 
+## Detection (tri group, optional, 0.3.0)
+
+What one sensor detected and from where: a bearing, a range, a signal, a class. Only on a record whose `identity.kind` is `observation` (otherwise `not_allowed_value`), and only in a `"0.3.0"` record (otherwise `unsupported_version`). `space` stays the target's own position, there only when the source located the target or a declared transform computed it (a provenance hop then names the transform). The detection confidence is `uncertainty.confidence`. Every angle, level and position names its reference; none is assumed.
+
+| Key | Type | Rule |
+|---|---|---|
+| `modality` | tri string | Required. `rf`, `acoustic`, `radar`, `eo`, `ir`, `seismic` or `other`. |
+| `sensor` | tri object | Optional. The sensor that made the detection: `id` (tri string), `position` (tri, as `space.position`), `position_source` (tri string, `measured` or `configured`; required when `position` is present), `altitude` (tri, as `space.altitude`), `heading` (tri, as `space.course`: the way the sensor's front faces, so a `sensor` bearing can be turned to true). A position from an operator's configuration is `configured`, never `measured`. |
+| `bearing` | tri object | Optional. `azimuth_deg` (present required, [0, 360)), `reference` (tri string, required: `true`, `magnetic`, `grid`, or `sensor` for an angle from the sensor's own front), `elevation_deg` (tri, [-90, 90], up is positive), `error` (tri, `{"value_deg": [0, 180], "metric": tri string}`). A `sensor` bearing stays as the source sent it; an egress turns it to true only with `sensor.heading` in the record. |
+| `range` | tri object | Optional. `value_m` (present required, 0 or more): distance from the sensor to the target along the line of sight. `error` (tri, `{"value_m": 0 or more, "metric": tri string}`). |
+| `signal` | tri object | Optional. `center_freq_hz` (tri, 0 or more), `bandwidth_hz` (tri, 0 or more), `level` (tri, `{"value_db": number, "reference": tri string}`). `reference` is required: `dBm`, `dBFS`, `dB_SPL_20uPa`, `dB_re_1uPa` or `relative`, or unknown. A level with no reference is unknown, never read as dBm. |
+| `classes` | tri array | Optional, at least one entry. Each is `{"label": string, "taxonomy": tri string, "confidence": tri number in [0, 1]}`, `taxonomy` required: who defines the label (`sapient`, a detector's name). Labels are carried as the source wrote them, never mapped onto another taxonomy. |
+| `classifier` | tri object | Optional. `{"name": string, "version": tri string}`: what produced the classes. |
+
+An error `metric` is `1_sigma` or `95_percent`, or unknown when the source does not say.
+
 ## Provenance (required)
 
 | Key | Type | Rule |
@@ -94,7 +110,7 @@ A marking block:
 
 `field_markings` (optional) maps a JSON pointer into this envelope (for example `/space/position`) to a marking block for that field. The pointer must name a primitive present in the record. A field marking must use the record's scheme, and the record's marking is the high-water mark of its fields: no field level is higher than the record's, every REL TO code on the record is also on each field, and every control on a field is also on the record. The raw payload carries only the record marking, so a field more restrictive than its record would leak through it.
 
-`withheld` (optional) lists JSON pointers to primitives held at egress (see [releasability.md](releasability.md)). Each must point into a markable group (identity, time, space, uncertainty, provenance), appear once, and name a primitive this record does not carry. A withheld field is not absent: the source sent it, and it was not released to this consumer. Consumers must not read a withheld field as absent.
+`withheld` (optional) lists JSON pointers to primitives held at egress (see [releasability.md](releasability.md)). Each must point into a markable group (identity, time, space, uncertainty, detection, provenance), appear once, and name a primitive this record does not carry. A withheld field is not absent: the source sent it, and it was not released to this consumer. Consumers must not read a withheld field as absent.
 
 ## Payload (required)
 

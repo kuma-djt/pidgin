@@ -5,14 +5,18 @@ mod common;
 
 use pidgin_adapters::ditto::{self, Sent, Target, TimeUnits};
 use pidgin_adapters::{Adapter, by_id, run, tak};
-use pidgin_core::{Egress, Outcome};
+use pidgin_core::{Egress, Outcome, Tri};
 use proptest::prelude::*;
 use serde_json::json;
 
 use common::{adapter_fixtures, context, read, registry};
 
 fn target(time_units: TimeUnits) -> Target {
-    Target { tak: tak::Target { stale_after_s: 60, msl_geoid: None }, peer_key: "pidgin-test".into(), time_units }
+    Target {
+        tak: tak::Target { stale_after_s: 60, msl_geoid: None, detection_dimension: None, detection_range_m: None },
+        peer_key: "pidgin-test".into(),
+        time_units,
+    }
 }
 
 #[test]
@@ -42,6 +46,30 @@ fn every_record_ends_in_one_result_and_every_document_carries_its_record_and_mar
         }
     }
     assert!(sent > 0, "no fixture became a Ditto document");
+}
+
+#[test]
+fn a_time_finer_than_tak_holds_is_kept_to_the_nanosecond() {
+    let (reg, klv) = (registry(), by_id("klv").expect("klv"));
+    let src = read("fixtures/adapters/klv/in/hovering.bin");
+    let [Outcome::Accepted { envelope, .. }] = &run(klv, &src, &context(), &reg).outcomes[..] else { panic!("one") };
+    let mut env = envelope.clone();
+    let Tri::Present(t) = &mut env.time.observed_at else { panic!("observed") };
+    t.ns = 123_456_789;
+    let doc = ditto::document(&env, &target(TimeUnits::Java)).expect("written");
+    let exact = &doc["document"]["r"]["__pidgin"]["exact_time"];
+    assert_eq!(exact["time"], json!("2026-12-19T00:00:00.123456789Z"), "{doc}");
+    assert_eq!(exact["stale"], json!("2026-12-19T00:01:00.123456789Z"), "{doc}");
+}
+
+#[test]
+fn how_a_detection_is_drawn_is_carried() {
+    let v: serde_json::Value =
+        serde_json::from_slice(&read("fixtures/conformance/valid/detection-observation.json")).unwrap();
+    let env = pidgin_core::Envelope::from_value(&v, &registry()).expect("valid");
+    let doc = ditto::document(&env, &target(TimeUnits::Java)).expect("a circle at the range");
+    let display = &doc["document"]["r"]["__pidgin"]["display"];
+    assert_eq!((&display["length_m"], &display["length"]), (&json!("1500"), &json!("measured")), "{doc}");
 }
 
 #[test]

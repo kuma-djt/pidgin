@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "1cec5f058c754418a39dcbf5c92b5d94d35d01e3b81754c32d24e08eff9e30c5",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "1cec5f058c754418a39dcbf5c92b5d94d35d01e3b81754c32d24e08eff9e30c5",
+      "raw_b64": "CgsIoZGgpQYQrPeWDRIkYTg2NTRjZGYtNDMyOC00N2RlLTgxZmEtYzQ5NTU4OWUzMGM5GiRhODY1NGNkZi00MzI4LTQ3ZGUtODFmYS1jNDk1NTg5ZTMwYzFSqwIKGjAxSDRSNjNEN05WTjg0NDRaNU03N1dFQlk3EAEYASIWVGVzdCBpbmZvcm1hdGlvbiBhbGVydDI/CQAAAAAAdBNBEQAAAAA4iwVBGQAAAAAAAFlAIQAAAAAAACRAKQAAAAAAACRAMQAAAAAAABRAOAVAAUoDMzBVOhowMUg0UjYzRDdOVk44NDQ0WjVNNzdXRUJZNkABTc3MzD1VAAAAP1oXCgNVUkwSEFRoZVBhdGhUb1RoZUZpbGViUQoLCKGRoKUGEKz3lg0SJGE4NjU0Y2RmLTQzMjgtNDdkZS04MWZhLWM0OTU1ODllMzBjORoaMDFINFI2M0Q3TlZOODQ0NFo1TTc3V0VCWTIgAmocU29tZSBhZGRpdGlvbmFsIGluZm9ybWF0aW9uLg==",
+      "reasons": [
+        {
+          "path": "/alert",
+          "code": "not_allowed_value",
+          "detail": "alert is not mapped; this adapter reads detection reports"
+        }
+      ]
+    }
+  ]
+}

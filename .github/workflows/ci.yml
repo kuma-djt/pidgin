@@ -143,9 +143,11 @@ jobs:
       - name: Build main and this PR
         run: |
           git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
-          cargo build --manifest-path "$RUNNER_TEMP/base/core/Cargo.toml" --target-dir core/target --locked $BINS
+          # Its own target directory: sharing one, cargo took main's pidgin-core as fresh for
+          # this PR (same package, older source mtimes) and built this PR's adapters against it.
+          cargo build --manifest-path "$RUNNER_TEMP/base/core/Cargo.toml" --target-dir "$RUNNER_TEMP/base-target" --locked $BINS
           mkdir "$RUNNER_TEMP/base-bin"
-          cp core/target/debug/pidgin-{admit,release,adapt,tak,zmeta,ditto} "$RUNNER_TEMP/base-bin/"
+          cp "$RUNNER_TEMP"/base-target/debug/pidgin-{admit,release,adapt,tak,zmeta,ditto} "$RUNNER_TEMP/base-bin/"
           cargo build --manifest-path core/Cargo.toml --locked $BINS
       - name: Test the check
         run: python -m unittest ci/test_markings_check.py
@@ -169,13 +171,40 @@ jobs:
           python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
             "jsonschema==4.26.0" "referencing==0.37.0" "pyyaml==6.0.5" "cbor2==6.3.0" \
             "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511" \
-            "cryptography==51.0.1"
+            "cryptography==51.0.1" \
+            "protobuf==4.25.9" "ulid-py==1.1.0" "geographiclib==2.0"
       - name: Fetch ZMeta at the pinned release
         run: ci/zmeta/fetch.sh "$RUNNER_TEMP/zmeta"
+      - name: Fetch Dstl's SAPIENT schema and validator at pinned commits
+        run: ci/sapient/fetch.sh "$RUNNER_TEMP/sapient"
       - name: Build pidgin-zmeta
         run: cargo build --manifest-path core/Cargo.toml --locked --release --bin pidgin-zmeta
       - name: Every feed into ZMeta, checked against the sources and ZMeta's validator
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sapient/apex
         run: ci/zmeta/prove.sh core/target/release/pidgin-zmeta "$RUNNER_TEMP/zmeta" "$RUNNER_TEMP/zmeta-prove"
+
+  sapient:
+    name: Dstl's SAPIENT code agrees with the SAPIENT adapter
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install protobuf and ulid-py for Dstl's validator (CI only; not a dependency of any crate)
+        run: python -m pip install "protobuf==4.25.9" "ulid-py==1.1.0"
+      - name: Fetch Dstl's Apex middleware and test harness at pinned commits
+        run: ci/sapient/fetch.sh "$RUNNER_TEMP/sapient"
+      - name: The fixtures are what Dstl's schema and samples make
+        run: |
+          PYTHONPATH="$RUNNER_TEMP/sapient/apex" python -P ci/sapient/fixtures.py "$RUNNER_TEMP/sapient/harness" "$RUNNER_TEMP/sapient/in"
+          diff -r "$RUNNER_TEMP/sapient/in" fixtures/adapters/sapient/in
+      - name: Every fixture read by protobuf and Dstl's validator, and each mapped value compared
+        run: PYTHONPATH="$RUNNER_TEMP/sapient/apex" python -P ci/sapient/check.py
 
   ditto:
     name: Ditto's CoT schema accepts Pidgin output
@@ -277,7 +306,8 @@ jobs:
           python -m pip install "takproto==3.0.1" "pyais==3.3.1" "libasterix==0.39.0" "pymavlink==2.4.50" \
             "jsonschema==4.26.0" "referencing==0.37.0" "pyyaml==6.0.5" "cbor2==6.3.0" \
             "klvdata @ git+https://github.com/paretech/klvdata@79028b4ab4ce7192d1b7c04d2266fc31ac337511" \
-            "cryptography==51.0.1"
+            "cryptography==51.0.1" \
+            "protobuf==4.25.9" "ulid-py==1.1.0" "geographiclib==2.0"
       - name: Install GeographicLib's GeoidEval (CI only; MIT; checks every hae made from an MSL altitude)
         run: sudo apt-get update -q && sudo apt-get install -y -q geographiclib-tools
       - name: Fetch the EGM96 grid from GeographicLib and check it is the committed copy
@@ -344,7 +374,11 @@ jobs:
             --registry spec/v0/examples/registry.fictional.json --context fixtures/adapters/context.json
       - name: Start TAK Server
         run: ci/tak/serve.sh tak-server "$RUNNER_TEMP/takrun"
+      - name: Fetch Dstl's SAPIENT schema and validator at pinned commits
+        run: ci/sapient/fetch.sh "$RUNNER_TEMP/sapient"
       - name: Every feed through TAK over TLS, read back and checked
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sapient/apex
         run: |
           ci/tak/prove.sh core/target/release/pidgin-tak "$RUNNER_TEMP/takrun/certs/files" "$RUNNER_TEMP/prove" \
             "$RUNNER_TEMP/flight" "$RUNNER_TEMP/geoid"
@@ -356,6 +390,8 @@ jobs:
           test -s "$log"
           if grep -n "failed to find CotEvent.how" "$log"; then exit 1; fi
       - name: The SITL flight into ZMeta, checked against pymavlink and ZMeta's validator
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sapient/apex
         run: |
           ci/zmeta/fetch.sh "$RUNNER_TEMP/zmeta"
           ci/zmeta/prove.sh core/target/release/pidgin-zmeta "$RUNNER_TEMP/zmeta" "$RUNNER_TEMP/zmeta-prove" \

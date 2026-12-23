@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "5d1e8fdbf822f2e85b299aec7ad8d01430dca4fb898f266f1e1cbbde81fd2bba",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "5d1e8fdbf822f2e85b299aec7ad8d01430dca4fb898f266f1e1cbbde81fd2bba",
+      "raw_b64": "CgsIoZGgpQYQrPeWDRIkYTg2NTRjZGYtNDMyOC00N2RlLTgxZmEtYzQ5NTU4OWUzMGM5GiRhODY1NGNkZi00MzI4LTQ3ZGUtODFmYS1jNDk1NTg5ZTMwYzEy6gIKGjAxR0dZRkJBVjRFRVBCMTM5OE1LUTQ3RTZFEAEYASIaMDFINFI2M0Q3TlZOODQ0NFo1TTc3V0VCWTcqCFRlc3RNb2RlMgYYASACKAE6PwkUBEK8RJZJQBH+Dkh7dCj9vxkAAAAAAKCIQCEAAAAAAAAUQCkAAAAAAAAUQDEAAAAAAAAUQDgFQAFKAzMwVUJDEkEKPwkUBEK8RJZJQBH+Dkh7dCj9vxkAAAAAAKCIQCEAAAAAAAAUQCkAAAAAAAAUQDEAAAAAAAAUQDgFQAFKAzMwVVJDEkEKPwkUBEK8RJZJQBH+Dkh7dCj9vxkAAAAAAKCIQCEAAAAAAAAUQCkAAAAAAAAUQDEAAAAAAAAUQDgFQAFKAzMwVVoKCAIaBFJhaW4gBGJDEkEKPwkUBEK8RJZJQBH+Dkh7dCj9vxkAAAAAAKCIQCEAAAAAAAAUQCkAAAAAAAAUQDEAAAAAAAAUQDgFQAFKAzMwVQ==",
+      "reasons": [
+        {
+          "path": "/status_report",
+          "code": "not_allowed_value",
+          "detail": "a status_report is read as node state before decoding, never a record"
+        }
+      ]
+    }
+  ]
+}

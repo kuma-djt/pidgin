@@ -1,10 +1,10 @@
 """Check Pidgin's ZMeta output against the sources and against ZMeta's own validator.
 
 CI only, like ci/tak_check.py, whose outside decoders this reuses: pyais, libasterix, takproto,
-pymavlink, ci/meshcore/read.py and the JSON parser read each source unit, and Pidgin's output
+pymavlink, ci/meshcore/read.py, ci/sapient/read.py and the JSON parser read each source unit, and Pidgin's output
 is only used to look up which source record an event claims to be (its event ID is the record ID).
 
-    zmeta_check.py --zmeta DIR --context FILE --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
+    zmeta_check.py --zmeta DIR --context FILE --sent ADAPTER=JSONL... --held ADAPTER=JSONL... [--detections JSONL...]
 
 The check fails (exit 1) unless, for every feed:
   Z1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
@@ -22,6 +22,7 @@ The check fails (exit 1) unless, for every feed:
 
 import argparse
 import copy
+import struct
 import json
 import os
 import subprocess
@@ -72,17 +73,37 @@ def check(a):
                             fail.append(f"Z1 {where}: Pidgin {r['result']} a record the outside decoder cannot read")
                         if r["result"] in ("quarantined", "held", "refused") and not r.get("reasons"):
                             fail.append(f"Z1 {where}: {r['result']} with no reason")
+                        if adapter == "sapient" and expected and r["result"] in ("sent", "refused"):
+                            # SAPIENT names no signal, so only camera detections fit a ZMeta observation.
+                            d = expected[i]["sapient"]
+                            want = "sent" if d["modality"] == "eo" and (d["target"] or d["sensor"]) else "refused"
+                            if r["result"] != want:
+                                fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
                         if r["result"] != "sent":
                             continue
                         if kind == "held":
                             fail.append(f"Z3 {where}: the held run made an event")
-                        ev = r["event"]
+                        # A classified detection is its observation, then one classification per class.
+                        evs = r["event"] if isinstance(r["event"], list) else [r["event"]]
+                        ev = evs[0]
                         if ev["event"]["event_id"] != r["record_id"]:
                             fail.append(f"Z1 {where}: event ID {ev['event']['event_id']} is not record ID {r['record_id']}")
-                        fail += compare(where, adapter, expected[i], ev, ctx)
-                        prior = events.setdefault(ev["event"]["event_id"], ev)
-                        if prior != ev:
-                            fail.append(f"Z4 {where}: two different events carry ID {ev['event']['event_id']}")
+                        if adapter == "sapient":
+                            fail += compare_detection(where, expected[i]["sapient"], evs, ctx)
+                        else:
+                            fail += compare(where, adapter, expected[i], ev, ctx)
+                        for e in evs:
+                            prior = events.setdefault(e["event"]["event_id"], e)
+                            if prior != e:
+                                fail.append(f"Z4 {where}: two different events carry ID {e['event']['event_id']}")
+    # Detections of every form ZMeta holds, written by the zmeta egress test from the spec's
+    # example: no feed makes RF or acoustic detections yet, so ZMeta's validator reads these.
+    for path in a.detections:
+        with open(path) as f:
+            for line in f:
+                for e in json.loads(line).get("events", []):
+                    if events.setdefault(e["event"]["event_id"], e) != e:
+                        fail.append(f"Z4 {path}: two different events carry ID {e['event']['event_id']}")
     fail += zmeta_accepts(a.zmeta, list(events.values()))
     print(json.dumps({"counts": counts, "events": len(events), "failures": len(fail)}, indent=2))
     for f in fail:
@@ -145,6 +166,40 @@ def compare(where, adapter, exp, ev, ctx):
     return out
 
 
+def compare_detection(where, d, evs, ctx):
+    """A SAPIENT detection read by ci/sapient/read.py: its observation and its classifications."""
+    out = []
+    obs, inferences = evs[0], evs[1:]
+    payload = obs["payload"]
+    geo, features = payload["geo"], payload["features"]
+    lat, lon, alt, ref = d["target"] or d["sensor"]
+    if (obs["event"]["event_subtype"], payload["modality"]) != ("EO", "EO"):
+        out.append(f"Z2 {where}: a camera's detection, ZMeta {obs['event']['event_subtype']} {payload['modality']}")
+    if features.get("geo_of") != ("target" if d["target"] else "sensor"):
+        out.append(f"Z2 {where}: geo_of {features.get('geo_of')!r}, the source gives the {'target' if d['target'] else 'sensor'}")
+    if (geo.get("lat"), geo.get("lon")) != (lat, lon) and not d["derived"]:
+        out.append(f"Z2 {where}: geo {geo}, source {lat}, {lon}")
+    if ref == "HAE" and geo.get("alt_m") != alt:
+        out.append(f"Z2 {where}: HAE altitude {alt} at the source, ZMeta geo {geo}")
+    if ref != "HAE" and ("alt_m" in geo or (alt is not None and (features.get("altitude_m"), features.get("altitude_reference")) != (alt, ref or "unknown"))):
+        out.append(f"Z2 {where}: altitude {alt} {ref} at the source, ZMeta geo {geo} features {features}")
+    if abs(ts_ms(obs["event"]["ts"]) - d["time_ms"]) > 1:
+        out.append(f"Z2 {where}: ts in ZMeta {obs['event']['ts']}, source {d['time_ms']} ms")
+    if payload["extensions"][EXTENSION].get("marking") != ctx["marking"]:
+        out.append(f"Z3 {where}: marking in ZMeta {payload['extensions'][EXTENSION].get('marking')}, record marking {ctx['marking']}")
+    f32 = lambda x: struct.unpack("<f", struct.pack("<f", x))[0]
+    want = [(label, c) for label, c in d["classes"] if c is not None]
+    got = [(e["payload"]["claim"]["class"], e.get("confidence")) for e in inferences]
+    if len(got) != len(want) or any(g[0] != w[0] or f32(g[1]) != f32(w[1]) for g, w in zip(got, want)):
+        out.append(f"Z2 {where}: classifications in ZMeta {got}, classes with a confidence at the source {want}")
+    for e in inferences:
+        src, oid = e["source"], obs["event"]["event_id"]
+        if (src["node_role"], src["producer"]) != ("GATEWAY", "detector-pidgin") or e["lineage"]["based_on"] != [oid] \
+                or e["payload"]["based_on"] != [oid] or e["payload"]["claim"].get("source_taxonomy") != "BSI Flex 335 v2.0":
+            out.append(f"Z2 {where}: classification {e['event']['event_id']} source {src}, lineage {e['lineage']}, claim {e['payload']['claim']}")
+    return out
+
+
 def zmeta_accepts(zmeta, events):
     if not events:
         return ["Z4 no event to validate"]
@@ -176,6 +231,7 @@ def main():
     p.add_argument("--context", required=True)
     p.add_argument("--sent", nargs="+", required=True)
     p.add_argument("--held", nargs="+", default=[])
+    p.add_argument("--detections", nargs="*", default=[])
     return check(p.parse_args())
 
 

@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use pidgin_core::envelope::{Identity, SourceId, Space, Time, Uncertainty};
-use pidgin_core::{Envelope, Instant, Reason, ReasonCode, SPEC_VERSION, Tri, sha256_hex};
+use pidgin_core::envelope::{Detection, Hop, Identity, SourceId, Space, Time, Uncertainty};
+use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri, sha256_hex, spec_version_for};
 use serde_json::{Value, json};
 
 use crate::{Adapter, Context, fields};
@@ -23,6 +23,11 @@ pub struct Record {
     pub valid_until: Tri<Instant>,
     pub space: Tri<Space>,
     pub uncertainty: Tri<Uncertainty>,
+    /// A sensor detection; an observation only.
+    pub detection: Tri<Detection>,
+    /// Steps after decoding that computed a primitive from others the record carries, each
+    /// named with the hash of its declared method ([`crate::derive`]).
+    pub derived: Vec<Hop>,
     pub originator: Tri<String>,
     /// Source fields carried as-is, keyed by source pointer.
     pub extensions: BTreeMap<String, Value>,
@@ -72,13 +77,15 @@ pub fn envelope(a: &dyn Adapter, ctx: &Context, raw: &[u8], index: usize, rec: R
         source_clock: rec.source_clock,
         valid_until: rec.valid_until,
     };
+    let mut chain = vec![Hop { step: format!("decode:{}", a.id()), mapping_hash: mapping_hash(a) }];
+    chain.extend(rec.derived);
     let mut v = json!({
-        "spec_version": SPEC_VERSION,
+        "spec_version": spec_version_for(!rec.detection.is_absent()),
         "source": {"system": a.id(), "schema_hash": schema_hash(a)},
         "mapping": {"id": format!("{}-to-pidgin", a.id()), "version": 1},
         "identity": identity,
         "time": time,
-        "provenance": {"chain": [{"step": format!("decode:{}", a.id()), "mapping_hash": mapping_hash(a)}]},
+        "provenance": {"chain": chain},
         "releasability": ctx.marking.clone(),
         "payload": {"content_type": a.content_type(), "raw_b64": BASE64.encode(raw)},
     });
@@ -91,6 +98,9 @@ pub fn envelope(a: &dyn Adapter, ctx: &Context, raw: &[u8], index: usize, rec: R
     }
     if let Some(u) = tri(&rec.uncertainty) {
         v["uncertainty"] = u;
+    }
+    if let Some(d) = tri(&rec.detection) {
+        v["detection"] = d;
     }
     if !rec.extensions.is_empty() {
         v["payload"]["extensions"] = json!(rec.extensions);

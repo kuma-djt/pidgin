@@ -4,6 +4,9 @@ Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG
 
 ## Unreleased
 
+- **Sensor detections: SAPIENT radar, acoustic, RF and camera reports.** Spec 0.3.0 adds an optional `detection` group for what a sensor sensed, which may have no position of its own: the sensor, a bearing, a range, the signal and classes. The new `sapient` adapter reads BSI Flex 335 v2.0 detection reports, checked in CI against Dstl's own schema, validator and test harness samples. A radar's range and true bearing become the target's position on the WGS84 ellipsoid, matched to GeographicLib in CI and named as computed.
+- **Detections in TAK.** A located detection is a marker of the battle dimension you declare (`--detection-dimension`), its classes in remarks. Without the target's position, a true bearing is a wedge from the sensor and a range is a circle round it, both read back from the official TAK Server in CI.
+- **Detections in ZMeta.** RF, acoustic and camera detections become ZMeta observations, and each class a classification based on it, all passing ZMeta's validator in CI. Radar has no ZMeta observation yet, so it is refused for ZMeta with that reason.
 - **Drone Remote ID into TAK, ZMeta and Ditto.** The broadcast most drones must now send (ASTM F3411 / ASD-STAN EN 4709-002, as an Open Drone ID message pack) becomes a CoT event (`a-u-A`, uid `remoteid:<ID type>:<ID>`), a ZMeta observation or a Ditto document: the drone's ID, position, geodetic altitude, course, speed and time, checked against OpenDroneID's own decoder after the official TAK Server relays it. Single Bluetooth 4 messages, and packs with no ID or no position, are quarantined with the reason. See [docs/known-limits.md](docs/known-limits.md#drone-remote-id).
 
 ## v0.2.0
