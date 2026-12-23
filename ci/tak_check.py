@@ -3,8 +3,10 @@
 CI only, like ci/check_schemas.py: the decoders here are not dependencies of any crate, and
 none of them is Pidgin's. Each source is decoded by an outside decoder (pyais for AIS,
 libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, klvdata for MISB ST 0601
-KLV, ci/meshcore/read.py with cryptography's Ed25519 for MeshCore advertisements, ci/sapient/read.py with Dstl's
-compiled SAPIENT schema, Apex validator and GeographicLib for SAPIENT, the JSON parser for readsb's already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
+KLV, ci/meshcore/read.py with cryptography's Ed25519 for MeshCore advertisements, OpenDroneID's
+own C decoder (ci/remoteid/read.c) for Remote ID message packs, ci/sapient/read.py with Dstl's
+compiled SAPIENT schema, Apex validator and GeographicLib for SAPIENT, the JSON parser for readsb's
+already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
 look up which source record an event claims to be (its record ID).
 
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
@@ -63,11 +65,12 @@ SERVER_DETAIL = {"_flow-tags_"}
 # MAVLink common.xml calls GLOBAL_POSITION_INT "the filtered global position (e.g. fused GPS and
 # accelerometers)". AIS messages 1-3 and 18 do not name the fixing device (message 5 does, apart),
 # ADS-B and MISB ST 0601 do not name the navigation source, and a MeshCore node's location may
-# be typed in, so those are h-g-i-g-o, what TAK Server writes for a message with no how
+# be typed in, and a Remote ID Location sends only an accuracy class, so those are h-g-i-g-o, what TAK Server writes for a message with no how
 # (CommonUtil.saToCot). So is a CoT source with none, and <__pidgin> names it absent.
 UNKNOWN_HOW = "h-g-i-g-o"
 HOW = {"adsb": UNKNOWN_HOW, "ais": UNKNOWN_HOW, "cat062": "m-f", "klv": UNKNOWN_HOW, "mavlink": "m-f",
-       "meshcore": UNKNOWN_HOW, "sapient": UNKNOWN_HOW}
+       "meshcore": UNKNOWN_HOW, "sapient": UNKNOWN_HOW,
+       "remoteid": UNKNOWN_HOW}
 # What ci/tak/prove.sh declares for SAPIENT: its detections are of air objects, and a sensor
 # detects out to 2000 m, the length of a wedge or circle when a detection gives no range.
 DETECTION_TYPE = "a-u-A"
@@ -356,15 +359,58 @@ def decode_sapient(raw, nodes):
     return [e]
 
 
+# Remote ID's ID types that name the drone, by their name in the entity ID.
+REMOTEID_ID_TYPES = {1: "serial", 2: "caa", 3: "utm", 4: "session"}
+HOUR_MS = 3_600_000
+
+
+def decode_remoteid(raw, received_at):
+    # One message pack per unit, read by OpenDroneID's own decoder: ci/remoteid/read.c, built
+    # against the pinned opendroneid-core-c by ci/remoteid/fetch.sh, its path in PIDGIN_ODID_READ.
+    # A pack is one drone at one moment: its identity is the first Basic ID of type 1 to 4 with an
+    # ID, its position the Location. OpenDroneID's invalid values (0, 0; -1000 m; 361 degrees;
+    # 255 m/s; timestamp 65535) are unknowns. The timestamp is tenths of a second after the hour;
+    # the hour is the one nearest the time the pack arrived (the rule in adapters/fields/remoteid.md,
+    # worked again here from that text).
+    out = subprocess.run([os.environ["PIDGIN_ODID_READ"]], input=raw.hex() + "\n", capture_output=True,
+                         text=True, check=True).stdout
+    pack = json.loads(out)
+    named = [b for b in pack.get("basic_ids", []) if b["id_type"] in REMOTEID_ID_TYPES and b["uas_id"] not in ("", "00" * 20)]
+    loc = pack.get("location")
+    if not pack["ok"] or loc is None or not named:
+        return None
+    uid = f"remoteid:{REMOTEID_ID_TYPES[named[0]['id_type']]}:{named[0]['uas_id']}"
+    time_ms = None
+    if loc["timestamp"] != 65535:
+        now = ms(received_at)
+        at = now - now % HOUR_MS + round(loc["timestamp"] * 10) * 100
+        time_ms = min((at - HOUR_MS, at, at + HOUR_MS), key=lambda t: (abs(t - now), t))
+    lat, lon = (None, None) if (loc["lat"], loc["lon"]) == (0, 0) else (loc["lat"], loc["lon"])
+    known_alt = loc["altitude_geo"] != -1000
+    return [expect(lat, lon, 1e-9, uid, hae=loc["altitude_geo"] if known_alt else None,
+                   alt_state="present" if known_alt else "unknown", alt_tol=1e-9,
+                   course=None if loc["direction"] == 361 else loc["direction"],
+                   speed=None if loc["speed_horizontal"] == 255 else loc["speed_horizontal"], tol=1e-6,
+                   time_ms=time_ms, observed="present" if time_ms is not None else "unknown")]
+
+
 DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
             "meshcore": decode_meshcore}
 
 
-def outside(adapter, unit, clocks):
+def outside(adapter, unit, clocks, received_at):
     """The unit's own bytes: from its file, or for a live feed (`--listen`) from its line.
-    `clocks` is the MAVLink senders' clocks so far in the same run, read in line order."""
-    decode = {"mavlink": lambda raw: decode_mavlink(raw, clocks),
-              "sapient": lambda raw: decode_sapient(raw, clocks)}.get(adapter, DECODERS.get(adapter))
+    `clocks` is the MAVLink senders' clocks so far in the same run, read in line order (SAPIENT's
+    node state is kept beside them); `received_at` is when the unit arrived, which dates a Remote
+    ID timestamp."""
+    if adapter == "mavlink":
+        decode = lambda raw: decode_mavlink(raw, clocks)
+    elif adapter == "sapient":
+        decode = lambda raw: decode_sapient(raw, clocks)
+    elif adapter == "remoteid":
+        decode = lambda raw: decode_remoteid(raw, received_at)
+    else:
+        decode = DECODERS[adapter]
     try:
         if "hex" in unit:
             return decode(bytes.fromhex(unit["hex"]))
@@ -422,9 +468,9 @@ def check(a):
                     if "records" not in unit:
                         continue  # a live feed's count of dropped datagrams or skipped serial bytes
                     recs = unit["records"]
-                    expected = outside(adapter, unit, clocks)
                     # A live feed stamps each unit with the time it arrived.
                     unit_ctx = {**ctx, "received_at": unit.get("received_at", ctx["received_at"])}
+                    expected = outside(adapter, unit, clocks, unit_ctx["received_at"])
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"

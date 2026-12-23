@@ -1,0 +1,179 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "remoteid-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "remoteid",
+    "format": "Open Drone ID message packs (ASTM F3411 / ASD-STAN EN 4709-002 Remote ID), one pack per unit, as Bluetooth 5 Long Range, Wi-Fi Beacon and Wi-Fi NAN carry them; a pack holding a Basic ID and a Location is one record",
+    "public_spec": {
+      "title": "OpenDroneID core C library, opendroneid.h: message layouts, field units and invalid values",
+      "url": "https://github.com/opendroneid/opendroneid-core-c/blob/9af94af4f55e90636ddf6499ee20db629622e6f3/libopendroneid/opendroneid.h"
+    },
+    "schema_hash": "sha256:ca8175b099b1929c0fa675e1f1e35da6e8048bfe175ca0be68f42bedff67dd67"
+  },
+  "target": {
+    "spec_version": "0.2.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "time.observed_at",
+      "source": [
+        "/derived_observed_at"
+      ],
+      "declared": {
+        "epoch_unit": "ms",
+        "zone": "UTC"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/messages/*/basic_id/uas_id"
+      ],
+      "declared": {},
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": [
+        "/messages/*/location/lat",
+        "/messages/*/location/lon"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lat_lon",
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {
+            "datum": "WGS84",
+            "axis_order": "lon_lat",
+            "angle_unit": "deg"
+          },
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": [
+        "/messages/*/location/altitude_geo"
+      ],
+      "declared": {
+        "unit": "m",
+        "reference": "HAE"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "msl",
+          "reading": {
+            "unit": "m",
+            "reference": "MSL"
+          },
+          "basis": "confusion class: HAE vs MSL; ASTM F3411 defines geodetic altitude above the WGS 84 ellipsoid",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": [
+        "/derived_speed"
+      ],
+      "declared": {
+        "unit": "m/s"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "knots",
+          "reading": {
+            "unit": "kn"
+          },
+          "basis": "confusion class: m/s vs knots",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": [
+        "/derived_course"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {
+            "angle_unit": "deg",
+            "reference": "magnetic"
+          },
+          "basis": "confusion class: true vs magnetic; ASTM F3411 direction is from true north",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/version",
+    "/messages/*/version",
+    "/messages/*/basic_id/id_type",
+    "/messages/*/basic_id/ua_type",
+    "/messages/*/basic_id/reserved",
+    "/messages/*/location/status",
+    "/messages/*/location/reserved",
+    "/messages/*/location/height_type",
+    "/messages/*/location/ew_direction",
+    "/messages/*/location/speed_multiplier",
+    "/messages/*/location/direction",
+    "/messages/*/location/speed_horizontal",
+    "/messages/*/location/speed_vertical",
+    "/messages/*/location/altitude_baro",
+    "/messages/*/location/height",
+    "/messages/*/location/horizontal_accuracy",
+    "/messages/*/location/vertical_accuracy",
+    "/messages/*/location/speed_accuracy",
+    "/messages/*/location/baro_accuracy",
+    "/messages/*/location/timestamp",
+    "/messages/*/location/timestamp_accuracy",
+    "/messages/*/location/reserved_2",
+    "/messages/*/location/reserved_3",
+    "/messages/*/auth",
+    "/messages/*/self_id",
+    "/messages/*/system",
+    "/messages/*/operator_id"
+  ]
+}

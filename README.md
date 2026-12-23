@@ -1,6 +1,6 @@
 # Pidgin
 
-Pidgin is an open, government-ownable spec of thin data primitives, plus a conformance harness, that lets any system's feed (CoT, AIS, ADS-B, ASTERIX CAT062, MAVLink, KLV, MeshCore, Lattice) publish into any mesh through one shared envelope. You'd want it because it replaces point-to-point connectors (N(N-1)/2 of them for N systems) with one mapping per feed, and proves before anyone approves a mapping that it keeps every field, every releasability marking and the right units, with no vendor owning the data model.
+Pidgin is an open, government-ownable spec of thin data primitives, plus a conformance harness, that lets any system's feed (CoT, AIS, ADS-B, ASTERIX CAT062, MAVLink, KLV, MeshCore, Drone Remote ID, Lattice) publish into any mesh through one shared envelope. You'd want it because it replaces point-to-point connectors (N(N-1)/2 of them for N systems) with one mapping per feed, and proves before anyone approves a mapping that it keeps every field, every releasability marking and the right units, with no vendor owning the data model.
 
 [![CI](https://github.com/kuma-djt/pidgin/actions/workflows/ci.yml/badge.svg)](https://github.com/kuma-djt/pidgin/actions/workflows/ci.yml)
 
@@ -13,7 +13,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Spec: envelope 0.3.0; marking registry, mapping declaration, quarantine codes 0.1.0 | Draft, in [spec/](spec/) |
 | Core (Rust): envelope type, tri-state values, boundary validation, quarantine with reasons | Working, in [core/](core/) |
 | Fuzz test and double-run hash check | In CI |
-| Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), KLV (MISB ST 0601), MeshCore (signed node advertisements), SAPIENT (BSI Flex 335 v2.0 detection reports: radar, acoustic, RF, camera), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
+| Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), KLV (MISB ST 0601), MeshCore (signed node advertisements), Drone Remote ID (Open Drone ID message packs), SAPIENT (BSI Flex 335 v2.0 detection reports: radar, acoustic, RF, camera), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
 | Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
 | A live feed of the full record on stdout, for a program on the same node (`pidgin-adapt --listen`) | Alpha, checked in CI on a fresh ArduPilot SITL flight ([adapters/README.md](adapters/README.md#a-live-feed-for-a-program-on-this-node)) |
 | TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run, sent as MAVLink and as KLV; MSL altitudes reach ATAK as height above the ellipsoid when the feed's geoid (EGM96) is declared | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
@@ -62,7 +62,7 @@ cargo run --bin pidgin-release -- --registry ../spec/v0/examples/registry.fictio
 ```
 spec/       versioned spec: envelope, marking registry, declaration, quarantine codes
 core/       Rust workspace: pidgin-core library and the pidgin-admit and pidgin-release CLIs
-adapters/   one per public format: AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV, MeshCore, SAPIENT, and the TAK mapping
+adapters/   one per public format: AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV, MeshCore, Remote ID, SAPIENT, and the TAK mapping
 tak/        pidgin-tak: sends to a TAK Server over TLS, from files or a live UDP feed
 examples/   ready-to-run configs (MAVLink to TAK, edge filter)
 fixtures/   test inputs with expected outcomes and a provenance manifest

@@ -1,0 +1,18 @@
+{
+  "adapter": "remoteid",
+  "input_sha256": "14292b2e5fd8aa1aaa88fd78f72fc70fcd7c56193e0e925c530db5fe720583a4",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "14292b2e5fd8aa1aaa88fd78f72fc70fcd7c56193e0e925c530db5fe720583a4",
+      "raw_b64": "8hkDAhIxNTk2RjNBQkMwMDAwMDAxAAAAAAAAABIiIzEDnv7r6szO6Fh9DKkM+AdbQwoAAgA=",
+      "reasons": [
+        {
+          "path": "/count",
+          "code": "bad_format",
+          "detail": "3 messages, 53 bytes: a pack is 1 to 9 messages, 3 + 25 bytes each"
+        }
+      ]
+    }
+  ]
+}

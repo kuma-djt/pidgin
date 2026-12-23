@@ -83,7 +83,11 @@ settle() {
 
 # What tak_check.py expects of SAPIENT: air objects, detected out to 2000 m.
 detections="--detection-dimension air --detection-range 2000"
-feeds="adsb ais cat062 cot klv mavlink meshcore sapient"
+# OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
+ci/remoteid/fetch.sh "$work/opendroneid"
+export PIDGIN_ODID_READ="$work/opendroneid/read"
+
+feeds="adsb ais cat062 cot klv mavlink meshcore sapient remoteid"
 for f in $feeds; do
   listen "sent-$f"
   tak "$f" $ctx > "$work/sent-$f.jsonl"

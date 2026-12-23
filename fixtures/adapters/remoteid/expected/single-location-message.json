@@ -1,0 +1,18 @@
+{
+  "adapter": "remoteid",
+  "input_sha256": "b98f91e4830101ad4e2d01d8e61175dd96a2de5858d1d884ab3b2878ba5110e4",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "b98f91e4830101ad4e2d01d8e61175dd96a2de5858d1d884ab3b2878ba5110e4",
+      "raw_b64": "EiIjMQOe/uvqzM7oWH0MqQz4B1tDCgACAA==",
+      "reasons": [
+        {
+          "path": "/message_type",
+          "code": "not_allowed_value",
+          "detail": "a single location message, not a pack: no ID travels with its location"
+        }
+      ]
+    }
+  ]
+}

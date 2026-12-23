@@ -21,6 +21,14 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **One reader per pipe, and no replay.** A reader sees what arrives after it starts. Datagrams are dropped, and counted, when the reader falls behind, as in `pidgin-tak --listen` (above).
 - **Whole records, before release.** It prints every record whatever its marking, for use on this node only.
 
+## Drone Remote ID
+
+- **Message packs only.** Pidgin reads an Open Drone ID message pack, which Bluetooth 5 Long Range and Wi-Fi Beacon or NAN broadcasts carry, already cut out of its radio frame. Bluetooth 4 sends one message at a time, so no ID travels with a position; those single messages are quarantined until Pidgin pairs messages from the same sender. Pidgin does not read Wi-Fi or Bluetooth frames itself.
+- **The time is dated from when the pack arrived.** Remote ID stamps a position in tenths of a second after the hour, not a full time. Pidgin takes the hour that puts it nearest the time the pack was received, so a pack heard more than half an hour after it was sent is dated an hour off. With no received time, the observation time is unknown.
+- **The operator's position is not read.** The System message (where the pilot stands, the operating area) and the Authentication, Self ID and Operator ID messages are carried as their bytes, not mapped, and the authentication is not checked: nothing proves a broadcast came from the drone it names.
+- **No real capture yet.** The fixtures come from OpenDroneID's own encoder, and CI checks Pidgin against OpenDroneID's own decoder; no pack heard from a real drone has been read.
+- **Unknown affiliation.** Every drone is `a-u-A` (unknown air), and its uid is `remoteid:<serial|caa|utm|session>:<ID>`; a drone that broadcasts a fresh session ID each flight shows as a new track each flight.
+
 ## MeshCore
 
 - **Node advertisements only.** A MeshCore node shares its position in its advertisement, which it floods on its own schedule or when its owner sends one. Messages, channel traffic and telemetry are encrypted or carry no position, and are quarantined as not mapped.
@@ -67,7 +75,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 
 ## Pidgin as a whole
 
-- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV, MeshCore). Pointing Pidgin at a feed it has no adapter for does not work yet.
+- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV, MeshCore, Remote ID). Pointing Pidgin at a feed it has no adapter for does not work yet.
 - **No Lattice or Maven output yet.** TAK (CoT) is the only target that sends.
 - **Semantic checks are planned, not built.** Units, datum and references are declared per adapter; the checks that test a declaration against physics are not in the runtime yet.
 - **The spec is a draft** (envelope 0.3.0) and may change before 1.0.

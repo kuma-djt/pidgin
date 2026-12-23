@@ -86,7 +86,7 @@ fn every_emitted_envelope_survives_a_double_based_reader() {
         assert_js_round_trip(env);
     }
     // Pinned so a loader that silently finds nothing in one category fails here.
-    assert_eq!(admitted.len(), 155, "valid fixtures and example, adapter outputs, and their releases");
+    assert_eq!(admitted.len(), 163, "valid fixtures and example, adapter outputs, and their releases");
 }
 
 #[test]

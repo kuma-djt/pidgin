@@ -27,6 +27,7 @@ pub mod klv;
 pub mod mavlink;
 pub mod meshcore;
 pub mod proto;
+pub mod remoteid;
 pub mod roundtrip;
 pub mod sapient;
 pub mod st0102;
@@ -163,6 +164,7 @@ pub fn all() -> &'static [&'static dyn Adapter] {
         &mavlink::Mavlink,
         &meshcore::Meshcore,
         &sapient::Sapient,
+        &remoteid::Remoteid,
     ]
 }
 
