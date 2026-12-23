@@ -1,16 +1,17 @@
 """Check Pidgin's ZMeta output against the sources and against ZMeta's own validator.
 
 CI only, like ci/tak_check.py, whose outside decoders this reuses: pyais, libasterix, takproto,
-pymavlink, ci/meshcore/read.py, ci/sapient/read.py and the JSON parser read each source unit, and Pidgin's output
-is only used to look up which source record an event claims to be (its event ID is the record ID).
+pymavlink, ci/meshcore/read.py, ci/sapient/read.py, ci/krakensdr/read.py and the JSON parser read each source
+unit, and Pidgin's output is only used to look up which source record an event claims to be (its event ID is
+the record ID). ZMeta's own KrakenSDR adapter reads every KrakenSDR row again.
 
     zmeta_check.py --zmeta DIR --context FILE --sent ADAPTER=JSONL... --held ADAPTER=JSONL... [--detections JSONL...]
 
 The check fails (exit 1) unless, for every feed:
   Z1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
      refused, every refusal has a reason, and the event ID is the record ID;
-  Z2 the event says what the source said: identity, position, altitude, course, speed and time
-     match the outside decode within the field's resolution. Only an altitude above the
+  Z2 the event says what the source said: identity, position, altitude, course, speed, bearing,
+     signal and time match the outside decode within the field's resolution. Only an altitude above the
      ellipsoid reaches geo.alt_m; an MSL altitude makes the position 2-D and is kept beside its
      reference; what the source did not know or did not send is named, never shown as a value;
   Z3 markings hold: every event carries the record's marking unchanged, and no held record
@@ -69,14 +70,20 @@ def check(a):
                     for i, r in enumerate(recs):
                         where = f"{unit['input']}#{i}"
                         c[r["result"]] += n if whole else 1
-                        if r["result"] != "quarantined" and not whole and expected is None:
+                        if r["result"] != "quarantined" and not whole and (expected is None or expected[i] is None):
                             fail.append(f"Z1 {where}: Pidgin {r['result']} a record the outside decoder cannot read")
+                            continue
                         if r["result"] in ("quarantined", "held", "refused") and not r.get("reasons"):
                             fail.append(f"Z1 {where}: {r['result']} with no reason")
                         if adapter == "sapient" and expected and r["result"] in ("sent", "refused"):
                             # SAPIENT names no signal, so only camera detections fit a ZMeta observation.
                             d = expected[i]["sapient"]
                             want = "sent" if d["modality"] == "eo" and (d["target"] or d["sensor"]) else "refused"
+                            if r["result"] != want:
+                                fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
+                        if adapter == "krakensdr" and r["result"] in ("sent", "refused"):
+                            # An observation needs a position, and a row's only one is its station's.
+                            want = "refused" if expected[i]["refused"] else "sent"
                             if r["result"] != want:
                                 fail.append(f"Z1 {where}: Pidgin {r['result']} it; the source reading says {want}")
                         if r["result"] != "sent":
@@ -90,6 +97,8 @@ def check(a):
                             fail.append(f"Z1 {where}: event ID {ev['event']['event_id']} is not record ID {r['record_id']}")
                         if adapter == "sapient":
                             fail += compare_detection(where, expected[i]["sapient"], evs, ctx)
+                        elif adapter == "krakensdr":
+                            fail += compare_bearing(where, expected[i]["kraken"], ev, ctx, a.zmeta)
                         else:
                             fail += compare(where, adapter, expected[i], ev, ctx)
                         for e in evs:
@@ -197,6 +206,52 @@ def compare_detection(where, d, evs, ctx):
         if (src["node_role"], src["producer"]) != ("GATEWAY", "detector-pidgin") or e["lineage"]["based_on"] != [oid] \
                 or e["payload"]["based_on"] != [oid] or e["payload"]["claim"].get("source_taxonomy") != "BSI Flex 335 v2.0":
             out.append(f"Z2 {where}: classification {e['event']['event_id']} source {src}, lineage {e['lineage']}, claim {e['payload']['claim']}")
+    return out
+
+
+def compare_bearing(where, d, ev, ctx, zmeta):
+    """A KrakenSDR row read by ci/krakensdr/read.py, and again by ZMeta's own Kraken adapter."""
+    out = []
+    payload = ev["payload"]
+    geo, features, quality = payload["geo"], payload["features"], payload.get("quality", {})
+    record = payload["extensions"][EXTENSION]
+    want = {"subtype": "RF", "modality": "RF", "entity_id": d["uid"], "geo_of": "sensor", "geo": d["sensor"],
+            "center_freq_hz": d["freq"], "power_dbm": d["power"], "power_reference": "DB_RELATIVE",
+            # ZMeta needs a bandwidth; the row has none, so it is 0 and named absent.
+            "bandwidth_hz": 0.0, "bandwidth absent": True, "bearing_deg": d["bearing_sensor"],
+            "bearing_reference": "sensor",
+            "bearing": None if d["az_true"] is None else {"az_deg": d["az_true"], "frame": "TRUE_NORTH"},
+            "bearing_frame": None if d["az_true"] is None else "TRUE_NORTH",
+            "heading_source": None if d["az_true"] is None else "SENSOR_REPORTED", "alt_m": None}
+    got = {"subtype": ev["event"]["event_subtype"], "modality": payload["modality"], "geo": (geo.get("lat"), geo.get("lon")),
+           "bandwidth absent": "/detection/signal/bandwidth_hz" in record.get("absent", []),
+           "bearing": payload.get("bearing"), "bearing_frame": quality.get("bearing_frame"),
+           "heading_source": quality.get("heading_source"), "alt_m": geo.get("alt_m"),
+           **{k: features.get(k) for k in ("entity_id", "geo_of", "center_freq_hz", "power_dbm", "power_reference",
+                                           "bandwidth_hz", "bearing_deg", "bearing_reference")}}
+    out += [f"Z2 {where}: {k} in ZMeta {got[k]!r}, source {v!r}" for k, v in want.items() if got[k] != v]
+    t = d["time_ms"] or ms(ctx["received_at"])
+    if ts_ms(ev["event"]["ts"]) != t or (d["time_ms"] is None) != ("/time/observed_at" in record.get("unknown", [])):
+        out.append(f"Z2 {where}: ts in ZMeta {ev['event']['ts']}, unknown {record.get('unknown')}; source {d['time_ms']} ms")
+    if record.get("marking") != ctx["marking"]:
+        out.append(f"Z3 {where}: marking in ZMeta {record.get('marking')}, record marking {ctx['marking']}")
+    # ZMeta's adapter turns the row's angle by the heading it is given; it is given the heading
+    # only where the row's array points one way round the station.
+    if zmeta not in sys.path:
+        sys.path.insert(0, zmeta)
+    from adapters.ingress.kraken.kraken_to_zmeta import translate_csv_row
+    # It refuses a row with time 0, where Pidgin keeps the row and names its time unknown.
+    z = translate_csv_row(d["cols"], platform_id="pidgin-ci", platform_heading_deg=d["heading_true"])
+    if z is None:
+        return out + ([] if d["time_ms"] is None else [f"Z2 {where}: ZMeta's own Kraken adapter refuses the row"])
+    zf = z["payload"]["features"]
+    theirs = {"bearing": z["payload"].get("bearing", {}).get("az_deg"), "bearing_deg": zf["doa_array_relative_deg"],
+              "center_freq_hz": zf["center_freq_hz"], "power_dbm": zf["power_dbm"], "ts": ts_ms(z["event"]["ts"])}
+    ours = {"bearing": (payload.get("bearing") or {}).get("az_deg"), "bearing_deg": features.get("bearing_deg"),
+            "center_freq_hz": features.get("center_freq_hz"), "power_dbm": features.get("power_dbm"),
+            "ts": ts_ms(ev["event"]["ts"])}
+    out += [f"Z2 {where}: {k} in Pidgin's ZMeta {ours[k]!r}, ZMeta's own Kraken adapter {v!r}"
+            for k, v in theirs.items() if ours[k] != v]
     return out
 
 
