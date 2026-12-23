@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "d7b7bf2cae9c31fffb096da4cd3240d61e056bc2ee0d1d799a18ff88258b0c8c",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "d7b7bf2cae9c31fffb096da4cd3240d61e056bc2ee0d1d799a18ff88258b0c8c",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiIpYBCgIIAhIRQlNJIEZsZXggMzM1IHYyLjAaD1N5bnRoZXRpYyByYWRhciIFcmFkYXIqGwoJRGV0ZWN0aW9uEgVSYW5nZRoENTAwMCIBbTIJCgcIBB0AACBBOikKB0RlZmF1bHQQASIHCAQdAAAgQVIGCgQQASABWgsSCQoBARoEEAEgAVISCglTeW50aGV0aWMSBVJhZGFy",
+      "reasons": [
+        {
+          "path": "/registration",
+          "code": "not_allowed_value",
+          "detail": "a registration is read as node state before decoding, never a record"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "f08f113084741cad82955da6738233130de09fd3e6354f314086366d740cba11",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "f08f113084741cad82955da6738233130de09fd3e6354f314086366d740cba11",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiOoUBChowMUpGWDAwMDAwMDAwMDAwMDAwMDAwMDBSMRIaMDFKRlgwMDAwMDAwMDAwMDAwMDAwMDAwQjEqOgkAAAAAAAAAQBEfhetRuB7pPxkAAAAAAHCXQCEAAAAAAADgPykAAAAAAAD4PzEAAAAAAAAkQDgCQAE9ZmZmP1oKCgNVQVYVzcxMPw==",
+      "reasons": [
+        {
+          "path": "/detection_report/range_bearing/coordinate_system",
+          "code": "not_allowed_value",
+          "detail": "\"RANGE_BEARING_COORDINATE_SYSTEM_RADIANS_M\" is not mapped yet; only decimal degrees and metres are, never converted"
+        }
+      ]
+    }
+  ]
+}

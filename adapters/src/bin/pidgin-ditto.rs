@@ -95,7 +95,7 @@ fn run() -> Result<(), String> {
     let mut counts = BTreeMap::<&str, usize>::new();
     let mut out = io::stdout().lock();
     for (name, bytes) in inputs::read_each(&paths)?.collect::<Result<Vec<_>, _>>()? {
-        ctx.mavlink_clocks.read(&bytes);
+        ctx.read(&bytes);
         let records = ditto::unit(adapter, &bytes, &ctx, &reg, &egress, &target);
         for r in &records {
             let result = match r {

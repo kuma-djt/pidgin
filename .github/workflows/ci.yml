@@ -177,6 +177,28 @@ jobs:
       - name: Every feed into ZMeta, checked against the sources and ZMeta's validator
         run: ci/zmeta/prove.sh core/target/release/pidgin-zmeta "$RUNNER_TEMP/zmeta" "$RUNNER_TEMP/zmeta-prove"
 
+  sapient:
+    name: Dstl's SAPIENT code agrees with the SAPIENT adapter
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install protobuf and ulid-py for Dstl's validator (CI only; not a dependency of any crate)
+        run: python -m pip install "protobuf==4.25.9" "ulid-py==1.1.0"
+      - name: Fetch Dstl's Apex middleware and test harness at pinned commits
+        run: ci/sapient/fetch.sh "$RUNNER_TEMP/sapient"
+      - name: The fixtures are what Dstl's schema and samples make
+        run: |
+          PYTHONPATH="$RUNNER_TEMP/sapient/apex" python -P ci/sapient/fixtures.py "$RUNNER_TEMP/sapient/harness" "$RUNNER_TEMP/sapient/in"
+          diff -r "$RUNNER_TEMP/sapient/in" fixtures/adapters/sapient/in
+      - name: Every fixture read by protobuf and Dstl's validator, and each mapped value compared
+        run: PYTHONPATH="$RUNNER_TEMP/sapient/apex" python -P ci/sapient/check.py
+
   ditto:
     name: Ditto's CoT schema accepts Pidgin output
     runs-on: ubuntu-latest

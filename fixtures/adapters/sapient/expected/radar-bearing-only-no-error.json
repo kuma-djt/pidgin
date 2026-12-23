@@ -1,0 +1,95 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "bf8bf68463978f600f4492be5f35ac96c15a29e2cc5e7bc94c3bfef0726a7240",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "b0adaa18ac94f138d3498b0d3c8438dcee6d33e4235f927f147ad18dc841b612",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7221-aec2-6a21efbf6514",
+        "source": {
+          "system": "sapient",
+          "schema_hash": "sha256:98102328aaff09fb1eb9ab819303e5ff2e6aa856662cc8ee92cc45ad059de79a"
+        },
+        "mapping": {
+          "id": "sapient-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "sapient:6f1c2a3e-8b4d-4e5f-9a6b-7c8d9e0f1a2b:01JFX0000000000000000000B1",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "sapient",
+              "native_id": "01JFX0000000000000000000B1"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797638400,
+            "ns": 250000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "uncertainty": {
+          "confidence": 0.9
+        },
+        "detection": {
+          "modality": {
+            "$unknown": true
+          },
+          "sensor": {
+            "id": "6f1c2a3e-8b4d-4e5f-9a6b-7c8d9e0f1a2b"
+          },
+          "bearing": {
+            "azimuth_deg": 45.0,
+            "reference": "true",
+            "elevation_deg": 2.0
+          },
+          "classes": [
+            {
+              "label": "UAV",
+              "taxonomy": "BSI Flex 335 v2.0",
+              "confidence": 0.8
+            }
+          ]
+        },
+        "provenance": {
+          "originator": "sapient:6f1c2a3e-8b4d-4e5f-9a6b-7c8d9e0f1a2b",
+          "chain": [
+            {
+              "step": "decode:sapient",
+              "mapping_hash": "sha256:091130e9357961f29b7a505e34e216c5db441a5752d5ac9bd2e56da86ca02210"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/x-protobuf; proto=sapient_msg.bsi_flex_335_v2_0.SapientMessage",
+          "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiOmoKGjAxSkZYMDAwMDAwMDAwMDAwMDAwMDAwMFIxEhowMUpGWDAwMDAwMDAwMDAwMDAwMDAwMDBCMSofCQAAAAAAAABAEQAAAAAAgEZAIQAAAAAAAOA/OAFAAT1mZmY/WgoKA1VBVhXNzEw/",
+          "extensions": {
+            "/detection_report/range_bearing/elevation_error": 0.5,
+            "/detection_report/report_id": "01JFX0000000000000000000R1"
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 12,
+    "fields_recovered": 12,
+    "differences": []
+  }
+}

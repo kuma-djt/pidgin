@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "184bfeccb77cc09dc965892298d905cce5f377afd8435ca1d3a433602e5cd501",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "184bfeccb77cc09dc965892298d905cce5f377afd8435ca1d3a433602e5cd501",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiOoUBChowMUpGWDAwMDAwMDAwMDAwMDAwMDAwMDBSMRIaMDFKRlgwMDAwMDAwMDAwMDAwMDAwMDAwQjEqOgkAAAAAAAAAQBEAAAAAAIBGQBkAAAAAAHCXQCEAAAAAAADgPykAAAAAAAD4PzEAAAAAAAAkQDgBQAE9ZmZmP1oKCgNVQVYVzQ==",
+      "reasons": [
+        {
+          "path": "/detection_report",
+          "code": "bad_format",
+          "detail": "the value runs past the end"
+        }
+      ]
+    }
+  ]
+}

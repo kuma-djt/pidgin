@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "f59524b72f7a4d3cacef6d13994ba8322340b76f86217f9b457fdae32214b676",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "f59524b72f7a4d3cacef6d13994ba8322340b76f86217f9b457fdae32214b676",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiOoUBChowMUpGWDAwMDAwMDAwMDAwMDAwMDAwMDBSMRIaMDFKRlgwMDAwMDAwMDAwMDAwMDAwMDAwQjEqOgkAAAAAAAAAQBEAAAAAAAAkwBkAAAAAAHCXQCEAAAAAAADgPykAAAAAAAD4PzEAAAAAAAAkQDgBQAE9ZmZmP1oKCgNVQVYVzcxMPw==",
+      "reasons": [
+        {
+          "path": "/detection/bearing/azimuth_deg",
+          "code": "out_of_range",
+          "detail": "-10 is outside [0, 360)"
+        }
+      ]
+    }
+  ]
+}

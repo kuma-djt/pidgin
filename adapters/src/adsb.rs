@@ -1296,6 +1296,7 @@ mod tests {
             marking: Value::Null,
             st0102: None,
             mavlink_clocks: Default::default(),
+            sapient_nodes: Default::default(),
         };
         for (src, code) in [
             (&b"{\"now\":1,\"aircraft\":[]}"[..], ReasonCode::EmptyValue),
@@ -1318,6 +1319,7 @@ mod tests {
             marking: Value::Null,
             st0102: None,
             mavlink_clocks: Default::default(),
+            sapient_nodes: Default::default(),
         };
         for (bad, code) in [
             (&br#"{"hex":"abc"}"#[..], ReasonCode::BadFormat),

@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "7128de4c1471c91a72ecb08e6a1c9f89ec951f9c5a9e767b3dfb54dd99873c2e",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "7128de4c1471c91a72ecb08e6a1c9f89ec951f9c5a9e767b3dfb54dd99873c2e",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiOoUBChowMUpGWDAwMDAwMDAwMDAwMDAwMDAwMDBSMRIaMDFKRlgwMDAwMDAwMDAwMDAwMDAwMDAwQjEqOgkAAAAAAAAAQBEAAAAAAIBGQBkAAAAAAHCXQCEAAAAAAADgPykAAAAAAAD4PzEAAAAAAAAkQDgBQAE9ZmZmP1oKCgNVQVYVzcxMP5gGAQ==",
+      "reasons": [
+        {
+          "path": "/99",
+          "code": "unknown_field",
+          "detail": "field number 99 is not defined by the schema"
+        }
+      ]
+    }
+  ]
+}

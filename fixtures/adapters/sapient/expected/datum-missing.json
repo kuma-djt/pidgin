@@ -1,0 +1,18 @@
+{
+  "adapter": "sapient",
+  "input_sha256": "b85d49cbc93193abb403040b11c6960c06d91d1a368ec7767655fcdfffea2bdf",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "b85d49cbc93193abb403040b11c6960c06d91d1a368ec7767655fcdfffea2bdf",
+      "raw_b64": "CgsIgJKX2QYQgOWadxIkNmYxYzJhM2UtOGI0ZC00ZTVmLTlhNmItN2M4ZDllMGYxYTJiOoMBChowMUpGWDAwMDAwMDAwMDAwMDAwMDAwMDBSMRIaMDFKRlgwMDAwMDAwMDAwMDAwMDAwMDAwQjEqOAkAAAAAAAAAQBEAAAAAAIBGQBkAAAAAAHCXQCEAAAAAAADgPykAAAAAAAD4PzEAAAAAAAAkQDgBPWZmZj9aCgoDVUFWFc3MTD8=",
+      "reasons": [
+        {
+          "path": "/detection_report/range_bearing/datum",
+          "code": "missing_required",
+          "detail": "mandatory in BSI Flex 335 v2.0"
+        }
+      ]
+    }
+  ]
+}

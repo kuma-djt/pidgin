@@ -120,7 +120,7 @@ fn run() -> Result<(), String> {
         (None, false) => {
             let (mut ctx, mut counts) = (ctx, BTreeMap::<&str, usize>::new());
             for (name, bytes) in inputs::read_each(&paths)?.collect::<Result<Vec<_>, _>>()? {
-                ctx.mavlink_clocks.read(&bytes);
+                ctx.read(&bytes);
                 feed.unit(json!({"input": name}), &bytes, &ctx, &mut counts, server.as_mut())?;
             }
             if let Some(server) = server {
@@ -178,7 +178,7 @@ impl Feed<'_> {
             if let Some((at, from, bytes)) = feed.next()? {
                 ctx.received_at = Tri::Present(at);
                 for unit in units(self.adapter, &bytes) {
-                    ctx.mavlink_clocks.read(unit);
+                    ctx.read(unit);
                     let line = json!({"input": from, "received_at": at, "hex": hex(unit)});
                     self.unit(line, unit, &ctx, &mut counts, server.as_mut())?;
                 }
