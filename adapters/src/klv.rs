@@ -463,7 +463,7 @@ impl Adapter for Klv {
             }
             items.push((tag, bytes));
         }
-        let native_id = env.identity.crosswalk[0].native_id.clone().into_bytes();
+        let native_id = build::native_id(env, self.id()).map_err(|r| vec![r])?.as_bytes().to_vec();
         match env.identity.entity_id.split(':').nth(1) {
             Some("tail") => items.push((TAIL, native_id)),
             Some("mission") => items.push((MISSION, native_id)),

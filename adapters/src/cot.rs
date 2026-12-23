@@ -1373,13 +1373,7 @@ fn encode_one(env: &Envelope) -> Result<Vec<u8>, Reason> {
         }
         out.push_str(decl);
     }
-    let uid = env
-        .identity
-        .crosswalk
-        .iter()
-        .find(|c| c.system == "cot")
-        .map(|c| c.native_id.as_str())
-        .ok_or_else(|| reason(ReasonCode::MissingRequired, "/identity/crosswalk", "no cot native ID"))?;
+    let uid = build::native_id(env, "cot")?;
     let mut attrs: Vec<(&str, String)> = vec![
         ("version", need("/event/@version")?.to_owned()),
         ("uid", uid.to_owned()),

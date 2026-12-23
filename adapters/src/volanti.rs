@@ -276,15 +276,12 @@ impl Adapter for Volanti {
                 .filter(|v| *v <= max)
                 .ok_or_else(|| err(p, "extension needed to rebuild, within its field"))
         };
-        let device_id = env
-            .identity
-            .crosswalk
-            .iter()
-            .find(|c| c.system == self.id())
-            .and_then(|c| c.native_id.strip_prefix("N-"))
+        let device_id = build::native_id(env, self.id())
+            .map_err(|r| vec![r])?
+            .strip_prefix("N-")
             .filter(|h| h.len() == 4)
             .and_then(|h| u16::from_str_radix(h, 16).ok())
-            .ok_or_else(|| err("/identity/crosswalk", "a volanti entry, N- and four hex digits"))?;
+            .ok_or_else(|| err("/identity/crosswalk", "a unit name is N- and four hex digits"))?;
         let tier = match &env.detection {
             Tri::Present(Detection { classes: Tri::Present(c), .. }) => match c.as_slice() {
                 [c] => TIERS.iter().position(|t| *t == c.label),

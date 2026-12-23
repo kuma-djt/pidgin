@@ -124,6 +124,17 @@ pub fn ext<'a>(env: &'a Envelope, pointer: &str) -> Option<&'a Value> {
     env.payload.extensions.get(pointer)
 }
 
+/// The ID `system` itself gave the entity. The crosswalk may also list other systems' IDs, in any
+/// order, so an encoder reads its own here. More than one is an error: nothing says which to write.
+pub fn native_id<'a>(env: &'a Envelope, system: &str) -> Result<&'a str, Reason> {
+    let mut own = env.identity.crosswalk.iter().filter(|c| c.system == system);
+    match (own.next(), own.next()) {
+        (Some(id), None) => Ok(&id.native_id),
+        (None, _) => Err(reason(ReasonCode::MissingRequired, "/identity/crosswalk", format!("no {system} entry"))),
+        _ => Err(reason(ReasonCode::Duplicate, "/identity/crosswalk", format!("more than one {system} entry"))),
+    }
+}
+
 /// A quarantine reason at a source path.
 pub fn reason(code: ReasonCode, path: &str, detail: impl Into<String>) -> Reason {
     Reason { path: path.to_owned(), code, detail: detail.into() }

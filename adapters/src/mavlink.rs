@@ -494,10 +494,10 @@ impl Adapter for Mavlink {
                 .ok_or_else(|| err(ReasonCode::MissingRequired, p, "extension needed to rebuild"))
         };
         let byte = |p: &str| u8::try_from(ext(p)?).map_err(|_| err(ReasonCode::OutOfRange, p, "does not fit one byte"));
-        let sysid: u8 = env.identity.crosswalk[0]
-            .native_id
+        let sysid: u8 = build::native_id(env, self.id())
+            .map_err(|r| vec![r])?
             .parse()
-            .map_err(|_| err(ReasonCode::BadFormat, "/identity/crosswalk/0/native_id", "a system ID is 0 to 255"))?;
+            .map_err(|_| err(ReasonCode::BadFormat, "/identity/crosswalk", "a system ID is 0 to 255"))?;
         let Tri::Present(space) = &env.space else {
             return Err(err(ReasonCode::MissingRequired, "/space", "GLOBAL_POSITION_INT carries a position"));
         };

@@ -501,13 +501,10 @@ impl Adapter for Batear {
         if self.0 == Path::Gateway {
             values.insert("event", "alarm".into());
         }
-        let id = env
-            .identity
-            .crosswalk
-            .iter()
-            .find(|c| c.system == self.id())
-            .and_then(|c| c.native_id.parse::<u8>().ok())
-            .ok_or_else(|| err("/identity/crosswalk", "a batear entry, 0 to 255"))?;
+        let id = build::native_id(env, self.id())
+            .map_err(|r| vec![r])?
+            .parse::<u8>()
+            .map_err(|_| err("/identity/crosswalk", "a detector ID is 0 to 255"))?;
         values.insert("detector_id", id.into());
         match signal.map(|s| &s.level) {
             Some(Tri::Present(l)) => {

@@ -1030,7 +1030,7 @@ fn mapped(a: &Cat048, env: &Envelope) -> Result<Mapped, Reason> {
     };
     let mut out = Mapped::from([("I010/SAC", sac), ("I010/SIC", sic)]);
     // A plot's ID is not a number: it repeats fields the extensions carry.
-    if let Some(track) = env.identity.crosswalk.first().and_then(|c| c.native_id.parse().ok()) {
+    if let Ok(track) = build::native_id(env, a.id())?.parse() {
         out.insert("I161/TRK", track);
     }
     let mut derived = None;
