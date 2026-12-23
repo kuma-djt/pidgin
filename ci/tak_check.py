@@ -369,8 +369,9 @@ def decode_sapient(raw, nodes):
 
 def decode_cat048(raw, sites):
     # Read by ci/cat048/read.py with libasterix; `sites` is the context's sensor_sites. A target
-    # with a computed position is a marker there. A radar sends no bearing error, so there is no
-    # wedge: a detection with no computed position is refused, and so is a report of none.
+    # with a computed position is a marker there. A radar sends no bearing error, so a target with
+    # a bearing but no range is a wedge from its site as wide as declared; with no site it is
+    # refused, and so is a report of none.
     records = reader("cat048").read(raw, sites)
     if records is None:
         return None
@@ -381,6 +382,12 @@ def decode_cat048(raw, sites):
                    course=d["course"], speed=d["speed"], tol=1e-6, observed="unknown")
         e.update(msl=d["msl"], classes=d["classes"], refused=d["target"] is None, detection=d, type=DETECTION_TYPE,
                  derived=True)
+        if d["target"] is None and d["sensor"] and d["bearing"] is not None:
+            lat, lon, alt, ref = d["sensor"]
+            e.update(lat=lat, lon=lon, pos_tol=0.0, refused=False, derived=False, type="b-m-p-s-p-loc",
+                     sensor=(d["bearing"], DETECTION_FOV_DEG, DETECTION_RANGE_M), fov_declared=True,
+                     alt_state={"MSL": "msl", "HAE": "present", None: "absent"}[ref if alt is not None else None],
+                     msl=alt if ref == "MSL" else None, hae=alt if ref == "HAE" else None)
         out.append(e)
     return out
 
@@ -585,12 +592,17 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
         near("hae", ev.hae, exp["hae"], exp["alt_tol"])
     elif exp["alt_state"] == "msl":
         # CoT's hae is above the ellipsoid: MSL + the declared geoid's height, the MSL value kept.
-        alt = tag.find("altitude")
-        if alt is None or alt.get("reference") != "MSL" or alt.get("geoid") != "EGM96":
-            out.append(f"C2 {where}: MSL altitude at the source, <__pidgin> altitude "
-                       f"{None if alt is None else alt.attrib}")
+        # Drawn at a sensor, <display> names the sensor's MSL altitude instead.
+        alt, display = tag.find("altitude"), tag.find("display")
+        if "sensor" in exp and display is not None:
+            got = (display.get("sensor_altitude_reference"), "EGM96", display.get("sensor_altitude_m"))
         else:
-            near("MSL altitude", float(alt.get("value_m")), exp["msl"], exp["alt_tol"])
+            got = (None, None, None) if alt is None else (alt.get("reference"), alt.get("geoid"), alt.get("value_m"))
+        if got[:2] != ("MSL", "EGM96"):
+            out.append(f"C2 {where}: MSL altitude at the source, <__pidgin> altitude "
+                       f"{None if alt is None else alt.attrib}, display {None if display is None else display.attrib}")
+        else:
+            near("MSL altitude", float(got[2]), exp["msl"], exp["alt_tol"])
             # GeoidEval prints four decimals.
             near("hae", ev.hae, exp["msl"] + geoid_height(exp["lat"], exp["lon"], geoid_dir), 1e-3)
     elif exp["alt_state"] == "none":
