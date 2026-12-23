@@ -29,7 +29,7 @@ run = [
   '^fixtures/conformance/.*marking',
   '^ci/markings/',
 ]
-"the gate itself" = ['^ci/kitchen\.sh$', '^ci/markings_check\.py$', '^\.github/workflows/pr-gate\.yml$']
+"the gate itself" = ['^ci/(kitchen|needs_build)\.sh$', '^ci/markings_check\.py$', '^\.github/workflows/pr-gate\.yml$']
 
 [[hard_stop_lines]]
 pattern = "gate: allow"

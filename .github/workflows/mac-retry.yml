@@ -1,11 +1,11 @@
 name: Retry a job GitHub had no machine for
 
-# GitHub cancels a macOS job it finds no machine for in about 15 minutes, which turned main and
-# ready pull requests red until someone reran it by hand. This runs from main and never checks
+# GitHub cancels a macOS job it finds no machine for in about 15 minutes, which left main red
+# or a release unbuilt until someone reran it by hand. This runs from main and never checks
 # out a pull request's code, since its token may restart runs.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Release]
     types: [completed]
 
 permissions:
