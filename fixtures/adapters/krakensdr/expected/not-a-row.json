@@ -1,0 +1,18 @@
+{
+  "adapter": "krakensdr",
+  "input_sha256": "caa0dd986b87e1c87546b285a2632594e1c9b55f95e68134e47e23ce3413b9e8",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "caa0dd986b87e1c87546b285a2632594e1c9b55f95e68134e47e23ce3413b9e8",
+      "raw_b64": "PGh0bWw+PGJvZHk+RE9BPC9ib2R5PjwvaHRtbD4K",
+      "reasons": [
+        {
+          "path": "/0",
+          "code": "bad_format",
+          "detail": "1 columns; a row has at least 17"
+        }
+      ]
+    }
+  ]
+}

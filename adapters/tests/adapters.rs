@@ -274,7 +274,7 @@ fn a_quarantined_unit_goes_through_triage_on_its_own() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 2, "one partial fixture each for adsb and cat062");
+    assert_eq!(checked, 3, "one partial fixture each for adsb, cat062 and krakensdr");
 }
 
 /// A unit that decodes but fails at the core boundary goes to triage with its own source

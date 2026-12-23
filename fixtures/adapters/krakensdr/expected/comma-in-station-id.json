@@ -1,0 +1,23 @@
+{
+  "adapter": "krakensdr",
+  "input_sha256": "97fdd053db4727b8d56ca804d7260015c99346d3131d0231f4b1373fd02f4af3",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "97fdd053db4727b8d56ca804d7260015c99346d3131d0231f4b1373fd02f4af3",
+      "raw_b64": "MTc5NzM3OTIwMDk1MCwgOTAuMCwgMTIuNSwgLTQwLjAsIDQzMzkyMDAwMCwgVUNBLCAxMDAsIG5vcnRoLCBoaWxsLCAzMC4yNjcyLCAtOTcuNzQzMSwgNDUuMCwgNDUuMCwgR1BTLCBSLCBSLCBSLCBSIAo=",
+      "reasons": [
+        {
+          "path": "/0/location",
+          "code": "bad_format",
+          "detail": "\"45.0\" where the row has \"GPS\": a comma in the station ID, or not a Kraken App row"
+        },
+        {
+          "path": "/0/reserved/0",
+          "code": "bad_format",
+          "detail": "\"GPS\" where the row has \"R\": a comma in the station ID, or not a Kraken App row"
+        }
+      ]
+    }
+  ]
+}
