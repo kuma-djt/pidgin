@@ -1,0 +1,18 @@
+{
+  "adapter": "cat048",
+  "input_sha256": "6b274051517518992f156821dceb9da136efcec1fea1c782f91a7b87a1729cc9",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "6b274051517518992f156821dceb9da136efcec1fea1c782f91a7b87a1729cc9",
+      "raw_b64": "IgAK4PowAVRgAA==",
+      "reasons": [
+        {
+          "path": "/cat",
+          "code": "not_allowed_value",
+          "detail": "category 34 is not 48"
+        }
+      ]
+    }
+  ]
+}

@@ -6,8 +6,8 @@ libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, klvdata 
 KLV, ci/meshcore/read.py with cryptography's Ed25519 for MeshCore advertisements, OpenDroneID's
 own C decoder (ci/remoteid/read.c) for Remote ID message packs, ci/sapient/read.py with Dstl's
 compiled SAPIENT schema, Apex validator and GeographicLib for SAPIENT, the JSON parser for readsb's
-already-decoded JSON) and each event TAK relayed is decoded by takproto. Pidgin's own output is only used to
-look up which source record an event claims to be (its record ID).
+already-decoded JSON, ci/cat048/read.py with libasterix and GeographicLib for ASTERIX CAT048) and
+each event TAK relayed is decoded by takproto. Pidgin's own output is only used to look up which source record an event claims to be (its record ID).
 
     tak_check.py listen --out FILE --seconds N --host H --port P --server-name NAME --ca PEM --cert PEM --key PEM
     tak_check.py check --readback FILE --context FILE --geoid-dir DIR --sent ADAPTER=JSONL... --held ADAPTER=JSONL...
@@ -29,6 +29,7 @@ The check fails (exit 1) unless, for every feed:
 """
 
 import argparse
+import importlib.util
 import json
 import math
 import os
@@ -66,16 +67,18 @@ SERVER_DETAIL = {"_flow-tags_"}
 # accelerometers)". AIS messages 1-3 and 18 do not name the fixing device (message 5 does, apart),
 # ADS-B and MISB ST 0601 do not name the navigation source, and a MeshCore node's location may
 # be typed in, and a Remote ID Location sends only an accuracy class, so those are h-g-i-g-o, what TAK Server writes for a message with no how
-# (CommonUtil.saToCot). So is a CoT source with none, and <__pidgin> names it absent.
+# (CommonUtil.saToCot). So is a detection's, reported or computed, and a CoT source's with none,
+# which <__pidgin> names absent.
 UNKNOWN_HOW = "h-g-i-g-o"
-HOW = {"adsb": UNKNOWN_HOW, "ais": UNKNOWN_HOW, "cat062": "m-f", "klv": UNKNOWN_HOW, "mavlink": "m-f",
+HOW = {"adsb": UNKNOWN_HOW, "ais": UNKNOWN_HOW, "cat048": UNKNOWN_HOW, "cat062": "m-f", "klv": UNKNOWN_HOW,
+       "mavlink": "m-f",
        "meshcore": UNKNOWN_HOW, "sapient": UNKNOWN_HOW,
        "remoteid": UNKNOWN_HOW}
-# What ci/tak/prove.sh declares for SAPIENT: its detections are of air objects, and a sensor
+# What ci/tak/prove.sh declares for SAPIENT and CAT048: detections are of air objects, and a sensor
 # detects out to 2000 m, the length of a wedge or circle when a detection gives no range.
 DETECTION_TYPE = "a-u-A"
 DETECTION_RANGE_M = 2000.0
-SAPIENT_TAXONOMY = "BSI Flex 335 v2.0"
+TAXONOMY = {"sapient": "BSI Flex 335 v2.0", "cat048": "ASTERIX CAT048"}
 
 
 def listen(a):
@@ -312,26 +315,28 @@ def decode_meshcore(raw):
                    callsign=name if xml_safe else None)]
 
 
-sapient = None  # ci/sapient/read.py, loaded on first use
+def reader(feed):
+    """ci/<feed>/read.py, loaded on first use, so other feeds' checks do not need what it imports."""
+    name = f"{feed}_read"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, os.path.join(os.path.dirname(os.path.abspath(__file__)), feed, "read.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules[name] = module
+    return sys.modules[name]
 
 
 def decode_sapient(raw, nodes):
     # Read by ci/sapient/read.py with Dstl's schema and validator; `nodes` is the node state so
     # far in the run. A detection with the target's position is a marker there; else, from a
     # known sensor, a wedge on a true bearing (as wide as twice its error) or a circle at the
-    # range; else it is refused. Loaded here so other feeds' checks do not need Dstl's code.
-    global sapient
-    if sapient is None:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location(
-            "sapient_read", os.path.join(os.path.dirname(os.path.abspath(__file__)), "sapient", "read.py"))
-        sapient = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(sapient)
-    d = sapient.read(raw, nodes)
+    # range; else it is refused.
+    d = reader("sapient").read(raw, nodes)
     if d is None:
         return None
     e = expect(None, None, 0, d["uid"], time_ms=d["time_ms"], alt_state="none")
-    e.update(classes=d["classes"], refused=False, sapient=d)
+    e.update(classes=d["classes"], refused=False, detection=d, time_ns=d["time_ns"])
     if d["target"]:
         lat, lon, alt, ref = d["target"]
         e.update(lat=lat, lon=lon, pos_tol=1e-9 if d["derived"] else 0.0, type=DETECTION_TYPE, derived=d["derived"])
@@ -357,6 +362,24 @@ def decode_sapient(raw, nodes):
     else:
         e.update(type="u-d-c-c", circle=length)
     return [e]
+
+
+def decode_cat048(raw, sites):
+    # Read by ci/cat048/read.py with libasterix; `sites` is the context's sensor_sites. A target
+    # with a computed position is a marker there. A radar sends no bearing error, so there is no
+    # wedge: a detection with no computed position is refused, and so is a report of none.
+    records = reader("cat048").read(raw, sites)
+    if records is None:
+        return None
+    out = []
+    for d in records:
+        lat, lon = d["target"] or (None, None)
+        e = expect(lat, lon, 1e-9, d.get("uid"), alt_state="absent" if d["msl"] is None else "msl", alt_tol=1e-6,
+                   course=d["course"], speed=d["speed"], tol=1e-6, observed="unknown")
+        e.update(msl=d["msl"], classes=d["classes"], refused=d["target"] is None, detection=d, type=DETECTION_TYPE,
+                 derived=True)
+        out.append(e)
+    return out
 
 
 # Remote ID's ID types that name the drone, by their name in the entity ID.
@@ -398,15 +421,17 @@ DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "co
             "meshcore": decode_meshcore}
 
 
-def outside(adapter, unit, clocks, received_at):
+def outside(adapter, unit, clocks, received_at, sites={}):
     """The unit's own bytes: from its file, or for a live feed (`--listen`) from its line.
     `clocks` is the MAVLink senders' clocks so far in the same run, read in line order (SAPIENT's
     node state is kept beside them); `received_at` is when the unit arrived, which dates a Remote
-    ID timestamp."""
+    ID timestamp; `sites` is the context's sensor_sites, where the operator says each radar is."""
     if adapter == "mavlink":
         decode = lambda raw: decode_mavlink(raw, clocks)
     elif adapter == "sapient":
         decode = lambda raw: decode_sapient(raw, clocks)
+    elif adapter == "cat048":
+        decode = lambda raw: decode_cat048(raw, sites)
     elif adapter == "remoteid":
         decode = lambda raw: decode_remoteid(raw, received_at)
     else:
@@ -470,7 +495,7 @@ def check(a):
                     recs = unit["records"]
                     # A live feed stamps each unit with the time it arrived.
                     unit_ctx = {**ctx, "received_at": unit.get("received_at", ctx["received_at"])}
-                    expected = outside(adapter, unit, clocks, unit_ctx["received_at"])
+                    expected = outside(adapter, unit, clocks, unit_ctx["received_at"], ctx.get("sensor_sites", {}))
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"
@@ -484,7 +509,7 @@ def check(a):
                         if r["result"] in ("quarantined", "held", "refused") and not r.get("reasons"):
                             fail.append(f"C1 {unit['input']}#{i}: {r['result']} with no reason")
                         rid = r.get("record_id")
-                        # A SAPIENT detection TAK cannot draw is refused, and only that one.
+                        # A detection TAK cannot draw is refused, and only that one.
                         if expected and "refused" in expected[i] and r["result"] in ("sent", "refused") and \
                                 (r["result"] == "refused") != expected[i]["refused"]:
                             fail.append(f"C1 {unit['input']}#{i}: Pidgin {r['result']} it; the source reading says "
@@ -578,10 +603,10 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
         got = None if contact is None else contact.get("callsign")
         if got != exp["callsign"]:
             out.append(f"C2 {where}: callsign at TAK {got!r}, source name {exp['callsign']!r}")
-    if adapter == "sapient":
-        out += compare_detection(where, exp, ev, tag, xml)
+    if "detection" in exp:
+        out += compare_detection(where, TAXONOMY[adapter], exp, ev, tag, xml)
     allowed = SERVER_DETAIL | {"__pidgin"} | (set(exp["detail"]) if adapter == "cot" else {"track", "contact"})
-    if adapter == "sapient":
+    if "detection" in exp:
         allowed |= {"remarks", "sensor", "shape"}
     extra = {c.tag for c in xml.find("detail")} - allowed
     if extra:
@@ -589,8 +614,8 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
     return out
 
 
-def compare_detection(where, exp, ev, tag, xml):
-    """A SAPIENT detection: its type, its wedge or circle, its classes and what it names."""
+def compare_detection(where, taxonomy, exp, ev, tag, xml):
+    """A detection: its type, its wedge or circle, its classes and what it names."""
     out = []
     if ev.type != exp["type"]:
         out.append(f"C2 {where}: type at TAK {ev.type!r}, from the source {exp['type']!r}")
@@ -609,8 +634,8 @@ def compare_detection(where, exp, ev, tag, xml):
         out.append(f"C2 {where}: a wedge or circle must say in <__pidgin> that it is drawn from the sensor")
     # CoT's time goes to the microsecond; a finer source time is given in <__pidgin><time>.
     t = tag.find("time")
-    ns = exp["sapient"]["time_ns"]
-    if ns % 1000:
+    ns = exp.get("time_ns")
+    if ns is not None and ns % 1000:
         whole, _, frac = (t.get("time") if t is not None else "").rstrip("Z").partition(".")
         got = None
         if whole:
@@ -624,7 +649,7 @@ def compare_detection(where, exp, ev, tag, xml):
     remarks = xml.find("detail/remarks")
     got = [] if remarks is None else [c.rsplit(" ", 1) if not c.endswith(")") else [c, None]
                                        for c in remarks.text.split("; ")]
-    want = [(f"{label} ({SAPIENT_TAXONOMY})", c) for label, c in exp["classes"]]
+    want = [(f"{label} ({taxonomy})", c) for label, c in exp["classes"]]
     f32 = lambda x: struct.unpack("<f", struct.pack("<f", float(x)))[0]
     if len(got) != len(want) or any(g[0] != w[0] or (w[1] is None) != (g[1] is None) or (w[1] is not None and f32(g[1]) != f32(w[1]))
                                     for g, w in zip(got, want)):

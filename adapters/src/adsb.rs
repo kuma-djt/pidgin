@@ -1295,6 +1295,7 @@ mod tests {
             received_at: Tri::Unknown,
             marking: Value::Null,
             st0102: None,
+            sensor_sites: Default::default(),
             mavlink_clocks: Default::default(),
             sapient_nodes: Default::default(),
         };
@@ -1318,6 +1319,7 @@ mod tests {
             received_at: Tri::Unknown,
             marking: Value::Null,
             st0102: None,
+            sensor_sites: Default::default(),
             mavlink_clocks: Default::default(),
             sapient_nodes: Default::default(),
         };

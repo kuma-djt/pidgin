@@ -1,0 +1,7 @@
+{
+  "received_at": {"s": 1797379201, "ns": 500000000},
+  "marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},
+  "sensor_sites": {
+    "cat048:250/48": {"lat_deg": 36.5, "lon_deg": -20.25, "altitude": {"value_m": 120.0, "reference": "MSL"}}
+  }
+}

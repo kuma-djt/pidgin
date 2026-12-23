@@ -53,6 +53,19 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Not yet seen on a device.** CI checks that TAK Server relays the sensor wedges and range circles unchanged, as ATAK-CIV's source reads them. Nobody has looked at how ATAK draws them yet. ATAK rounds a wedge's azimuth, width and length to whole numbers.
 - **Classifications in ZMeta go as a gateway.** ZMeta's reference policy lets only certain producers classify, so classifications are sent as node role `GATEWAY` from producer `detector-pidgin` until ZMeta's policy names Pidgin.
 
+## Raw radar (ASTERIX CAT048)
+
+- **You declare where the radar stands.** A CAT048 radar never sends its own position. Put it in the context's `sensor_sites`, under `cat048:<sac>/<sic>`. Without it the range and bearing are still in the record, but TAK gets nothing from that radar, and each refusal says why. A wrong site moves every target by the same amount, and nothing in the feed can reveal it.
+- **High, close targets are drawn too far out.** The radar measures the slant range, straight up to the aircraft, and sends no elevation, so Pidgin uses it as the distance along the ground. An aircraft 12 km above the radar at a slant range of 20 km is drawn 4 km too far out; the same aircraft at 200 km, about 0.4 km. The record keeps the range as sent, and TAK's `<__pidgin>` says the position was computed.
+- **No date.** CAT048 sends the time of day only. The observation time is unknown, the time of day is carried as sent, and TAK shows the time the report arrived.
+- **A plot has no lasting identity.** A report with no track number and no Mode S address gets an ID from its own time, range and bearing, so each turn of the radar makes a new marker in TAK, until each goes stale. A radar that sends its own tracks does not have this.
+- **Flight levels are not altitudes.** The Mode C flight level is a pressure height, so it is carried as sent and never shown as an altitude. Only a 3D radar's measured height is.
+- **A track with no detection is not drawn.** When the radar did not see the target this turn, any position it sends is its own prediction. Pidgin carries it and refuses it for TAK.
+- **Test and simulated targets are sent, and say so.** They reach TAK as markers with "Simulated target report" or "Test target report" in the remarks.
+- **CAT048 only.** A radar's service messages (CAT034) in the same datagram are quarantined one block at a time. Pidgin listens for UDP sent to it; it does not join a multicast group.
+- **To TAK only.** ZMeta has no radar observation, and `pidgin-ditto` takes no `--detection-dimension`, so both refuse every radar target with the reason.
+- **Not yet run on a real radar's data.** Every sample is written by libasterix, an independent ASTERIX library, from the published layouts.
+
 ## The edge filter
 
 - **Only what Pidgin maps passes.** `pidgin-filter` checks a message by translating it, so a message Pidgin has no mapping for is blocked as not mapped, however well formed. On MAVLink only GLOBAL_POSITION_INT passes; heartbeats, attitude and commands are blocked. Do not put it on a control link.
@@ -75,7 +88,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 
 ## Pidgin as a whole
 
-- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV, MeshCore, Remote ID). Pointing Pidgin at a feed it has no adapter for does not work yet.
+- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT048 and CAT062, CoT, MAVLink, KLV, MeshCore, Remote ID, SAPIENT). Pointing Pidgin at a feed it has no adapter for does not work yet.
 - **No Lattice or Maven output yet.** TAK (CoT) is the only target that sends.
 - **Semantic checks are planned, not built.** Units, datum and references are declared per adapter; the checks that test a declaration against physics are not in the runtime yet.
 - **The spec is a draft** (envelope 0.3.0) and may change before 1.0.
