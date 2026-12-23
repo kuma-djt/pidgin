@@ -119,7 +119,7 @@ fn run() -> Result<(), String> {
         (Some(addr), true) => feed.listen(addr, ctx, server),
         (None, false) => {
             let (mut ctx, mut counts) = (ctx, BTreeMap::<&str, usize>::new());
-            for (name, bytes) in inputs::read_all(&paths)? {
+            for (name, bytes) in inputs::read_each(&paths)?.collect::<Result<Vec<_>, _>>()? {
                 ctx.mavlink_clocks.read(&bytes);
                 feed.unit(json!({"input": name}), &bytes, &ctx, &mut counts, server.as_mut())?;
             }

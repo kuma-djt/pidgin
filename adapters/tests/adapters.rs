@@ -521,3 +521,19 @@ fn a_live_unit_prints_the_line_it_would_print_from_a_file() {
     }
     fs::remove_dir_all(&dir).expect("clean up");
 }
+
+/// Files are read one at a time, so a recording larger than a small node's memory still runs:
+/// the first file's line is out before the second, which is missing, is opened.
+#[test]
+fn pidgin_adapt_reads_one_file_at_a_time() {
+    let good = "fixtures/adapters/mavlink/in/v1-heading-west.bin";
+    let out = Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"))
+        .args(["--adapter", "mavlink", "--registry", "spec/v0/examples/registry.fictional.json"])
+        .args(["--context", "fixtures/adapters/context.json", good, "missing.bin"])
+        .current_dir(repo_root())
+        .output()
+        .expect("runs");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).starts_with("cannot read missing.bin: "));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).lines().count(), 1);
+}

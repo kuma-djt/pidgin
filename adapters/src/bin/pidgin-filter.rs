@@ -77,7 +77,7 @@ fn start() -> Result<(), String> {
     match (flags.get("--listen"), paths.is_empty()) {
         (Some(addr), true) => filter.listen(addr, &ctx),
         (None, false) => {
-            for (name, bytes) in inputs::read_all(&paths)? {
+            for (name, bytes) in inputs::read_each(&paths)?.collect::<Result<Vec<_>, _>>()? {
                 filter.datagram(json!({"input": name}), &[&bytes], &ctx)?;
             }
             filter.totals.print()

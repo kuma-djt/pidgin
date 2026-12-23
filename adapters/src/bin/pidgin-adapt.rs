@@ -86,12 +86,14 @@ fn listen(adapter: &dyn Adapter, addr: &str, mut ctx: Context, reg: &Registry) -
 }
 
 fn files(adapter: &dyn Adapter, paths: &[String], mut ctx: Context, reg: &Registry) -> Result<(), String> {
-    let files = inputs::read_all(paths)?;
+    let files = inputs::read_each(paths)?;
+    let inputs = files.len();
     let (mut round_tripped, mut quarantined, mut partial, mut units_quarantined, mut total, mut recovered) =
         (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
-    for (name, bytes) in &files {
-        ctx.mavlink_clocks.read(bytes);
-        let report = run(adapter, bytes, &ctx, reg);
+    for file in files {
+        let (name, bytes) = file?;
+        ctx.mavlink_clocks.read(&bytes);
+        let report = run(adapter, &bytes, &ctx, reg);
         let bad = report.outcomes.iter().filter(|o| !o.is_accepted()).count();
         units_quarantined += bad;
         match &report.round_trip {
@@ -103,12 +105,11 @@ fn files(adapter: &dyn Adapter, paths: &[String], mut ctx: Context, reg: &Regist
             None if bad < report.outcomes.len() => partial += 1,
             None => quarantined += 1,
         }
-        print(name, &report)?;
+        print(&name, &report)?;
     }
     eprintln!(
-        "{}: {} inputs, {round_tripped} round-tripped, {partial} partly quarantined, {quarantined} quarantined; {units_quarantined} records quarantined; lossless {recovered}/{total} fields",
-        adapter.id(),
-        files.len()
+        "{}: {inputs} inputs, {round_tripped} round-tripped, {partial} partly quarantined, {quarantined} quarantined; {units_quarantined} records quarantined; lossless {recovered}/{total} fields",
+        adapter.id()
     );
     Ok(())
 }
