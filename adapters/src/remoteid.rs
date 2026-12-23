@@ -709,7 +709,9 @@ impl Adapter for Remoteid {
 
         let mut out = vec![PACK << 4 | int("/version", 15)? as u8, MESSAGE as u8, 0];
         // The first Basic ID that names the drone takes its ID from identity.native_id.
-        let mut identity = env.identity.crosswalk.first().map(|c| c.native_id.as_str());
+        let native = env.identity.crosswalk.iter().find(|c| c.system == self.id());
+        let native = native.ok_or_else(|| missing("/identity/crosswalk"))?;
+        let mut identity = Some(native.native_id.as_str());
         for i in 0..MAX_MESSAGES {
             let at = |p: &str| format!("/messages/{i}/{p}");
             if build::ext(env, &at("version")).is_none() {
@@ -822,6 +824,8 @@ impl Adapter for Remoteid {
                 out.push((l("baro_accuracy", 15)? as u8) << 4 | l("speed_accuracy", 15)? as u8);
                 let source = l("timestamp", 0xFFFF)? as u16;
                 let timestamp = match &env.time.observed_at {
+                    // 36000 and 0 can name the same instant; keep the one the source sent.
+                    Tri::Present(t) if observed(source, &env.time.received_at) == Tri::Present(*t) => source,
                     Tri::Present(t) => {
                         let tenths = u16::try_from(t.total_ns() % NS_PER_HOUR / 100_000_000).unwrap_or(TS_UNKNOWN);
                         if observed(tenths, &env.time.received_at) != Tri::Present(*t) {

@@ -359,3 +359,26 @@ fn remoteid_encodes_the_envelope_not_the_old_bytes() {
     env["time"]["observed_at"] = serde_json::json!({"s": 1_797_379_201_u64 - 7200, "ns": 0});
     assert_eq!(encode(&env).expect_err("two hours back")[0].path, "/time/observed_at");
 }
+
+/// Review findings on PR 28: the Basic ID comes from the crosswalk entry of Remote ID itself,
+/// never another system's; and a timestamp of 36000 (the full hour) comes back as 36000, not as
+/// the 0 that names the same instant.
+#[test]
+fn remoteid_keeps_its_own_id_and_an_hour_end_timestamp() {
+    let mut src = common::read("fixtures/adapters/remoteid/in/serial-in-flight.bin");
+    let adapter = by_id("remoteid").expect("adapter");
+    let encode = |v: &Value| adapter.encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
+
+    let mut env = envelope("remoteid", &src);
+    let own = env["identity"]["crosswalk"][0].clone();
+    env["identity"]["crosswalk"] = serde_json::json!([{"system": "cot", "native_id": "OTHER-ID"}, own]);
+    assert_eq!(encode(&env).expect("encodes"), src, "the cot entry is not the drone's serial");
+    env["identity"]["crosswalk"] = serde_json::json!([{"system": "cot", "native_id": "OTHER-ID"}]);
+    assert_eq!(encode(&env).expect_err("no remoteid entry")[0].path, "/identity/crosswalk");
+
+    // Location timestamp bytes 21-22 of the second message: 36000 = 0x8ca0, little-endian.
+    src[3 + 25 + 21..3 + 25 + 23].copy_from_slice(&36_000u16.to_le_bytes());
+    let env = envelope("remoteid", &src);
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 1_797_379_200_u64, "ns": 0}));
+    assert_eq!(encode(&env).expect("encodes"), src);
+}
