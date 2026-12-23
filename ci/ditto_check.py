@@ -173,6 +173,9 @@ def compare(where, adapter, exp, doc, ctx, units):
         event, detail = ET.Element("event"), ET.Element("detail")
         event.append(detail)
         detail.extend(element(k, v) for k, v in r.items())
+        # A time finer than CoT's microsecond is <__pidgin><time> in CoT, exact_time in Ditto.
+        if (exp.get("time_ns") or 0) % 1000 and "exact_time" in record:
+            detail.find("__pidgin").append(element("time", record["exact_time"]))
         out += [f"D2, the document as CoT: {f}" for f in compare_detection(
             where, TAXONOMY[adapter], exp, SimpleNamespace(type=doc.get("w")), detail.find("__pidgin"), event)]
     if set(r) - allowed:
