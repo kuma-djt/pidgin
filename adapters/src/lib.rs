@@ -27,6 +27,7 @@ pub mod ditto;
 pub mod fields;
 pub mod geoid;
 pub mod klv;
+pub mod krakensdr;
 pub mod mavlink;
 pub mod meshcore;
 pub mod proto;
@@ -179,6 +180,7 @@ pub fn all() -> &'static [&'static dyn Adapter] {
         &cat062::Cat062,
         &cot::Cot,
         &klv::Klv,
+        &krakensdr::Krakensdr,
         &mavlink::Mavlink,
         &meshcore::Meshcore,
         &sapient::Sapient,

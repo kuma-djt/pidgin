@@ -1,0 +1,18 @@
+{
+  "adapter": "krakensdr",
+  "input_sha256": "9b4f1b74648bf8a574ed67aed1c11bffa10f485dca30222f398da6ff9b7dda4b",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "9b4f1b74648bf8a574ed67aed1c11bffa10f485dca30222f398da6ff9b7dda4b",
+      "raw_b64": "MTc5NzM3OTIwMDk1MCwgOTAuMCwgMTIuNSwgLTQwLjAsIDQzMzkyMDAwMCwgVUNBLCAxMDAsIEtSSy0wMSwgMzAuMjY3MiwgLTk3Ljc0MzEsIDM2MC4wLCAzNjAuMCwgR1BTLCBSLCBSLCBSLCBSIAo=",
+      "reasons": [
+        {
+          "path": "/0/heading",
+          "code": "out_of_range",
+          "detail": "\"360.0\" is not a heading from 0 up to 360"
+        }
+      ]
+    }
+  ]
+}

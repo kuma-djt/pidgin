@@ -274,7 +274,7 @@ fn a_quarantined_unit_goes_through_triage_on_its_own() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 3, "one partial fixture each for adsb, cat048 and cat062");
+    assert_eq!(checked, 6, "one partial fixture each for adsb, cat048 and cat062, three for krakensdr");
 }
 
 /// A unit that decodes but fails at the core boundary goes to triage with its own source
@@ -331,7 +331,9 @@ fn a_record_id_never_names_two_different_records() {
     assert!(seen.len() > 30, "{} records", seen.len());
     // one-bad-record.ast starts with record 0 of two-records.ast, received at the same time and
     // in the same place: the same record. Its record 1 sits at index 2 there, so it differs.
-    assert_eq!(shared, 1, "only the deliberate repeat shares an ID");
+    // krakensdr's blank-line.csv and not-utf8-row.csv are uca-three-channels.csv with its
+    // middle row broken: their rows 0 and 2 are the same records.
+    assert_eq!(shared, 5, "only the deliberate repeats share an ID");
 }
 
 /// The AIS encoder never writes a value it cannot represent: a speed or course past its field,

@@ -35,7 +35,7 @@ export PIDGIN_ODID_READ="$work/opendroneid/read"
 ci/volanti/fetch.sh "$work/volanti"
 export PIDGIN_VOLANTI_READ="$work/volanti/oracle"
 
-feeds="adsb ais cat048 cat062 cot mavlink meshcore sapient remoteid batear batear-wired volanti"
+feeds="adsb ais cat048 cat062 cot mavlink meshcore sapient krakensdr remoteid batear batear-wired volanti"
 for f in $feeds; do
   zm "$f" $ctx > "$work/sent-$f.jsonl"
   # Same output on a second run, byte for byte.

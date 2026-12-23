@@ -13,7 +13,13 @@ use common::{adapter_fixtures, context, read, registry};
 
 fn target(time_units: TimeUnits) -> Target {
     Target {
-        tak: tak::Target { stale_after_s: 60, msl_geoid: None, detection_dimension: None, detection_range_m: None },
+        tak: tak::Target {
+            stale_after_s: 60,
+            msl_geoid: None,
+            detection_dimension: None,
+            detection_range_m: None,
+            detection_fov_deg: None,
+        },
         peer_key: "pidgin-test".into(),
         time_units,
     }

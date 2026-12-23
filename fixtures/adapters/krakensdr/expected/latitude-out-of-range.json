@@ -1,0 +1,18 @@
+{
+  "adapter": "krakensdr",
+  "input_sha256": "3645e3d6a1cd940a3b593aa5cbd6cc6ad8a15a42ee76f75948606c018bea794f",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "3645e3d6a1cd940a3b593aa5cbd6cc6ad8a15a42ee76f75948606c018bea794f",
+      "raw_b64": "MTc5NzM3OTIwMDk1MCwgOTAuMCwgMTIuNSwgLTQwLjAsIDQzMzkyMDAwMCwgVUNBLCAxMDAsIEtSSy0wMSwgOTUuMCwgLTk3Ljc0MzEsIDQ1LjAsIDQ1LjAsIEdQUywgUiwgUiwgUiwgUiAK",
+      "reasons": [
+        {
+          "path": "/0/latitude",
+          "code": "out_of_range",
+          "detail": "\"95.0\" is beyond 90 degrees"
+        }
+      ]
+    }
+  ]
+}
