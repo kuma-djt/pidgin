@@ -1,6 +1,7 @@
 //! Encoders write a value off its field's grid to the nearest step, and the rounding is
 //! reported: the error is at most half a step, and no other field moves. A value the format
 //! cannot hold at all (out of range, onto a sentinel) is still an encode error.
+#![allow(clippy::disallowed_methods)] // gate: allow the platform's libm is the outside check here, to a tolerance
 
 mod common;
 

@@ -4,7 +4,7 @@ A release is a version tag. Pushing it runs [.github/workflows/release.yml](../.
 
 ## What CI has already checked on main
 
-Every pull request runs `build.yml`, so by the time a commit is on `main`:
+Every pull request runs `build.yml` without macOS, and every commit on `main` runs it with macOS, so a commit that is green on `main` has:
 
 - Static Linux binaries for x86-64 and ARM64 (musl), and macOS ARM64 and Windows x86-64 binaries, built and packaged.
 - The full test suite run on ARM64 Linux and macOS, as well as on x86-64 Linux and Windows (`test` job).
@@ -14,7 +14,7 @@ Every pull request runs `build.yml`, so by the time a commit is on `main`:
 
 ## Cutting a release
 
-1. Pick the commit on `main` with every check green.
+1. Pick a commit on `main` with every check green, `release-build / build (macos-arm64)` included: a pull request does not build on macOS, so a Mac-only fault first shows there. The tag builds macOS again, and no draft is made unless that passes.
 2. Make sure `version` in `core/Cargo.toml` is the version you are releasing and `CHANGELOG.md` has a `## v<version>` section. Both land by pull request like any change.
 3. Run steps 1 to 4 of the [quickstart](quickstart.md) on a real Raspberry Pi with that commit's `linux-arm64` archive (from the commit's CI run, under the `release-build` job's artifacts).
 4. Tag and push:

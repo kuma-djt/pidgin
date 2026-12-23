@@ -12,3 +12,5 @@ examples/*/certs/
 __pycache__/
 # The kitchen kit, fetched at its pinned commit by ci/kitchen.sh
 /.kitchen/
+# Outside decoders and checkouts for ci/prove_local.sh
+/.prove/
