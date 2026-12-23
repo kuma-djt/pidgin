@@ -511,6 +511,9 @@ impl Adapter for Batear {
         values.insert("detector_id", id.into());
         match signal.map(|s| &s.level) {
             Some(Tri::Present(l)) => {
+                if l.reference != Tri::Present("dBFS".to_string()) {
+                    return Err(err("/detection/signal/level/reference", "dBFS, the only level Batear writes"));
+                }
                 let db = l.value_db + self.offset();
                 if db.fract() != 0.0 || !(1.0..=255.0).contains(&db) {
                     return Err(err("/detection/signal/level", "a whole dB the payload's byte can hold"));

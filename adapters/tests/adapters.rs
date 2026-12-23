@@ -452,8 +452,8 @@ fn acoustic_encoders_use_their_own_crosswalk_entry() {
     }
 }
 
-/// A level supplied for a Batear alarm whose own level was unknown (rms_db 0) is written, not
-/// the kept 0.
+/// A dBFS level supplied for a Batear alarm whose own level was unknown (rms_db 0) is written,
+/// not the kept 0. A level in another reference, or a pitch on the unknown bin, is refused.
 #[test]
 fn batear_encode_keeps_known_values_off_the_unknown_bytes() {
     let a = by_id("batear").expect("batear");
@@ -461,12 +461,19 @@ fn batear_encode_keeps_known_values_off_the_unknown_bytes() {
     let pidgin_core::Tri::Present(d) = &mut env.detection else { panic!("detection") };
     let pidgin_core::Tri::Present(s) = &mut d.signal else { panic!("signal") };
     assert_eq!(s.level, pidgin_core::Tri::Unknown);
-    s.level = pidgin_core::Tri::Present(pidgin_core::envelope::Level {
-        value_db: -40.0,
-        reference: pidgin_core::Tri::Unknown,
-    });
+    let level = |r| pidgin_core::Tri::Present(pidgin_core::envelope::Level { value_db: -40.0, reference: r });
+    s.level = level(pidgin_core::Tri::Present("dBFS".into()));
     let out = String::from_utf8(a.encode(&[env.clone()]).expect("encodes")).unwrap();
     assert!(out.contains("\"rms_db\":56"), "{out}");
+    // Batear writes dBFS only: no offset turns another reference into it.
+    for r in [pidgin_core::Tri::Present("dB_SPL_20uPa".into()), pidgin_core::Tri::Unknown] {
+        let mut other = env.clone();
+        let pidgin_core::Tri::Present(d) = &mut other.detection else { panic!("detection") };
+        let pidgin_core::Tri::Present(s) = &mut d.signal else { panic!("signal") };
+        s.level = level(r);
+        let out = a.encode(&[other]);
+        assert!(out.is_err_and(|r| r.iter().any(|r| r.path == "/detection/signal/level/reference")));
+    }
     // Bin 255 reads back as unknown, so a known pitch there is an encode error.
     let pidgin_core::Tri::Present(d) = &mut env.detection else { panic!("detection") };
     let pidgin_core::Tri::Present(s) = &mut d.signal else { panic!("signal") };
