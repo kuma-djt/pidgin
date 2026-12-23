@@ -5,8 +5,8 @@ Kraken App writer lays out (kraken_sdr_signal_processor.py at 2e1c4e6), worked a
 format and the rules in adapters/fields/krakensdr.md, so it is a second reading, not Pidgin's.
 ci/zmeta_check.py also runs ZMeta's own Kraken adapter on every row.
 
-read(raw) gives one entry per line: a dict for a row, or None for a row that is not one
-(Pidgin must quarantine it).
+read(raw) gives one entry per line: a dict for a row, or None for a line that is not one, a
+blank line included (Pidgin must quarantine that line alone).
 """
 
 import math
@@ -57,6 +57,6 @@ def row(line):
 def read(raw):
     text = raw.decode("utf-8")
     lines = text.splitlines(keepends=True)
-    if not lines or any(not l.strip() for l in lines):
-        raise ValueError("not a document of rows")
+    if not lines:
+        raise ValueError("no rows")
     return [row(l) for l in lines]

@@ -201,10 +201,8 @@ fn rows(src: &[u8]) -> Result<Vec<Row<'_>>, Vec<Reason>> {
     for line in text.split_inclusive('\n') {
         let raw = &src[at..at + line.len()];
         at += line.len();
+        // A blank line is a row of one empty column, quarantined alone like any row that is not one.
         let body = line.strip_suffix('\n').unwrap_or(line);
-        if body.trim().is_empty() {
-            return Err(vec![reason(ReasonCode::BadFormat, &format!("/{}", out.len()), "a blank line among the rows")]);
-        }
         // Columns are joined with ", " and the row ends with " \n".
         let body = body.strip_suffix(' ').unwrap_or(body);
         let columns =
@@ -217,7 +215,6 @@ fn rows(src: &[u8]) -> Result<Vec<Row<'_>>, Vec<Reason>> {
     Ok(out)
 }
 
-/// A finite number, as written.
 /// A finite number as a reader that holds every JSON number as a double writes it back: a
 /// whole number as an integer (360.0 is 360), -0.0 as a float so its sign survives.
 fn js_number(v: f64) -> Value {
@@ -228,6 +225,7 @@ fn js_number(v: f64) -> Value {
     }
 }
 
+/// A finite number, as written.
 fn number(text: &str, path: &str) -> Result<f64, Reason> {
     text.parse::<f64>()
         .ok()
