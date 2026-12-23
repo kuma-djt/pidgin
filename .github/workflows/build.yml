@@ -1,8 +1,8 @@
 name: Release binaries
 
-# Builds, packages and checks the release binaries for every platform. Called by CI on every
-# pull request and by the release workflow on a version tag, so a release ships exactly what
-# CI checked.
+# Builds, packages and checks the release binaries for every platform. Called by CI and by the
+# release workflow on a version tag, so a release ships exactly what CI checked. GitHub often has
+# no Mac free, so pull requests leave macOS out; main and every release build it.
 on:
   workflow_call:
 
@@ -22,23 +22,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: linux-x86_64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-          # A Raspberry Pi 3, 4, 5 or Zero 2 W on a 64-bit OS. The runner is an ARM64 server, not
-          # a Pi: the whole test suite runs on it as well as the release binary.
-          - name: linux-arm64
-            os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-            test: true
-          - name: macos-arm64
-            os: macos-latest
-            target: aarch64-apple-darwin
-            test: true
-          - name: windows-x86_64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
+        # `test: true` runs the whole test suite there as well as the release binary. linux-arm64
+        # is a Raspberry Pi 3, 4, 5 or Zero 2 W on a 64-bit OS; the runner is a server, not a Pi.
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]', '
+            {"name": "linux-x86_64", "os": "ubuntu-latest", "target": "x86_64-unknown-linux-musl"},
+            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "target": "aarch64-unknown-linux-musl", "test": true},
+            {"name": "windows-x86_64", "os": "windows-latest", "target": "x86_64-pc-windows-msvc"}
+          ', github.event_name != 'pull_request' && '
+            , {"name": "macos-arm64", "os": "macos-latest", "target": "aarch64-apple-darwin", "test": true}
+          ' || '')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
