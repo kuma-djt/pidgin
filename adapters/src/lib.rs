@@ -15,6 +15,7 @@
 
 pub mod adsb;
 pub mod ais;
+mod asterix;
 pub mod bits;
 pub mod build;
 pub mod cat062;
