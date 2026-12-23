@@ -2,7 +2,8 @@
 
 [kitchen]
 version = 1
-autonomy = "drive"
+# A PR with no hard stop merges on its own once `--ready` exits 0; a hard stop waits for the owner.
+autonomy = "merge-safe"
 
 [checks]
 # What CONTRIBUTING.md asks for before a PR. CI runs these and much more (docs/pr-gate.md).
