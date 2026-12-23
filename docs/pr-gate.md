@@ -40,6 +40,8 @@ It reads PR N from GitHub and passes only when `mergeable_state` is `clean`, the
 
 `--ready N --update` first merges main into a PR that is behind it (the ruleset requires an up-to-date branch), then reports not ready while the checks rerun. Run it again when they finish: Codex's review carries over, because the PR's own change is the same.
 
+A macOS job that GitHub cancels because it has no free machine is run again by itself, up to four times, ten minutes apart (`.github/workflows/mac-retry.yml`, `ci/mac_retry.sh`). A real failure is never rerun.
+
 ## Hard stops
 
 However green the checks, these always wait for a maintainer to merge by hand. The gate lists them on every run and `--ready` exits 2 for them. They never fail the gate.
@@ -130,3 +132,4 @@ Rows before 2026-12-21 name gate tests that now live in the kit (`kitchen/test_g
 | 2026-12-23 | Each review comment restarted the PR gate and cancelled the run a push had started: 78 of the day's 110 gate runs came from review events and 84 were cancelled. The gate now runs on pull request events only. | `.github/workflows/pr-gate.yml` |
 | 2026-12-23 | PR 29's first push used the platform's `sin`, `cos` and `atan2`, whose last digit differs on Windows and macOS. It showed only in the slowest jobs. | `clippy.toml` in the `test` job |
 | 2026-12-23 | A seven-digit time on PR 29, and a radar range on PR 31 after PR 30 merged, were refused only in the `tak` job, though neither needs a TAK Server to find. | `prove-local` |
+| 2026-12-23 | GitHub had no Mac free for 11 of the day's 22 Mac jobs that waited, which left main and ready PRs red until someone reran the job by hand. | `ci/mac_retry.sh` |
