@@ -53,6 +53,16 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Not yet seen on a device.** CI checks that TAK Server relays the sensor wedges and range circles unchanged, as ATAK-CIV's source reads them. Nobody has looked at how ATAK draws them yet. ATAK rounds a wedge's azimuth, width and length to whole numbers.
 - **Classifications in ZMeta go as a gateway.** ZMeta's reference policy lets only certain producers classify, so classifications are sent as node role `GATEWAY` from producer `detector-pidgin` until ZMeta's policy names Pidgin.
 
+## Acoustic drone detectors (Batear, VolAnti)
+
+- **Where the sensor stands is what you declare.** Neither feed sends a position, so a detector or unit is drawn at the site you give it in the context's `sensor_sites` (`batear:<id>`, `volanti:N-<ID>`). With no site, TAK and ZMeta refuse the detection with that reason. Neither hears a bearing or range, so TAK shows a circle of the declared `--detection-range` round the site.
+- **No time from the device.** Batear's `timestamp` is the gateway's or detector's uptime in seconds and VolAnti's packet has none, so the observation time is unknown and the received time is used. The uptime is carried, never read as a time.
+- **Batear's loudness is cut to a whole decibel.** The firmware writes `rms_db` as a whole number, dBFS plus 96 from the LoRa gateway and plus 120 from a wired detector, so the dBFS in the record is up to 1 dB below the true level. A frame quieter than the byte holds is written 0, which Pidgin reads as unknown. It is a level relative to the microphone's full scale, not a sound pressure.
+- **Only Batear's status JSON, already off the broker.** Pidgin has no MQTT client: subscribe to `batear/det/+/status` (gateway) or `batear/nodes/+/status` (wired) and hand each payload over as a file or a UDP datagram. The `state` topics and other keys are quarantined with their reason. A status from a bridge is the same alarm again, and Pidgin does not merge it.
+- **VolAnti's score is not a confidence.** The score and its threshold are carried as they arrive, and the tier (V1, T2, T3, T4) is the class. A unit sends each alert three times; Pidgin does not drop the repeats, so each is its own record. Drills and link tests are quarantined, never shown.
+- **VolAnti does not reach ZMeta.** ZMeta's acoustic observation needs a frequency and a level, and a VolAnti alert has neither, so it is refused for ZMeta with that reason. It does reach TAK.
+- **Fixtures from the firmware's own code, no real capture yet.** CI builds every fixture with Batear's and VolAnti's own source at pinned commits; no payload from a deployed unit has been read.
+
 ## The edge filter
 
 - **Only what Pidgin maps passes.** `pidgin-filter` checks a message by translating it, so a message Pidgin has no mapping for is blocked as not mapped, however well formed. On MAVLink only GLOBAL_POSITION_INT passes; heartbeats, attitude and commands are blocked. Do not put it on a control link.
