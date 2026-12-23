@@ -431,6 +431,8 @@ impl Adapter for Meshcore {
                 speed_mps: Tri::Absent,
             }),
             uncertainty: Tri::Absent,
+            detection: Tri::Absent,
+            derived: vec![],
             originator: Tri::Present(format!("meshcore:{key}")),
             extensions: ext,
         };

@@ -26,7 +26,7 @@
     },
     "target": {
       "type": "object", "additionalProperties": false, "required": ["spec_version"],
-      "properties": {"spec_version": {"const": "0.2.0"}}
+      "properties": {"spec_version": {"enum": ["0.2.0", "0.3.0"]}}
     },
     "default_marking": {"$ref": "envelope.schema.json#/$defs/marking"},
     "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
@@ -44,7 +44,11 @@
           "time.observed_at", "time.received_at", "time.valid_until", "time.source_clock",
           "space.position", "space.altitude", "space.course", "space.speed",
           "uncertainty.cep", "uncertainty.confidence", "uncertainty.stale",
-          "provenance.originator"
+          "provenance.originator",
+          "detection.modality", "detection.sensor.id", "detection.sensor.position", "detection.sensor.altitude",
+          "detection.sensor.heading", "detection.bearing", "detection.elevation", "detection.bearing_error",
+          "detection.range", "detection.range_error", "detection.signal.frequency", "detection.signal.level",
+          "detection.classes", "detection.classifier"
         ]},
         "source": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/pointer"}},
         "declared": {"$ref": "#/$defs/reading"},
@@ -86,7 +90,8 @@
         {"type": "object", "additionalProperties": false, "required": ["op", "from", "to"], "properties": {"op": {"const": "unit_convert"}, "from": {"type": "string"}, "to": {"type": "string"}}},
         {"type": "object", "additionalProperties": false, "required": ["op", "separator", "index"], "properties": {"op": {"const": "split"}, "separator": {"type": "string", "minLength": 1}, "index": {"type": "integer", "minimum": 0}}},
         {"type": "object", "additionalProperties": false, "required": ["op", "separator"], "properties": {"op": {"const": "join"}, "separator": {"type": "string"}}},
-        {"type": "object", "additionalProperties": false, "required": ["op", "table"], "properties": {"op": {"const": "lookup"}, "table": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}}}}
+        {"type": "object", "additionalProperties": false, "required": ["op", "table"], "properties": {"op": {"const": "lookup"}, "table": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}}}},
+        {"type": "object", "additionalProperties": false, "required": ["op"], "properties": {"op": {"const": "range_bearing_to_position"}}}
       ]
     }
   }

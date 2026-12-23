@@ -1,5 +1,15 @@
 # Spec changelog
 
+## 0.3.0 (2026-12-23)
+
+Additive: every 0.2.0 envelope is still valid, and readers accept both versions.
+
+- Optional `detection` group on an `observation`: what a sensor reported about something it sensed, which may have no position of its own. It carries the modality (rf, acoustic, radar, eo, ir, seismic, other), the sensor (id, position and whether it was measured or configured, altitude, heading), a bearing (azimuth, its reference, elevation, error), a range, the signal (centre frequency, bandwidth, level with its reference) and classes (label, taxonomy, confidence) with the classifier that made them. Each error names its unit and metric. See [v0/envelope.md](v0/envelope.md#detection-tri-group-optional-030).
+- A record is written in the oldest version that defines every group it carries: 0.2.0 unless it has `detection`. So no existing record changes. `detection` in a 0.2.0 envelope is `unsupported_version`; on a kind other than `observation`, `not_allowed_value`.
+- `detection` is a markable group.
+- Mapping declarations may target 0.2.0 or 0.3.0, with targets for every detection field.
+- Transform `range_bearing_to_position`: the target position from the sensor position, a true bearing and a range, on the WGS84 ellipsoid (the direct geodesic problem; the ground distance is the range times the cosine of the elevation). It is only for `space.position`, and the record names it in its provenance as a `derive` step, so a computed position is never read as a reported one.
+
 ## 0.2.0 (2026-12-16)
 
 Breaking: envelopes written for 0.1.0 are rejected (`unsupported_version`).

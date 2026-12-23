@@ -822,6 +822,8 @@ impl Adapter for Ais {
             valid_until: Tri::Absent,
             space,
             uncertainty: Tri::Absent,
+            detection: Tri::Absent,
+            derived: vec![],
             originator: Tri::Present(format!("ais:{mmsi}")),
             extensions: ext,
         };

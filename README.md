@@ -10,7 +10,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 
 | Piece | State |
 |---|---|
-| Spec: envelope 0.2.0; marking registry, mapping declaration, quarantine codes 0.1.0 | Draft, in [spec/](spec/) |
+| Spec: envelope 0.3.0; marking registry, mapping declaration, quarantine codes 0.1.0 | Draft, in [spec/](spec/) |
 | Core (Rust): envelope type, tri-state values, boundary validation, quarantine with reasons | Working, in [core/](core/) |
 | Fuzz test and double-run hash check | In CI |
 | Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), KLV (MISB ST 0601), MeshCore (signed node advertisements), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |

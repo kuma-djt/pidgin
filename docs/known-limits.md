@@ -57,4 +57,4 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT062, CoT, MAVLink, KLV, MeshCore). Pointing Pidgin at a feed it has no adapter for does not work yet.
 - **No Lattice or Maven output yet.** TAK (CoT) is the only target that sends.
 - **Semantic checks are planned, not built.** Units, datum and references are declared per adapter; the checks that test a declaration against physics are not in the runtime yet.
-- **The spec is a draft** (envelope 0.2.0) and may change before 1.0.
+- **The spec is a draft** (envelope 0.3.0) and may change before 1.0.

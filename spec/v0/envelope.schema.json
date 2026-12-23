@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/kuma-djt/pidgin/spec/v0/envelope.schema.json",
-  "title": "Pidgin envelope 0.2.0",
+  "title": "Pidgin envelope 0.3.0",
   "description": "Shape only. envelope.md is normative; rules such as marking order are checked by core/.",
   "type": "object",
   "additionalProperties": false,
   "required": ["spec_version", "record_id", "source", "mapping", "identity", "time", "provenance", "releasability", "payload"],
   "properties": {
-    "spec_version": {"const": "0.2.0"},
+    "spec_version": {"enum": ["0.2.0", "0.3.0"]},
     "record_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
     "source": {
       "type": "object", "additionalProperties": false, "required": ["system", "schema_hash"],
@@ -47,27 +47,9 @@
           "type": "object", "additionalProperties": false, "required": ["datum"],
           "properties": {
             "datum": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"const": "WGS84"}]},
-            "position": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
-              "type": "object", "additionalProperties": false, "required": ["lat_deg", "lon_deg"],
-              "properties": {
-                "lat_deg": {"type": "number", "minimum": -90, "maximum": 90},
-                "lon_deg": {"type": "number", "minimum": -180, "maximum": 180}
-              }
-            }]},
-            "altitude": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
-              "type": "object", "additionalProperties": false, "required": ["value_m", "reference"],
-              "properties": {
-                "value_m": {"type": "number"},
-                "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["HAE", "MSL", "AGL"]}]}
-              }
-            }]},
-            "course": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
-              "type": "object", "additionalProperties": false, "required": ["value_deg", "reference"],
-              "properties": {
-                "value_deg": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
-                "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["true", "magnetic"]}]}
-              }
-            }]},
+            "position": {"$ref": "#/$defs/triPosition"},
+            "altitude": {"$ref": "#/$defs/triAltitude"},
+            "course": {"$ref": "#/$defs/triCourse"},
             "speed_mps": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0}]}
           }
         }
@@ -83,6 +65,78 @@
             "covariance_enu_m2": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}]},
             "confidence": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0, "maximum": 1}]},
             "stale": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "boolean"}]}
+          }
+        }
+      ]
+    },
+    "detection": {
+      "oneOf": [
+        {"$ref": "#/$defs/unknown"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["modality"],
+          "properties": {
+            "modality": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["rf", "acoustic", "radar", "eo", "ir", "seismic", "other"]}]},
+            "sensor": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "id": {"$ref": "#/$defs/triString"},
+                "position": {"$ref": "#/$defs/triPosition"},
+                "position_source": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["measured", "configured"]}]},
+                "altitude": {"$ref": "#/$defs/triAltitude"},
+                "heading": {"$ref": "#/$defs/triCourse"}
+              }
+            }]},
+            "bearing": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false, "required": ["azimuth_deg", "reference"],
+              "properties": {
+                "azimuth_deg": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
+                "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["true", "magnetic", "grid", "sensor"]}]},
+                "elevation_deg": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": -90, "maximum": 90}]},
+                "error": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+                  "type": "object", "additionalProperties": false, "required": ["value_deg", "metric"],
+                  "properties": {"value_deg": {"type": "number", "minimum": 0, "maximum": 180}, "metric": {"$ref": "#/$defs/triMetric"}}
+                }]}
+              }
+            }]},
+            "range": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false, "required": ["value_m"],
+              "properties": {
+                "value_m": {"type": "number", "minimum": 0},
+                "error": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+                  "type": "object", "additionalProperties": false, "required": ["value_m", "metric"],
+                  "properties": {"value_m": {"type": "number", "minimum": 0}, "metric": {"$ref": "#/$defs/triMetric"}}
+                }]}
+              }
+            }]},
+            "signal": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "center_freq_hz": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0}]},
+                "bandwidth_hz": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0}]},
+                "level": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+                  "type": "object", "additionalProperties": false, "required": ["value_db", "reference"],
+                  "properties": {
+                    "value_db": {"type": "number"},
+                    "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["dBm", "dBFS", "dB_SPL_20uPa", "dB_re_1uPa", "relative"]}]}
+                  }
+                }]}
+              }
+            }]},
+            "classes": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "array", "minItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["label", "taxonomy"],
+                "properties": {
+                  "label": {"$ref": "#/$defs/nonEmpty"},
+                  "taxonomy": {"$ref": "#/$defs/triString"},
+                  "confidence": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"type": "number", "minimum": 0, "maximum": 1}]}
+                }
+              }
+            }]},
+            "classifier": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+              "type": "object", "additionalProperties": false, "required": ["name"],
+              "properties": {"name": {"$ref": "#/$defs/nonEmpty"}, "version": {"$ref": "#/$defs/triString"}}
+            }]}
           }
         }
       ]
@@ -108,7 +162,7 @@
     },
     "withheld": {
       "type": "array", "uniqueItems": true,
-      "items": {"type": "string", "pattern": "^/(identity|time|space|uncertainty|provenance)(/|$)"}
+      "items": {"type": "string", "pattern": "^/(identity|time|space|uncertainty|detection|provenance)(/|$)"}
     },
     "payload": {
       "type": "object", "additionalProperties": false, "required": ["content_type", "raw_b64"],
@@ -137,6 +191,28 @@
       }
     }]},
     "triString": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"$ref": "#/$defs/nonEmpty"}]},
+    "triMetric": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["1_sigma", "95_percent"]}]},
+    "triPosition": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+      "type": "object", "additionalProperties": false, "required": ["lat_deg", "lon_deg"],
+      "properties": {
+        "lat_deg": {"type": "number", "minimum": -90, "maximum": 90},
+        "lon_deg": {"type": "number", "minimum": -180, "maximum": 180}
+      }
+    }]},
+    "triAltitude": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+      "type": "object", "additionalProperties": false, "required": ["value_m", "reference"],
+      "properties": {
+        "value_m": {"type": "number"},
+        "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["HAE", "MSL", "AGL"]}]}
+      }
+    }]},
+    "triCourse": {"oneOf": [{"$ref": "#/$defs/unknown"}, {
+      "type": "object", "additionalProperties": false, "required": ["value_deg", "reference"],
+      "properties": {
+        "value_deg": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
+        "reference": {"oneOf": [{"$ref": "#/$defs/unknown"}, {"enum": ["true", "magnetic"]}]}
+      }
+    }]},
     "marking": {
       "type": "object", "additionalProperties": false, "required": ["scheme", "level"],
       "properties": {

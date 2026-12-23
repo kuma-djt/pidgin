@@ -1,0 +1,141 @@
+{
+  "spec_version": "0.2.0",
+  "record_id": "01937f2a-5c3e-7a10-8b2c-3d4e5f6071a0",
+  "source": {
+    "system": "sapient",
+    "schema_hash": "sha256:4ce55d66632c24c2061b9c04b0e991a9a30b662021e6a0f2226b6dc99eb0a4fd"
+  },
+  "mapping": {
+    "id": "sapient-to-pidgin",
+    "version": 1
+  },
+  "identity": {
+    "entity_id": "sapient:node-1:obj-1",
+    "kind": "observation",
+    "crosswalk": [
+      {
+        "system": "sapient",
+        "native_id": "obj-1"
+      }
+    ]
+  },
+  "time": {
+    "observed_at": {
+      "s": 1797379200,
+      "ns": 0
+    },
+    "received_at": {
+      "s": 1797379201,
+      "ns": 500000000
+    },
+    "source_clock": "gps",
+    "valid_until": {
+      "$unknown": true
+    }
+  },
+  "uncertainty": {
+    "confidence": 0.8
+  },
+  "provenance": {
+    "originator": {
+      "$unknown": true
+    },
+    "chain": [
+      {
+        "step": "ingest",
+        "mapping_hash": "sha256:6a703d75e2e5b35face96c88434413186f4e90f001481c15a287447475b55f56"
+      }
+    ]
+  },
+  "releasability": {
+    "scheme": "RURITANIA",
+    "level": "GUARDED",
+    "dissem": [],
+    "rel_to": [
+      "RUR",
+      "SYL"
+    ]
+  },
+  "field_markings": {
+    "/detection/sensor/position": {
+      "scheme": "RURITANIA",
+      "level": "OPEN",
+      "rel_to": [
+        "RUR",
+        "SYL",
+        "LEAGUE"
+      ]
+    }
+  },
+  "payload": {
+    "content_type": "text/plain",
+    "raw_b64": "U1lOVEhFVElDIEFJUyBQT1NJVElPTiBSRVBPUlQgbW1zaT05OTkwMDAwMDEgbGF0PTIxLjMgbG9uPS0xNTcuOQ==",
+    "extensions": {
+      "/nav_status": "under way using engine"
+    }
+  },
+  "detection": {
+    "modality": "rf",
+    "sensor": {
+      "id": "node-1",
+      "position": {
+        "lat_deg": 21.3,
+        "lon_deg": -157.9
+      },
+      "position_source": "configured",
+      "altitude": {
+        "value_m": 12.0,
+        "reference": "HAE"
+      },
+      "heading": {
+        "value_deg": 90.0,
+        "reference": "true"
+      }
+    },
+    "bearing": {
+      "azimuth_deg": 45.0,
+      "reference": "sensor",
+      "elevation_deg": 2.5,
+      "error": {
+        "value_deg": 3.0,
+        "metric": {
+          "$unknown": true
+        }
+      }
+    },
+    "range": {
+      "value_m": 1500.0,
+      "error": {
+        "value_m": 25.0,
+        "metric": "1_sigma"
+      }
+    },
+    "signal": {
+      "center_freq_hz": 2437000000.0,
+      "bandwidth_hz": {
+        "$unknown": true
+      },
+      "level": {
+        "value_db": -62.0,
+        "reference": "dBm"
+      }
+    },
+    "classes": [
+      {
+        "label": "UAV",
+        "taxonomy": "sapient",
+        "confidence": 0.7
+      },
+      {
+        "label": "bird",
+        "taxonomy": {
+          "$unknown": true
+        }
+      }
+    ],
+    "classifier": {
+      "name": "example-classifier",
+      "version": "1.0"
+    }
+  }
+}

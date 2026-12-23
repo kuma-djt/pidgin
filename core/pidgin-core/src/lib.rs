@@ -26,7 +26,7 @@ mod tri;
 
 pub use admit::{MAX_RECORD_BYTES, Outcome, admit, canonical_json, sha256_hex};
 pub use declaration::Declaration;
-pub use envelope::{Envelope, Instant, MAX_SAFE_INTEGER, SPEC_VERSION};
+pub use envelope::{Envelope, Instant, MAX_SAFE_INTEGER, SPEC_VERSION, SPEC_VERSIONS, spec_version_for};
 pub use reason::{Reason, ReasonCode};
 pub use registry::Registry;
 pub use release::{Egress, Release, release};

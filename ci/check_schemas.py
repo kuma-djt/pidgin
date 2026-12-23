@@ -18,6 +18,11 @@ from referencing import Registry, Resource
 
 
 SCHEMA_MUST_REJECT = [
+    "fixtures/conformance/malformed/detection-bearing-360.json",
+    "fixtures/conformance/malformed/detection-classes-empty.json",
+    "fixtures/conformance/malformed/detection-level-reference-not-allowed.json",
+    "fixtures/conformance/malformed/detection-modality-missing.json",
+    "fixtures/conformance/malformed/detection-unknown-key.json",
     "fixtures/conformance/malformed/extension-integer-above-2-53.json",
     "fixtures/conformance/malformed/extension-key-not-pointer.json",
     "fixtures/conformance/malformed/spec-version-0.1.0.json",

@@ -796,6 +796,8 @@ impl Adapter for Cat062 {
                 valid_until: Tri::Absent,
                 space,
                 uncertainty: Tri::Absent,
+                detection: Tri::Absent,
+                derived: vec![],
                 originator: Tri::Present(format!("cat062:{sac}/{sic}")),
                 extensions: ext,
             };

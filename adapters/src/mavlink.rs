@@ -475,6 +475,8 @@ impl Adapter for Mavlink {
             valid_until: Tri::Absent,
             space: Tri::Present(space),
             uncertainty: Tri::Absent,
+            detection: Tri::Absent,
+            derived: vec![],
             originator: Tri::Present(format!("mavlink:{}", f.sysid)),
             extensions: ext,
         };

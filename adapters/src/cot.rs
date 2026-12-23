@@ -1267,6 +1267,8 @@ impl Adapter for Cot {
                 speed_mps: speed,
             }),
             uncertainty: Tri::Absent,
+            detection: Tri::Absent,
+            derived: vec![],
             originator: Tri::Unknown,
             extensions: ext,
         };

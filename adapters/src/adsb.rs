@@ -1053,6 +1053,8 @@ impl Adapter for Adsb {
                 valid_until: Tri::Absent,
                 space,
                 uncertainty: Tri::Absent,
+                detection: Tri::Absent,
+                derived: vec![],
                 originator: Tri::Present(format!("adsb:{hex}")),
                 extensions: ext,
             };

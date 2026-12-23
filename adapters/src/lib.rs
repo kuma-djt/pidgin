@@ -19,6 +19,7 @@ pub mod bits;
 pub mod build;
 pub mod cat062;
 pub mod cot;
+pub mod derive;
 pub mod ditto;
 pub mod fields;
 pub mod geoid;

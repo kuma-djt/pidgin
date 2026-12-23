@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::envelope::{SPEC_VERSION, marking};
+use crate::envelope::{SPEC_VERSIONS, marking};
 use crate::read::join;
 use crate::reason::{Reason, ReasonCode, Reasons};
 use crate::registry::{Registry, serde_reason};
@@ -77,11 +77,26 @@ pub struct Field {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Transform {
     Rename,
-    Cast { to: CastTo },
-    UnitConvert { from: String, to: String },
-    Split { separator: String, index: u32 },
-    Join { separator: String },
-    Lookup { table: BTreeMap<String, String> },
+    Cast {
+        to: CastTo,
+    },
+    UnitConvert {
+        from: String,
+        to: String,
+    },
+    Split {
+        separator: String,
+        index: u32,
+    },
+    Join {
+        separator: String,
+    },
+    Lookup {
+        table: BTreeMap<String, String>,
+    },
+    /// A target position from a sensor's position, a true bearing and a range: the WGS 84
+    /// direct geodesic. Marked in the record's provenance as derived.
+    RangeBearingToPosition,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
@@ -156,6 +171,15 @@ enum Allowed {
     Zone,
 }
 
+const POSITION: &[(&str, Allowed)] = &[
+    ("datum", Allowed::OneOf(&["WGS84"])),
+    ("axis_order", Allowed::OneOf(&["lat_lon", "lon_lat"])),
+    ("angle_unit", Allowed::OneOf(&["deg", "rad"])),
+];
+const ALTITUDE: &[(&str, Allowed)] =
+    &[("unit", Allowed::OneOf(&["m", "ft"])), ("reference", Allowed::OneOf(&["HAE", "MSL", "AGL", "unknown"]))];
+const COURSE: &[(&str, Allowed)] =
+    &[("angle_unit", Allowed::OneOf(&["deg", "rad"])), ("reference", Allowed::OneOf(&["true", "magnetic", "unknown"]))];
 const TIME: &[(&str, Allowed)] = &[("epoch_unit", Allowed::OneOf(&["s", "ms", "us", "ns"])), ("zone", Allowed::Zone)];
 
 /// Required readings per target. `None` means the target does not exist.
@@ -169,18 +193,26 @@ fn required_readings(target: &str) -> Option<&'static [(&'static str, Allowed)]>
         | "uncertainty.stale"
         | "provenance.originator" => &[],
         "time.observed_at" | "time.received_at" | "time.valid_until" => TIME,
-        "space.position" => &[
-            ("datum", OneOf(&["WGS84"])),
-            ("axis_order", OneOf(&["lat_lon", "lon_lat"])),
-            ("angle_unit", OneOf(&["deg", "rad"])),
-        ],
-        "space.altitude" => &[("unit", OneOf(&["m", "ft"])), ("reference", OneOf(&["HAE", "MSL", "AGL", "unknown"]))],
-        "space.course" => {
-            &[("angle_unit", OneOf(&["deg", "rad"])), ("reference", OneOf(&["true", "magnetic", "unknown"]))]
-        }
+        "space.position" => POSITION,
+        "space.altitude" => ALTITUDE,
+        "space.course" => COURSE,
         "space.speed" => &[("unit", OneOf(&["m/s", "kn", "km/h", "mph"]))],
         "uncertainty.cep" => &[("unit", OneOf(&["m", "ft", "nmi"]))],
         "uncertainty.confidence" => &[("scale", OneOf(&["unit_interval", "percent"]))],
+        "detection.modality" | "detection.sensor.id" | "detection.classes" | "detection.classifier" => &[],
+        "detection.sensor.position" => POSITION,
+        "detection.sensor.altitude" => ALTITUDE,
+        "detection.sensor.heading" => COURSE,
+        "detection.bearing" => &[
+            ("angle_unit", OneOf(&["deg", "rad"])),
+            ("reference", OneOf(&["true", "magnetic", "grid", "sensor", "unknown"])),
+        ],
+        "detection.elevation" | "detection.bearing_error" => &[("angle_unit", OneOf(&["deg", "rad"]))],
+        "detection.range" | "detection.range_error" => &[("unit", OneOf(&["m", "km", "ft", "nmi"]))],
+        "detection.signal.frequency" => &[("unit", OneOf(&["Hz"]))],
+        "detection.signal.level" => {
+            &[("reference", OneOf(&["dBm", "dBFS", "dB_SPL_20uPa", "dB_re_1uPa", "relative", "unknown"]))]
+        }
         _ => return None,
     })
 }
@@ -227,14 +259,14 @@ impl Declaration {
 
     fn check(&self, r: &mut Reasons, reg: &Registry) {
         for (path, found, expected) in [
-            ("/declaration_version", &self.declaration_version, DECLARATION_VERSION),
-            ("/target/spec_version", &self.target.spec_version, SPEC_VERSION),
+            ("/declaration_version", &self.declaration_version, &[DECLARATION_VERSION][..]),
+            ("/target/spec_version", &self.target.spec_version, SPEC_VERSIONS),
         ] {
-            if found != expected {
+            if !expected.contains(&found.as_str()) {
                 r.push(
                     ReasonCode::UnsupportedVersion,
                     path,
-                    format!("{found:?} is not supported; expected {expected}"),
+                    format!("{found:?} is not supported; expected one of {}", expected.join(", ")),
                 );
             }
         }
@@ -405,6 +437,9 @@ impl Field {
                 }
                 Transform::Lookup { table } if table.is_empty() => {
                     r.push(ReasonCode::EmptyValue, &format!("{tp}/table"), "a lookup table needs at least one entry");
+                }
+                Transform::RangeBearingToPosition if self.target != "space.position" => {
+                    r.push(ReasonCode::NotAllowedValue, &tp, "range_bearing_to_position computes space.position only");
                 }
                 _ => {}
             }
