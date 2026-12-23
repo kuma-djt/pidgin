@@ -15,6 +15,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Fuzz test and double-run hash check | In CI |
 | Adapters: AIS, ADS-B (readsb JSON), ASTERIX CAT062, CoT, MAVLink (GLOBAL_POSITION_INT), KLV (MISB ST 0601), MeshCore (signed node advertisements), Drone Remote ID (Open Drone ID message packs), with round trip and field-by-field null rules | Working, in [adapters/](adapters/); Lattice not started |
 | Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
+| A live feed of the full record on stdout, for a program on the same node (`pidgin-adapt --listen`) | Alpha, checked in CI on a fresh ArduPilot SITL flight ([adapters/README.md](adapters/README.md#a-live-feed-for-a-program-on-this-node)) |
 | TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run, sent as MAVLink and as KLV; MSL altitudes reach ATAK as height above the ellipsoid when the feed's geoid (EGM96) is declared | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
 | Edge filter: blocks malformed messages before they cross the network and counts what it blocked and why; passed messages go on unchanged (`pidgin-filter`) | Alpha, see [docs/edge-filter.md](docs/edge-filter.md) |
 | Live MAVLink over UDP into TAK in one command (`pidgin-tak --config`) | Alpha, see the [quickstart](docs/quickstart.md) and [known limits](docs/known-limits.md) |

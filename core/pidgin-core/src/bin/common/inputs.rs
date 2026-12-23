@@ -17,19 +17,18 @@ pub fn registry(path: &str) -> Result<Registry, String> {
     })
 }
 
-/// Every file under each argument, recursively, as `(name, bytes)` sorted by name. Names use
-/// forward slashes on every platform. The error names the path that failed.
-pub fn read_all(args: &[String]) -> Result<Vec<(String, Vec<u8>)>, String> {
+/// Every file under each argument, recursively, as `(name, bytes)` sorted by name, each read
+/// when it is asked for. Names use forward slashes on every platform. An error names the path
+/// that failed.
+pub fn read_each(args: &[String]) -> Result<impl ExactSizeIterator<Item = Result<(String, Vec<u8>), String>>, String> {
     let mut files = Vec::new();
     for a in args {
         collect(Path::new(a), &mut files).map_err(|e| format!("cannot read {a}: {e}"))?;
     }
-    let mut out = files
-        .iter()
-        .map(|f| fs::read(f).map(|b| (display_name(f), b)).map_err(|e| format!("cannot read {}: {e}", f.display())))
-        .collect::<Result<Vec<_>, _>>()?;
-    out.sort_by(|a, b| a.0.cmp(&b.0));
-    Ok(out)
+    files.sort_by_cached_key(|f| display_name(f));
+    Ok(files
+        .into_iter()
+        .map(|f| fs::read(&f).map(|b| (display_name(&f), b)).map_err(|e| format!("cannot read {}: {e}", f.display()))))
 }
 
 /// Files under `path`, recursively. Directories are read in sorted order.

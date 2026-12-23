@@ -44,6 +44,20 @@ pidgin-adapt --adapter <id> --registry <registry.json> --context <context.json> 
 
 One JSON line per input on stdout; a summary with the lossless count on stderr. The context file gives what the transport knows and the source unit does not: when this node received it, and the marking to apply ([../fixtures/adapters/context.json](../fixtures/adapters/context.json)). It may also carry `st0102`, the operator's reviewed table of how their registry scheme writes MISB ST 0102 values (`scheme`, `coding_method`, `classifying_countries`, and maps `levels`, `sci_shi`, `caveats`, `releasing`). A KLV packet that carries its own markings is released only when every marking item maps through the table and the result equals the marking applied at ingest: the table changes how a marking is spelled, never its level, and anything it cannot spell exactly is quarantined. Real tables are never committed; [tests/st0102.rs](tests/st0102.rs) uses the fictional scheme.
 
+### A live feed for a program on this node
+
+With `--listen` in place of the files, `pidgin-adapt` reads a live feed until stopped and prints the full record of each source unit as it arrives:
+
+```
+pidgin-adapt --adapter mavlink --registry <registry.json> --context <context.json> --listen udp:0.0.0.0:14550 | <reader>
+```
+
+- **The lines are the ones files give.** `{"input", "adapter", "input_sha256", "outcomes", "round_trip"}`, one line per unit. `input` is the sender (`udp:<host:port>` or `serial:<port>`), and each record's `time.received_at` is when its unit arrived, in place of the context's. A reader built on recorded output reads the live feed unchanged.
+- **Two more kinds of line can appear, neither with `outcomes`:** `{"input", "dropped": n, "reason"}` when the reader fell more than 1024 datagrams behind, and `{"input", "skipped_bytes": n, "reason"}` for serial bytes that were no heard packet.
+- **It listens as `pidgin-tak --listen` does.** A MAVLink datagram is cut into frames, any other datagram is one unit, and `serial:<port>` reads a MeshCore companion radio. `--config <file>` works too.
+- **The output is a pipe and nothing else.** Pidgin opens no port for readers. To let several programs read, or to keep a record, send stdout to a file they tail; the file grows until you rotate it. When the reader closes the pipe, `pidgin-adapt` stops with an error at the next line.
+- **Nothing is held back.** These are whole records with their markings, before any release decision. Keep them on the node; `pidgin-tak`, `pidgin-zmeta` and `pidgin-ditto` are the ways out to a partner.
+
 ## Sending to TAK
 
 `pidgin_adapters::tak` takes every record of a source unit through ingest, the release engine (`pidgin_core::release`) and a CoT mapping, and ends each record in exactly one result: sent, quarantined, held (not releasable to the partner) or refused (CoT cannot carry it). `pidgin-tak` (in [../tak](../tak)) prints those results and, with `--send`, writes the events to a TAK Server over TLS with a client certificate, then waits for TAK's reply to a ping so nothing sent is lost on close. With `--listen udp:<host:port>` it reads a live feed instead of files: each MAVLink datagram is cut into frames by their length fields, each unit is stamped with the time it arrived, and its line carries that time and its bytes. `--config <file>` reads the flags from a JSON file ([../examples/mavlink-to-tak](../examples/mavlink-to-tak); walk-through in [../docs/quickstart.md](../docs/quickstart.md)).

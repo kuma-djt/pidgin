@@ -37,12 +37,13 @@ use std::io::{self, Write};
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::process::ExitCode;
 
+use pidgin_adapters::bits::hex;
 use pidgin_adapters::{Adapter, Context, by_id, run};
 use pidgin_core::{Reason, Registry, Tri};
 use serde_json::{Value, json};
 
 use flags::Flags;
-use live::{Listener, hex, units};
+use live::{Listener, units};
 
 const USAGE: &str = "usage: pidgin-filter --adapter <id> --registry <file> --context <file> [--forward udp:<host:port>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
 const FLAGS: Flags = Flags {
@@ -76,7 +77,7 @@ fn start() -> Result<(), String> {
     match (flags.get("--listen"), paths.is_empty()) {
         (Some(addr), true) => filter.listen(addr, &ctx),
         (None, false) => {
-            for (name, bytes) in inputs::read_all(&paths)? {
+            for (name, bytes) in inputs::read_each(&paths)?.collect::<Result<Vec<_>, _>>()? {
                 filter.datagram(json!({"input": name}), &[&bytes], &ctx)?;
             }
             filter.totals.print()

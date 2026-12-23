@@ -15,6 +15,12 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Datagrams are dropped, and counted, when output falls behind.** If TAK or stdout cannot keep up with the feed, up to 1024 datagrams wait; past that each new one is dropped, and a `{"dropped": n}` line on stdout and a message on stderr say how many. Memory stays bounded on a Pi.
 - **The live record grows.** One JSON line per frame goes to stdout. Send it to a file you rotate, or to `/dev/null`.
 
+## The live record feed (`pidgin-adapt --listen`)
+
+- **It takes the UDP port.** Two Pidgin programs cannot listen on one port. To run it beside `pidgin-tak`, have the source send to two ports, for example `mavlink-routerd -e 127.0.0.1:14550 -e 127.0.0.1:14551 ...`.
+- **One reader per pipe, and no replay.** A reader sees what arrives after it starts. Datagrams are dropped, and counted, when the reader falls behind, as in `pidgin-tak --listen` (above).
+- **Whole records, before release.** It prints every record whatever its marking, for use on this node only.
+
 ## Drone Remote ID
 
 - **Message packs only.** Pidgin reads an Open Drone ID message pack, which Bluetooth 5 Long Range and Wi-Fi Beacon or NAN broadcasts carry, already cut out of its radio frame. Bluetooth 4 sends one message at a time, so no ID travels with a position; those single messages are quarantined until Pidgin pairs messages from the same sender. Pidgin does not read Wi-Fi or Bluetooth frames itself.
