@@ -11,25 +11,14 @@ bin=$(realpath "$1")
 ditto=$(realpath "$2")
 mkdir -p "$3"
 work=$(realpath "$3")
-reg=spec/v0/examples/registry.fictional.json
-ctx=fixtures/adapters/context.json
+. ci/feeds.sh
 
-inputs() {
-  case $1 in
-    ais | cot | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
-    *) echo "fixtures/adapters/$1/in" ;;
-  esac
-}
 dd() {
   "$bin" --adapter "$1" --registry $reg --context "$2" --partner RUR --scheme RURITANIA --stale-after 60 \
-    --msl-geoid egm96 --peer-key pidgin-ci --time-units "$3" $(inputs "$1")
+    --msl-geoid egm96 --peer-key pidgin-ci --time-units "$3" $(feed_inputs "$1")
 }
 
-# OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
-ci/remoteid/fetch.sh "$work/opendroneid"
-export PIDGIN_ODID_READ="$work/opendroneid/read"
-
-feeds="adsb ais cat062 cot klv mavlink meshcore remoteid"
+outside_readers "$work"
 for units in schema java rust; do
   for f in $feeds; do
     dd "$f" $ctx $units > "$work/sent-$units-$f.jsonl"

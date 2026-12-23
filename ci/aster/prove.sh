@@ -14,24 +14,14 @@ tak=$(realpath "$2")
 zmeta=$(realpath "$3")
 mkdir -p "$4"
 work=$(realpath "$4")
-reg=spec/v0/examples/registry.fictional.json
-ctx=fixtures/adapters/context.json
-inputs() {
-  case $1 in
-    ais | cot | klv | meshcore) echo "fixtures/adapters/$1/in fixtures/public/$1" ;;
-    *) echo "fixtures/adapters/$1/in" ;;
-  esac
-}
+. ci/feeds.sh
 outputs=()
-for f in adsb ais cat062 cot klv mavlink meshcore remoteid; do
+for f in $feeds; do
   "$tak" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
-    --msl-geoid egm96 $(inputs "$f") > "$work/cot-$f.jsonl"
-  outputs+=("cot=$work/cot-$f.jsonl")
-done
-for f in adsb ais cat062 cot mavlink meshcore remoteid; do
+    --msl-geoid egm96 $detections $(feed_inputs "$f") > "$work/cot-$f.jsonl"
   "$zmeta" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA \
-    --producer packet-analyzer-pidgin --platform-id pidgin-ci $(inputs "$f") > "$work/zmeta-$f.jsonl"
-  outputs+=("zmeta=$work/zmeta-$f.jsonl")
+    --producer packet-analyzer-pidgin --platform-id pidgin-ci $(feed_inputs "$f") > "$work/zmeta-$f.jsonl"
+  outputs+=("cot=$work/cot-$f.jsonl" "zmeta=$work/zmeta-$f.jsonl")
 done
 
 # Two nodes, one mission authority, unprotected reference provisioning: Aster's own playground.

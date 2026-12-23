@@ -1,0 +1,25 @@
+# The feeds and settings every outside check runs, in one place. Sourced from the repo root by
+# ci/{tak,zmeta,ditto,aster}/prove.sh and ci/release/smoke.sh.
+
+# Every feed with fixtures, so a new adapter is in every check from its first fixture. Sorted by
+# byte, the same on every platform.
+feeds=$(export LC_ALL=C; for d in fixtures/adapters/*/in; do d=${d%/in}; echo "${d##*/}"; done)
+reg=spec/v0/examples/registry.fictional.json
+ctx=fixtures/adapters/context.sites.json
+# What ci/tak_check.py expects of detections: air objects, detected out to 2000 m, a wedge with no
+# bearing error 10 degrees wide.
+detections="--detection-dimension air --detection-range 2000 --detection-fov 10"
+
+# feed_inputs <feed>: its committed inputs, with the public samples where it has them.
+feed_inputs() {
+  echo "fixtures/adapters/$1/in"
+  if [ -d "fixtures/public/$1" ]; then echo "fixtures/public/$1"; fi
+}
+
+# outside_readers <dir>: build the outside decoders written in C, and say where ci/tak_check.py
+# finds them: OpenDroneID's own for Remote ID, VolAnti's own for VolAnti.
+outside_readers() {
+  ci/remoteid/fetch.sh "$1/opendroneid"
+  ci/volanti/fetch.sh "$1/volanti"
+  export PIDGIN_ODID_READ="$1/opendroneid/read" PIDGIN_VOLANTI_READ="$1/volanti/oracle"
+}
