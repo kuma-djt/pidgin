@@ -28,7 +28,7 @@ zm() {
     --producer packet-analyzer-pidgin --platform-id pidgin-ci $(inputs "$1")
 }
 
-feeds="adsb ais cat062 cot mavlink meshcore"
+feeds="adsb ais cat062 cot mavlink meshcore sapient"
 for f in $feeds; do
   zm "$f" $ctx > "$work/sent-$f.jsonl"
   # Same output on a second run, byte for byte.
@@ -39,4 +39,5 @@ done
 
 python3 ci/zmeta_check.py --zmeta "$zmeta" --context $ctx \
   --sent $(for f in $feeds; do echo "$f=$work/sent-$f.jsonl"; done) \
-  --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)
+  --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done) \
+  --detections fixtures/zmeta/detections.jsonl

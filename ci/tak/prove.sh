@@ -48,7 +48,7 @@ inputs() {
 }
 tak() {
   "$bin" --adapter "$1" --registry $reg --context "$2" --partner RUR --scheme RURITANIA --stale-after 60 \
-    --msl-geoid egm96 --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
+    --msl-geoid egm96 $detections --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
     --key "$certs/sender.nopass.key" $(inputs "$1")
 }
 
@@ -81,7 +81,9 @@ settle() {
   wait "$listener" || true
 }
 
-feeds="adsb ais cat062 cot klv mavlink meshcore"
+# What tak_check.py expects of SAPIENT: air objects, detected out to 2000 m.
+detections="--detection-dimension air --detection-range 2000"
+feeds="adsb ais cat062 cot klv mavlink meshcore sapient"
 for f in $feeds; do
   listen "sent-$f"
   tak "$f" $ctx > "$work/sent-$f.jsonl"
@@ -95,7 +97,7 @@ done
 # C4: what was sent is the same as a dry run, byte for byte.
 for f in $feeds; do
   "$bin" --adapter "$f" --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
-    --msl-geoid egm96 $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
+    --msl-geoid egm96 $detections $(inputs "$f") | cmp - "$work/sent-$f.jsonl"
 done
 
 # The flight dates its own positions: once SITL's GPS gives the autopilot a time, its SYSTEM_TIME

@@ -6,7 +6,7 @@ mod common;
 use pidgin_adapters::zmeta::{self, EXTENSION, Sent, Target};
 use pidgin_adapters::{Adapter, by_id, run};
 use pidgin_core::{Egress, Outcome};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use common::{adapter_fixtures, context, read, registry};
 
@@ -56,5 +56,73 @@ fn a_partner_the_marking_does_not_name_gets_no_zmeta_event() {
         for r in zmeta::unit(a, &read(&format!("fixtures/{path}")), &context(), &reg, &egress, &target()) {
             assert!(matches!(r, Sent::Held { .. } | Sent::Quarantined { .. }), "{path}: {r:?}");
         }
+    }
+}
+
+/// Detections of each kind ZMeta holds, made from the conformance example, into ZMeta events,
+/// kept in `fixtures/zmeta/detections.jsonl`. The `zmeta` CI job runs ZMeta's own validator on
+/// that file, so the RF, acoustic and classification forms are checked by ZMeta before any feed
+/// that makes them exists.
+#[test]
+fn detections_become_zmeta_observations_and_classifications() {
+    let reg = registry();
+    let base: Value = serde_json::from_slice(&read("fixtures/conformance/valid/detection-observation.json")).unwrap();
+    let true_bearing =
+        json!({"azimuth_deg": 135.0, "reference": "true", "error": {"value_deg": 3.0, "metric": "1_sigma"}});
+    let cases = [
+        // A bearing relative to the array, no bandwidth: kept in features, and ZMeta's 0.
+        ("rf-relative-bearing-no-bandwidth", json!({})),
+        ("rf-true-bearing", json!({"detection": {"bearing": true_bearing, "signal": {"bandwidth_hz": 2.0e7}}})),
+        (
+            "acoustic-configured-sensor",
+            json!({"detection": {"modality": "acoustic", "bearing": null, "range": null,
+                   "signal": {"center_freq_hz": 187.5, "bandwidth_hz": null, "level": {"value_db": 45.0, "reference": "dBFS"}}}}),
+        ),
+        (
+            "eo-located",
+            json!({"space": {"datum": "WGS84", "position": {"lat_deg": 21.31, "lon_deg": -157.89},
+                             "altitude": {"value_m": 40.0, "reference": "HAE"}},
+                   "detection": {"modality": "eo", "bearing": null, "range": null, "signal": null}}),
+        ),
+        ("radar", json!({"detection": {"modality": "radar"}})),
+        ("rf-no-level", json!({"detection": {"signal": {"level": null}}})),
+    ];
+    let mut out = String::new();
+    for (n, (name, patch)) in cases.into_iter().enumerate() {
+        let mut v = base.clone();
+        merge(&mut v, &patch);
+        // One record ID per case, as ZMeta reads one event ID as one event.
+        v["record_id"] = json!(format!("01937f2a-5c3e-7a10-8b2c-3d4e5f6071a{n}"));
+        let env = pidgin_core::Envelope::from_value(&v, &reg).unwrap_or_else(|r| panic!("{name}: {r:?}"));
+        let line = match zmeta::event(&env, &target()) {
+            Ok(events) => {
+                let all = events.as_array().cloned().unwrap_or_else(|| vec![events.clone()]);
+                assert_eq!(all[0]["event"]["event_id"], json!(env.record_id), "{name}");
+                for e in &all[1..] {
+                    assert_eq!(e["lineage"]["based_on"], json!([env.record_id]), "{name}");
+                    assert_ne!(e["event"]["event_id"], json!(env.record_id), "{name}");
+                }
+                json!({"case": name, "events": all})
+            }
+            Err(r) => json!({"case": name, "refused": r}),
+        };
+        out.push_str(&format!("{line}\n"));
+    }
+    common::golden("fixtures/zmeta/detections.jsonl", out.as_bytes());
+}
+
+/// `patch` over `v`: objects merge, `null` deletes, anything else replaces.
+fn merge(v: &mut Value, patch: &Value) {
+    match (v, patch) {
+        (Value::Object(o), Value::Object(p)) => {
+            for (k, pv) in p {
+                if pv.is_null() {
+                    o.remove(k);
+                } else {
+                    merge(o.entry(k.clone()).or_insert(Value::Null), pv);
+                }
+            }
+        }
+        (v, p) => *v = p.clone(),
     }
 }

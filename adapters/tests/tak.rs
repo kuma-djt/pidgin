@@ -9,7 +9,8 @@ use pidgin_core::Egress;
 
 use common::{adapter_fixtures, context, read, registry};
 
-const TARGET: Target = Target { stale_after_s: 60, msl_geoid: None };
+const TARGET: Target =
+    Target { stale_after_s: 60, msl_geoid: None, detection_dimension: None, detection_range_m: None };
 
 #[test]
 fn every_record_ends_in_exactly_one_result_and_every_event_is_one_well_formed_event() {
@@ -128,4 +129,43 @@ fn an_msl_altitude_becomes_hae_only_with_a_declared_geoid() {
     assert_eq!(msl, attr(&undeclared, "altitude", "value_m"), "the MSL value is kept: {declared}");
     assert_eq!(attr(&declared, "point", "hae"), msl + Geoid::Egm96.height(lat, lon), "{declared}");
     assert!(declared.contains("reference='MSL' geoid='EGM96'/>"), "{declared}");
+}
+
+/// A detection is a marker only when the operator names its battle dimension, a wedge only
+/// on a true bearing with an error, and a circle only with a range, measured or declared.
+#[test]
+fn a_detection_is_drawn_only_from_what_the_record_and_the_operator_say() {
+    let reg = registry();
+    let base: serde_json::Value =
+        serde_json::from_slice(&read("fixtures/conformance/valid/detection-observation.json")).unwrap();
+    let event = |patch: serde_json::Value, target: Target| {
+        let mut v = base.clone();
+        for (k, p) in patch.as_object().unwrap() {
+            let (obj, key) = if k == "space" { (&mut v, k) } else { (&mut v["detection"], k) };
+            match p {
+                serde_json::Value::Null => drop(obj.as_object_mut().unwrap().remove(key)),
+                p => obj[key] = p.clone(),
+            }
+        }
+        tak::event(&pidgin_core::Envelope::from_value(&v, &reg).expect("valid"), target)
+    };
+    let declared = Target { detection_dimension: Some(tak::Dimension::Air), detection_range_m: Some(800), ..TARGET };
+    let located = serde_json::json!({"space": {"datum": "WGS84", "position": {"lat_deg": 21.31, "lon_deg": -157.89}}});
+    assert!(event(located.clone(), TARGET).is_err(), "a located detection needs a declared dimension");
+    assert!(event(located, declared).unwrap().contains("type='a-u-A'"));
+    // The example's bearing is relative to the sensor: a circle at its range, the bearing named.
+    let circle = event(serde_json::json!({}), TARGET).unwrap();
+    assert!(
+        circle.contains("type='u-d-c-c'")
+            && circle.contains("major='1500'")
+            && circle.contains("not_shown='/detection/bearing'")
+    );
+    let true_bearing =
+        serde_json::json!({"azimuth_deg": 10.0, "reference": "true", "error": {"value_deg": 2.0, "metric": "1_sigma"}});
+    let wedge = event(serde_json::json!({"bearing": true_bearing, "range": null}), declared).unwrap();
+    assert!(
+        wedge.contains("<sensor azimuth='10' fov='4' range='800'/>") && wedge.contains("length='declared'"),
+        "{wedge}"
+    );
+    assert!(event(serde_json::json!({"bearing": true_bearing, "range": null}), TARGET).is_err(), "no range to draw");
 }
