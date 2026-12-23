@@ -42,6 +42,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
+use pidgin_adapters::bits::hex;
 use pidgin_adapters::geoid::Geoid;
 use pidgin_adapters::tak::{self, Sent, Target};
 use pidgin_adapters::{Adapter, Context, by_id};
@@ -52,7 +53,7 @@ use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use serde_json::{Value, json};
 
 use flags::Flags;
-use live::{Listener, hex, units};
+use live::{Listener, units};
 
 const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
 const FLAGS: Flags =
