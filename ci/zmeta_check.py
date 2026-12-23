@@ -58,7 +58,7 @@ def check(a):
                 for line in f:
                     unit = json.loads(line)
                     recs = unit["records"]
-                    expected = outside(adapter, unit, clocks)
+                    expected = outside(adapter, unit, clocks, unit.get("received_at", ctx["received_at"]))
                     n = len(expected) if expected is not None else 1
                     c["in"] += n
                     whole = len(recs) == 1 and recs[0]["result"] == "quarantined"

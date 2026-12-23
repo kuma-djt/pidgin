@@ -25,7 +25,11 @@ dd() {
     --msl-geoid egm96 --peer-key pidgin-ci --time-units "$3" $(inputs "$1")
 }
 
-feeds="adsb ais cat062 cot klv mavlink meshcore"
+# OpenDroneID's own decoder reads every Remote ID pack (ci/tak_check.py decode_remoteid).
+ci/remoteid/fetch.sh "$work/opendroneid"
+export PIDGIN_ODID_READ="$work/opendroneid/read"
+
+feeds="adsb ais cat062 cot klv mavlink meshcore remoteid"
 for units in schema java rust; do
   for f in $feeds; do
     dd "$f" $ctx $units > "$work/sent-$units-$f.jsonl"
