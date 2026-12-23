@@ -6,7 +6,7 @@ format and the rules in adapters/fields/krakensdr.md, so it is a second reading,
 ci/zmeta_check.py also runs ZMeta's own Kraken adapter on every row.
 
 read(raw) gives one entry per line: a dict for a row, or None for a line that is not one, a
-blank line included (Pidgin must quarantine that line alone).
+blank line or one that is not UTF-8 included (Pidgin must quarantine that line alone).
 """
 
 import math
@@ -55,8 +55,15 @@ def row(line):
 
 
 def read(raw):
-    text = raw.decode("utf-8")
-    lines = text.splitlines(keepends=True)
+    # Rows are cut at each newline byte, so a row that is not UTF-8 is unreadable alone.
+    lines = raw.split(b"\n")
+    lines = [l + b"\n" for l in lines[:-1]] + ([lines[-1]] if lines[-1] else [])
     if not lines:
         raise ValueError("no rows")
-    return [row(l) for l in lines]
+    out = []
+    for l in lines:
+        try:
+            out.append(row(l.decode("utf-8")))
+        except UnicodeDecodeError:
+            out.append(None)
+    return out

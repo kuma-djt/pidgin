@@ -1,0 +1,198 @@
+{
+  "adapter": "krakensdr",
+  "input_sha256": "a5c2dc1ce1d6b4573da5b49c43571d2a37a3502d994b0e1f13289ff94de9afa2",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "068ee68351e61903ca35f8b5c33c792a58e14ad0caf5cf1a031b0d6dcafb5832",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-73e9-abec-07c4804afcc8",
+        "source": {
+          "system": "krakensdr",
+          "schema_hash": "sha256:a3ab098cc64a43a282dbcbdba91fbc43361c3bc0543f4b1b3aa0dae0cc7efe0e"
+        },
+        "mapping": {
+          "id": "krakensdr-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "krakensdr:ridge east:433920000",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "krakensdr",
+              "native_id": "433920000"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 950000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "detection": {
+          "modality": "rf",
+          "sensor": {
+            "id": "ridge east",
+            "position": {
+              "lat_deg": 30.25,
+              "lon_deg": -97.75
+            },
+            "position_source": {
+              "$unknown": true
+            },
+            "heading": {
+              "value_deg": 270.0,
+              "reference": "true"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 312.0,
+            "reference": "sensor"
+          },
+          "signal": {
+            "center_freq_hz": 433920000.0,
+            "level": {
+              "value_db": -51.3,
+              "reference": "relative"
+            }
+          }
+        },
+        "provenance": {
+          "originator": "krakensdr:ridge east",
+          "chain": [
+            {
+              "step": "decode:krakensdr",
+              "mapping_hash": "sha256:a4793d5a205fba5c56bac281ce89cbd06427a2708df81271d6d3dbc8c3319cfe"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "text/csv",
+          "raw_b64": "MTc5NzM3OTIwMDk1MCwgMzEyLjAsIDkuNjEsIC01MS4zLCA0MzM5MjAwMDAsIFVDQSwgMTAwLCByaWRnZSBlYXN0LCAzMC4yNSwgLTk3Ljc1LCAyNzAuMCwgMjcwLjAsIEdQUywgUiwgUiwgUiwgUiAK",
+          "extensions": {
+            "/0/antenna_arrangement": "UCA",
+            "/0/confidence": 9.61,
+            "/0/gps_heading": 270,
+            "/0/latency": 100
+          }
+        }
+      }
+    },
+    {
+      "outcome": "quarantined",
+      "input_sha256": "860d0afe9c7b12c813dd89c64014748ea4b5fef4535fb8705e4bb2f46354648a",
+      "raw_b64": "MTc5NzM3OTIwMDk1MCwgMTguNSwgMTQuMiwgLTQ0Ljc1LCA0NDYwMDYyNTAsIFVDQSwgMTAwLCByaWRnZSD/ZWFzdCwgMzAuMjUsIC05Ny43NSwgMjcwLjAsIDI3MC4wLCBHUFMsIFIsIFIsIFIsIFIgCg==",
+      "reasons": [
+        {
+          "path": "/1",
+          "code": "bad_format",
+          "detail": "invalid utf-8 sequence of 1 bytes from index 62"
+        }
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "input_sha256": "ff3a4b08de51e2b017906f90ca6c3c76bde6eecc3c8c5148ee349b289771766c",
+      "envelope": {
+        "spec_version": "0.3.0",
+        "record_id": "01a27c26-19dc-7705-a6f5-f9c499d796c5",
+        "source": {
+          "system": "krakensdr",
+          "schema_hash": "sha256:a3ab098cc64a43a282dbcbdba91fbc43361c3bc0543f4b1b3aa0dae0cc7efe0e"
+        },
+        "mapping": {
+          "id": "krakensdr-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "krakensdr:ridge east:462562500",
+          "kind": "observation",
+          "crosswalk": [
+            {
+              "system": "krakensdr",
+              "native_id": "462562500"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "s": 1797379200,
+            "ns": 950000000
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "detection": {
+          "modality": "rf",
+          "sensor": {
+            "id": "ridge east",
+            "position": {
+              "lat_deg": 30.25,
+              "lon_deg": -97.75
+            },
+            "position_source": {
+              "$unknown": true
+            },
+            "heading": {
+              "value_deg": 270.0,
+              "reference": "true"
+            }
+          },
+          "bearing": {
+            "azimuth_deg": 200.0,
+            "reference": "sensor"
+          },
+          "signal": {
+            "center_freq_hz": 462562500.0,
+            "level": {
+              "value_db": -100.0,
+              "reference": "relative"
+            }
+          }
+        },
+        "provenance": {
+          "originator": "krakensdr:ridge east",
+          "chain": [
+            {
+              "step": "decode:krakensdr",
+              "mapping_hash": "sha256:a4793d5a205fba5c56bac281ce89cbd06427a2708df81271d6d3dbc8c3319cfe"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "text/csv",
+          "raw_b64": "MTc5NzM3OTIwMDk1MCwgMjAwLjAsIDYuMDMsIC0xMDAuMCwgNDYyNTYyNTAwLCBVQ0EsIDEwMCwgcmlkZ2UgZWFzdCwgMzAuMjUsIC05Ny43NSwgMjcwLjAsIDI3MC4wLCBHUFMsIFIsIFIsIFIsIFIgCg==",
+          "extensions": {
+            "/2/antenna_arrangement": "UCA",
+            "/2/confidence": 6.03,
+            "/2/gps_heading": 270,
+            "/2/latency": 100
+          }
+        }
+      }
+    }
+  ]
+}

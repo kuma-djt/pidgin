@@ -190,24 +190,28 @@ const FIELDS: &[FieldRule] = &[
 struct Row<'a> {
     /// The line, with its newline.
     raw: &'a [u8],
-    columns: Vec<&'a str>,
+    /// Its columns, or why it is not text.
+    columns: Result<Vec<&'a str>, Reason>,
 }
 
-/// The rows of a document, or why the document cannot be read as rows at all.
+/// The rows of a document, or why the document cannot be read as rows at all. Rows are cut at
+/// each newline in the bytes, so a row that is not UTF-8 or not a row is quarantined alone.
 fn rows(src: &[u8]) -> Result<Vec<Row<'_>>, Vec<Reason>> {
-    let text = std::str::from_utf8(src).map_err(|e| vec![reason(ReasonCode::BadFormat, "", e.to_string())])?;
     let mut out = Vec::new();
-    let mut at = 0;
-    for line in text.split_inclusive('\n') {
-        let raw = &src[at..at + line.len()];
-        at += line.len();
-        // A blank line is a row of one empty column, quarantined alone like any row that is not one.
-        let body = line.strip_suffix('\n').unwrap_or(line);
-        // Columns are joined with ", " and the row ends with " \n".
-        let body = body.strip_suffix(' ').unwrap_or(body);
+    for raw in src.split_inclusive(|&b| b == b'\n') {
+        let path = format!("/{}", out.len());
         let columns =
-            body.split(',').enumerate().map(|(i, c)| if i == 0 { c } else { c.strip_prefix(' ').unwrap_or(c) });
-        out.push(Row { raw, columns: columns.collect() });
+            std::str::from_utf8(raw).map_err(|e| reason(ReasonCode::BadFormat, &path, e.to_string())).map(|line| {
+                // A blank line is a row of one empty column, quarantined alone like any row that is not one.
+                let body = line.strip_suffix('\n').unwrap_or(line);
+                // Columns are joined with ", " and the row ends with " \n".
+                let body = body.strip_suffix(' ').unwrap_or(body);
+                body.split(',')
+                    .enumerate()
+                    .map(|(i, c)| if i == 0 { c } else { c.strip_prefix(' ').unwrap_or(c) })
+                    .collect()
+            });
+        out.push(Row { raw, columns });
     }
     if out.is_empty() {
         return Err(vec![reason(ReasonCode::BadFormat, "", "no rows")]);
@@ -410,7 +414,7 @@ impl Adapter for Krakensdr {
         Ok(rows(src)?
             .into_iter()
             .enumerate()
-            .map(|(i, row)| match record(i, &row.columns) {
+            .map(|(i, row)| match row.columns.map_err(|r| vec![r]).and_then(|c| record(i, &c)) {
                 Ok(rec) => Decoded::Envelope(build::envelope(self, ctx, row.raw, i, rec)),
                 Err(reasons) => Decoded::Quarantined { raw: row.raw.to_vec(), reasons },
             })
@@ -428,7 +432,9 @@ impl Adapter for Krakensdr {
     fn source_fields(&self, src: &[u8]) -> Result<Vec<(String, String)>, Vec<Reason>> {
         let mut out = Vec::new();
         for (i, row) in rows(src)?.iter().enumerate() {
-            for (k, text) in row.columns.iter().take(COLUMNS.len()).enumerate() {
+            // A row that is not text has no fields; it is quarantined whole.
+            let Ok(columns) = &row.columns else { continue };
+            for (k, text) in columns.iter().take(COLUMNS.len()).enumerate() {
                 // Numbers compare by value, so 315 and 315.0 are the same bearing.
                 let value = match k {
                     5 | 7 | 12..=16 => (*text).to_owned(),
@@ -436,8 +442,8 @@ impl Adapter for Krakensdr {
                 };
                 out.push((format!("/{i}/{}", COLUMNS[k]), value));
             }
-            if row.columns.len() > COLUMNS.len() {
-                out.push((format!("/{i}/doa_spectrum"), row.columns[COLUMNS.len()..].join(", ")));
+            if columns.len() > COLUMNS.len() {
+                out.push((format!("/{i}/doa_spectrum"), columns[COLUMNS.len()..].join(", ")));
             }
         }
         Ok(out)
