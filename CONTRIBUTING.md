@@ -22,7 +22,7 @@ ci/prove_local.sh
 
 | Job | Fails when |
 |---|---|
-| test (Linux, Windows) | Formatting, a clippy warning, or any test fails. Tests include every fixture's expected outcome and every spec example. |
+| test (Linux, Windows) | Formatting, a clippy warning, or any test fails. `clippy.toml` refuses the platform's math functions (`sin`, `atan2`, `powi` and the rest), whose last digit differs between platforms. Tests include every fixture's expected outcome and every spec example. |
 | fuzz | Any input makes the core or an adapter panic, or a quarantine has no reason. |
 | double-run hash | Two runs of `pidgin-admit`, or of `pidgin-adapt` over an adapter's fixtures, produce different output hashes. |
 | pure Rust | A dependency compiles or links native code (outside the one TLS exception, rule 24a), or `core/Cargo.lock` names a crate missing from `ci/deps.allow`. |
