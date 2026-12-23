@@ -327,10 +327,15 @@ fn detection(
         }
         if let Tri::Present(e) = &b.error {
             features.insert("bearing_error_deg".into(), json!(e.value_deg));
+            features.insert("bearing_error_metric".into(), reference(&e.metric));
         }
     }
     if let Tri::Present(r) = &d.range {
         features.insert("range_m".into(), json!(r.value_m));
+        if let Tri::Present(e) = &r.error {
+            features.insert("range_error_m".into(), json!(e.value_m));
+            features.insert("range_error_metric".into(), reference(&e.metric));
+        }
     }
     let signal = match &d.signal {
         Tri::Present(s) => Some(s),
