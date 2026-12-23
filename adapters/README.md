@@ -45,6 +45,8 @@ pidgin-adapt --adapter <id> --registry <registry.json> --context <context.json> 
 
 One JSON line per input on stdout; a summary with the lossless count on stderr. The context file gives what the transport knows and the source unit does not: when this node received it, and the marking to apply ([../fixtures/adapters/context.json](../fixtures/adapters/context.json)). It may also carry `st0102`, the operator's reviewed table of how their registry scheme writes MISB ST 0102 values (`scheme`, `coding_method`, `classifying_countries`, and maps `levels`, `sci_shi`, `caveats`, `releasing`). A KLV packet that carries its own markings is released only when every marking item maps through the table and the result equals the marking applied at ingest: the table changes how a marking is spelled, never its level, and anything it cannot spell exactly is quarantined. Real tables are never committed; [tests/st0102.rs](tests/st0102.rs) uses the fictional scheme.
 
+The context may also carry `sensor_sites`: where each fixed sensor stands, for feeds that never say. It maps a record's `detection.sensor.id` to `{"lat_deg", "lon_deg", "altitude": {"value_m", "reference"}}`, WGS 84 decimal degrees, `altitude` optional and its `reference` one of `HAE`, `MSL`, `AGL`. The record says the position was `configured`. A sensor with no entry has no position; its records still go on.
+
 ### A live feed for a program on this node
 
 With `--listen` in place of the files, `pidgin-adapt` reads a live feed until stopped and prints the full record of each source unit as it arrives:
