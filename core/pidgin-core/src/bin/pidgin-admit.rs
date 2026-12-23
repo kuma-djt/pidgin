@@ -32,7 +32,7 @@ fn main() -> ExitCode {
         Ok(reg) => reg,
         Err(e) => return fail(e),
     };
-    let files = match inputs::read_all(paths) {
+    let files = match inputs::read_each(paths).and_then(Iterator::collect::<Result<Vec<_>, _>>) {
         Ok(f) => f,
         Err(e) => return fail(e),
     };

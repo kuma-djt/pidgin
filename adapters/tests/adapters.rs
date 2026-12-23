@@ -3,6 +3,10 @@
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io::{BufRead, BufReader};
+use std::net::UdpSocket;
+use std::process::{Command, Stdio};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -438,7 +442,7 @@ fn pidgin_adapt_output_matches_the_committed_answer_for_each_adapter() {
         let id = a.id();
         let dir = format!("fixtures/adapters/{id}/in");
         let args = ["--adapter", id, "--registry", "spec/v0/examples/registry.fictional.json"];
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"))
+        let out = Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"))
             .args(args)
             .args(["--context", "fixtures/adapters/context.json", &dir])
             .current_dir(repo_root())
@@ -450,4 +454,86 @@ fn pidgin_adapt_output_matches_the_committed_answer_for_each_adapter() {
             &[out.stdout, b"--- stderr ---\n".to_vec(), out.stderr].concat(),
         );
     }
+}
+
+/// A live feed prints the lines its units would print as files received at the same moment, byte
+/// for byte but for `input`, so a reader built on recorded files reads the live feed unchanged.
+/// Every MAVLink fixture goes in one datagram, SYSTEM_TIME before the positions it dates; the
+/// truncated frame is left out, as its length field would claim the next frame's bytes.
+#[test]
+fn a_live_unit_prints_the_line_it_would_print_from_a_file() {
+    let dir = std::env::temp_dir().join(format!("pidgin-adapt-live-{}", std::process::id()));
+    fs::create_dir_all(&dir).expect("mkdir");
+    for a in all() {
+        let id = a.id();
+        let mut paths: Vec<String> = adapter_fixtures()
+            .into_iter()
+            .filter(|(i, ..)| i == id)
+            .map(|(_, path, _)| format!("fixtures/{path}"))
+            .collect();
+        paths.sort();
+        if id == "mavlink" {
+            paths.retain(|p| !p.ends_with("truncated-frame.bin"));
+        } else {
+            paths.retain(|p| run(*a, &read(p), &context(), &registry()).accepted());
+            paths.truncate(1);
+        }
+        let adapt = |context: &str| {
+            let mut c = Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"));
+            c.args(["--adapter", id, "--registry", "spec/v0/examples/registry.fictional.json", "--context", context])
+                .current_dir(repo_root());
+            c
+        };
+
+        let mut live = adapt("fixtures/adapters/context.json")
+            .args(["--listen", "udp:127.0.0.1:0"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("runs");
+        let mut said = String::new();
+        BufReader::new(live.stderr.take().expect("piped")).read_line(&mut said).expect("stderr");
+        let to = said.trim().strip_prefix(&format!("{id}: listening on udp:")).expect("says where it listens");
+        let datagram: Vec<u8> = paths.iter().flat_map(|p| read(p)).collect();
+        UdpSocket::bind("127.0.0.1:0").and_then(|s| s.send_to(&datagram, to)).expect("sends");
+        let lines: Vec<String> = BufReader::new(live.stdout.take().expect("piped"))
+            .lines()
+            .take(paths.len())
+            .collect::<Result<_, _>>()
+            .expect("stdout");
+        live.kill().and_then(|()| live.wait()).expect("stops");
+
+        let report = |line: &str| line.split_once(",\"adapter\":").expect("a report").1.to_owned();
+        let live: Vec<String> = lines.iter().map(|l| report(l)).collect();
+        let at = lines
+            .iter()
+            .map(|l| serde_json::from_str::<Value>(l).expect("JSON"))
+            .find_map(|l| l.pointer("/outcomes/0/envelope/time/received_at").cloned())
+            .expect("an accepted record");
+        let mut ctx: Value = serde_json::from_slice(&read("fixtures/adapters/context.json")).expect("JSON");
+        assert_ne!(ctx["received_at"], at, "{id}: stamped on arrival, not from the context");
+        ctx["received_at"] = at;
+        let file = dir.join(format!("{id}.json"));
+        fs::write(&file, ctx.to_string()).expect("write");
+        let out = adapt(&file.to_string_lossy()).args(&paths).output().expect("runs");
+        let files: Vec<String> = String::from_utf8(out.stdout).expect("UTF-8").lines().map(report).collect();
+        assert_eq!(live, files, "{id}");
+    }
+    fs::remove_dir_all(&dir).expect("clean up");
+}
+
+/// Files are read one at a time, so a recording larger than a small node's memory still runs:
+/// the first file's line is out before the second, which is missing, is opened.
+#[test]
+fn pidgin_adapt_reads_one_file_at_a_time() {
+    let good = "fixtures/adapters/mavlink/in/v1-heading-west.bin";
+    let out = Command::new(env!("CARGO_BIN_EXE_pidgin-adapt"))
+        .args(["--adapter", "mavlink", "--registry", "spec/v0/examples/registry.fictional.json"])
+        .args(["--context", "fixtures/adapters/context.json", good, "missing.bin"])
+        .current_dir(repo_root())
+        .output()
+        .expect("runs");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).starts_with("cannot read missing.bin: "));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).lines().count(), 1);
 }

@@ -330,13 +330,17 @@ jobs:
           cp build/sitl/bin/arducopter Tools/autotest/default_params/copter.parm ../sitl/
       - name: Fly the SITL copter and keep every MAVLink frame
         run: python ci/mavlink/fly.py --sitl sitl/arducopter --defaults sitl/copter.parm --out "$RUNNER_TEMP/flight"
-      - name: Build pidgin-tak, pidgin-zmeta and pidgin-filter
+      - name: Build pidgin-tak, pidgin-zmeta, pidgin-filter and pidgin-adapt
         run: |
           cargo build --manifest-path core/Cargo.toml --locked --release --bin pidgin-tak --bin pidgin-zmeta \
-            --bin pidgin-filter
+            --bin pidgin-filter --bin pidgin-adapt
       - name: The SITL flight, broken on purpose, through pidgin-filter; pymavlink agrees on every frame
         run: |
           python ci/mavlink/filter_check.py --bin core/target/release/pidgin-filter --flight "$RUNNER_TEMP/flight" \
+            --registry spec/v0/examples/registry.fictional.json --context fixtures/adapters/context.json
+      - name: The SITL flight live through pidgin-adapt into a pipe; pymavlink and the envelope schema agree on every line
+        run: |
+          python ci/mavlink/live_check.py --bin core/target/release/pidgin-adapt --flight "$RUNNER_TEMP/flight" \
             --registry spec/v0/examples/registry.fictional.json --context fixtures/adapters/context.json
       - name: Start TAK Server
         run: ci/tak/serve.sh tak-server "$RUNNER_TEMP/takrun"
