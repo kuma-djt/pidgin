@@ -12,7 +12,7 @@ Pidgin only reads the radio. It sends the radio nothing, so it cannot change its
 - The antenna screwed on before the board gets power. A LoRa radio that transmits with no antenna can damage itself.
 - A USB-C cable that carries data, not only power.
 - Another MeshCore node to see on the map, with its location set or shared: a second radio with the phone app, or a repeater near you.
-- Pidgin with serial input: a release after v0.2.0, or build from source (`cd core`, then `cargo build --release`; the binaries land in `core/target/release/`).
+- Pidgin with serial input: v0.2.0 or later, or build from source (`cd core`, then `cargo build --release`; the binaries land in `core/target/release/`).
 
 ## 1. Flash the USB companion firmware
 
