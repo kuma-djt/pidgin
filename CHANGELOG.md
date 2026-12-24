@@ -2,8 +2,12 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
-## Unreleased
+## v0.3.0
 
+Third alpha, still a pre-release. What's new since v0.2.0 (21 December) is below. Not fit for operational use, and not yet run on a physical Raspberry Pi: read [docs/known-limits.md](docs/known-limits.md) first.
+
+- **A live feed of the full record: `pidgin-adapt --listen`.** `pidgin-adapt --listen udp:<host:port>` (or `serial:<port>` for a MeshCore radio) prints each message's full record as it arrives, one JSON line each, for a program on the same node to read from a pipe. The lines are the ones files give, but for the sender and the time received. Checked in CI on a fresh ArduPilot SITL flight. Records are printed whole, before any release decision, so keep them on the node. See [adapters/README.md](adapters/README.md#a-live-feed-for-a-program-on-this-node).
+- **`pidgin-adapt` dates MAVLink positions from the drone's own clock**, as the other programs already did, so those records now carry an observation time and their record IDs change. It also takes `--config`, and refuses an unknown or repeated flag instead of ignoring it.
 - **Each encoder writes its own system's ID.** Rebuilding a source message from a record that lists several systems' IDs could put another system's ID on the device: AIS, MAVLink, KLV, MeshCore, SAPIENT, CAT062 and CAT048 took the first in the list. Every adapter now finds its own, in any order, and refuses a record that lists none or two of them.
 - **Raw radar into TAK: ASTERIX CAT048.** The new `cat048` adapter reads one radar's own target reports: bearing, range, height, speed, identity and what the radar says the return is. Declare where the radar stands (`sensor_sites` in the context) and each target becomes a marker in TAK at its computed position, with its course and speed. Checked in CI against libasterix and GeographicLib, on written samples and a public capture of seven radars, and read back from the official TAK Server. ZMeta has no radar observation, so it is refused there with that reason. See [docs/known-limits.md](docs/known-limits.md#raw-radar-asterix-cat048).
 - **Live ASTERIX datagrams are cut into data blocks**, for `cat048` and `cat062`, so a radar that sends several categories in one datagram is read block by block.
