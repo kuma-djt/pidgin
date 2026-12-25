@@ -35,6 +35,7 @@ ci/prove_local.sh
 | outside checks pass without a TAK Server | `ci/prove_local.sh` fails: the TAK, ZMeta and Ditto checks over the committed inputs, with what `pidgin-tak` would send taken as read back. |
 | schemas | A committed document or a released envelope fails its published `spec/v0/*.schema.json`. |
 | PR gate | A claim in the PR body names no existing check, a review thread is unresolved, Codex's review hasn't finished, or the diff adds a shortcut. It also lists hard stops, which a maintainer merges by hand. See [docs/pr-gate.md](docs/pr-gate.md). |
+| changelog | `CHANGELOG.md` has no section for the version in `core/Cargo.toml`; or a PR adds, removes or changes a program's option, or a program, and adds no line above the newest version naming both (`ci/options_check.py`); or a program takes an option its usage text leaves out. |
 | conformance tests | A file under `fixtures/` has no manifest entry, an entry has no file, or an origin is neither `synthetic` nor a public https source with a license. A registry file holds a scheme not marked `fictional`. |
 
 ## Content rules

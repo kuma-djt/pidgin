@@ -1,0 +1,99 @@
+"""Changed options are in the changelog: a PR that changes what a program takes says so.
+
+A program is a file directly in a `src/bin/` folder. Its options are those its "usage: ..." text
+lists, each with the value it takes and whether it is optional, and any other the code names as
+a whole string ("--listen"). For each option the PR adds, removes or changes, a line the PR adds
+to the unreleased part of CHANGELOG.md must name both the program and the option; a program added
+or removed needs only its own name. Taking an unreleased option back out may instead remove its
+line. An option the code takes and the usage text leaves out fails too.
+
+  python3 ci/options_check.py BASE HEAD
+
+Standard library only; CI-only. Exit 1 when a line is missing.
+"""
+
+import re
+import subprocess
+import sys
+
+PROGRAM = re.compile(r"(?:^|/)src/bin/([^/]+)\.rs$")
+USAGE = re.compile(r'"usage: ([^"]*)"')
+# "[" when optional, the option, then its value: one word, or alternatives in parentheses.
+OPTION = re.compile(r"(\[?)(--[a-z][a-z0-9-]*)(?: (\([^()]*\)|[<\w][^\s\]]*))?")
+LITERAL = re.compile(r'"(--[a-z][a-z0-9-]*)"')
+
+
+def options(source):
+    """({option: (optional, value)} from the usage text, the options the code names)."""
+    source = source.split("#[cfg(test)]")[0]
+    usage = USAGE.search(source)
+    listed = {name: (bool(opt), value) for opt, name, value in OPTION.findall(usage[1] if usage else "")}
+    return listed, set(LITERAL.findall(source))
+
+
+def unlisted(programs):
+    """Options a program takes that its usage text leaves out."""
+    out = []
+    for program, source in sorted(programs.items()):
+        listed, named = options(source)
+        out += [f"{program} takes {name}, but its usage text does not list it" for name in sorted(named - set(listed))]
+    return out
+
+
+def changes(base, head):
+    """[(program, option or None, whether it is gone)] for everything that differs."""
+    out = [(p, None, p in base) for p in sorted(base.keys() ^ head.keys())]
+    for program in sorted(base.keys() & head.keys()):
+        (old, old_named), (new, new_named) = options(base[program]), options(head[program])
+        for name in sorted(old.keys() | old_named | new.keys() | new_named):
+            now = name in new or name in new_named
+            if old.get(name) != new.get(name) or (name in old or name in old_named) != now:
+                out.append((program, name, not now))
+    return out
+
+
+def unreleased(changelog, base_changelog):
+    """The entries above the newest version section that the base already has."""
+    released = set(re.findall(r"^## v.*$", base_changelog, re.M))
+    entries = set()
+    for entry in re.split(r"\n(?=- |#)", changelog):
+        if entry.split("\n")[0] in released:
+            break
+        entries.add(entry.strip())
+    return entries
+
+
+def missing(base, head, base_changelog, changelog):
+    """What changed with no changelog line, as messages."""
+    old, new = unreleased(base_changelog, base_changelog), unreleased(changelog, base_changelog)
+    out = []
+    for program, option, gone in changes(base, head):
+        words = [w for w in (program, option) if w]
+        lines = new - old | (old - new if gone else set())
+        if not any(all(re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", line) for w in words) for line in lines):
+            what = "is gone" if gone else "is new or changed"
+            out.append(f"{' '.join(words)} {what}, and no new changelog line names {' and '.join(words)}")
+    return out
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, encoding="utf-8", check=True).stdout
+
+
+def programs(commit):
+    paths = git("ls-tree", "-r", "--name-only", commit).splitlines()
+    return {m[1]: git("show", f"{commit}:{p}") for p in paths if (m := PROGRAM.search(p))}
+
+
+def main(base, head):
+    before, after = programs(base), programs(head)
+    problems = missing(before, after, git("show", f"{base}:CHANGELOG.md"), git("show", f"{head}:CHANGELOG.md"))
+    if problems:
+        problems.append("Add the line to CHANGELOG.md under '## Unreleased', above the newest version.")
+    problems += unlisted(after)
+    print("\n".join(problems) or f"{len(after)} programs, {len(changes(before, after))} option changes, all in the changelog")
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
