@@ -18,16 +18,19 @@ import sys
 
 PROGRAM = re.compile(r"(?:^|/)src/bin/([^/]+)\.rs$")
 USAGE = re.compile(r'"usage: ([^"]*)"')
-# "[" when optional, the option, then its value: one word, or alternatives in parentheses.
-OPTION = re.compile(r"(\[?)(--[a-z][a-z0-9-]*)(?: (\([^()]*\)|[<\w][^\s\]]*))?")
+# An option, then its value: one word, or alternatives in parentheses.
+OPTION = re.compile(r"(--[a-z][a-z0-9-]*)(?: (\([^()]*\)|[<\w][^\s\]]*))?")
 LITERAL = re.compile(r'"(--[a-z][a-z0-9-]*)"')
 
 
 def options(source):
     """({option: (optional, value)} from the usage text, the options the code names)."""
     source = source.split("#[cfg(test)]")[0]
-    usage = USAGE.search(source)
-    listed = {name: (bool(opt), value) for opt, name, value in OPTION.findall(usage[1] if usage else "")}
+    found = USAGE.search(source)
+    usage = found[1] if found else ""
+    # Optional when inside brackets, alone or in a group: "[--send <host:port> --key <pem>]".
+    listed = {m[1]: (usage.count("[", 0, m.start()) > usage.count("]", 0, m.start()), m[2])
+              for m in OPTION.finditer(usage)}
     return listed, set(LITERAL.findall(source))
 
 

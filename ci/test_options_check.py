@@ -56,6 +56,11 @@ class OptionsCheck(unittest.TestCase):
         ]:
             self.assertEqual(missing(program(usage), RELEASED), [problem], usage)
 
+    def test_every_option_in_a_bracketed_group_is_optional(self):
+        group = program("[--send <host:port> --key <pem>] <file>...")
+        out = program("[--send <host:port>] --key <pem> <file>...")
+        self.assertEqual(missing(out, RELEASED, base=group), ["pidgin-x --key is new or changed"])
+
     def test_taking_an_unreleased_option_back_out_may_remove_its_line(self):
         with_listen = program("--in <file> [--geoid egm96] [--listen <port>] <file>...")
         line = notes("- `pidgin-x --listen`.")
