@@ -516,15 +516,27 @@ jobs:
 
   changelog:
     # release.yml refuses a tag whose version has no changelog section; this finds that on the PR.
+    # A PR that changes a program's options needs a changelog line too. The job keeps its name
+    # because the ruleset requires it by that name.
     name: changelog names the crate version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
       - name: CHANGELOG.md has a section for the version in core/Cargo.toml
         working-directory: .
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -n 1)
           grep -qx "## v$version" CHANGELOG.md || { echo "CHANGELOG.md has no '## v$version'"; exit 1; }
+      - name: Test the options check
+        working-directory: .
+        run: python3 -m unittest ci/test_options_check.py
+      - name: Every option this PR changes has a changelog line
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        # A pull request's checkout is its merge into the base, whose first parent is the base.
+        run: python3 ci/options_check.py HEAD^1 HEAD
 
   pure-rust:
     name: dependencies are pure Rust

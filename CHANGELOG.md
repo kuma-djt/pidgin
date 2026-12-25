@@ -2,6 +2,10 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
+## Unreleased
+
+- **`pidgin-tak` lists its detection options.** The usage text it prints on a wrong command now has `--detection-dimension`, `--detection-range` and `--detection-fov`, which it has taken since v0.3.0.
+
 ## v0.3.0
 
 Third alpha, still a pre-release. What's new since v0.2.0 (21 December) is below. Not fit for operational use, and not yet run on a physical Raspberry Pi: read [docs/known-limits.md](docs/known-limits.md) first.
