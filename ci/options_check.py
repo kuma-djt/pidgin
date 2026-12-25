@@ -4,7 +4,7 @@ A program is a file directly in a `src/bin/` folder. Its options are those its "
 lists, each with the value it takes and whether it is optional, and any other the code names as
 a whole string ("--listen"). For each option the PR adds, removes or changes, a line the PR adds
 to the unreleased part of CHANGELOG.md must name both the program and the option; a program added
-or removed needs only its own name. The usage text and the code must also
+or removed needs only its own name, and so does any other change to the usage text. The usage text and the code must also
 name the same options.
 
   python3 ci/options_check.py BASE HEAD
@@ -19,18 +19,23 @@ import sys
 PROGRAM = re.compile(r"(?:^|/)src/bin/([^/]+)\.rs$")
 USAGE = re.compile(r'"usage: ([^"]*)"')
 # An option, then its value: one word, or alternatives in parentheses.
-OPTION = re.compile(r"(--[a-z][a-z0-9-]*)(?: (\([^()]*\)|[<\w][^\s\]]*))?")
+OPTION = re.compile(r"(--[a-z][a-z0-9-]*)(?: (\([^()]*\)|[<\w][^\s\])]*))?")
 LITERAL = re.compile(r'"(--[a-z][a-z0-9-]*)"')
+
+
+def usage(source):
+    found = USAGE.search(source)
+    return " ".join(found[1].split()) if found else ""
 
 
 def options(source):
     """({option: (optional, value)} from the usage text, the options the code names)."""
     source = source.split("#[cfg(test)]")[0]
-    found = USAGE.search(source)
-    usage = found[1] if found else ""
-    # Optional when inside brackets, alone or in a group: "[--send <host:port> --key <pem>]".
-    listed = {m[1]: (usage.count("[", 0, m.start()) > usage.count("]", 0, m.start()), m[2])
-              for m in OPTION.finditer(usage)}
+    listed = {}
+    for m in OPTION.finditer(usage(source)):
+        before = m.string[:m.start()]
+        # Optional inside any bracket: "[--send <host:port> --key <pem>]", "(<file>... | --listen <port>)".
+        listed[m[1]] = (len(re.findall(r"[\[(]", before)) > len(re.findall(r"[\])]", before)), m[2])
     return listed, set(LITERAL.findall(source))
 
 
@@ -49,10 +54,13 @@ def changes(base, head):
     out = [(p, None, p in base) for p in sorted(base.keys() ^ head.keys())]
     for program in sorted(base.keys() & head.keys()):
         (old, old_named), (new, new_named) = options(base[program]), options(head[program])
+        count = len(out)
         for name in sorted(old.keys() | old_named | new.keys() | new_named):
             now = name in new or name in new_named
             if old.get(name) != new.get(name) or (name in old or name in old_named) != now:
                 out.append((program, name, not now))
+        if len(out) == count and usage(base[program]) != usage(head[program]):
+            out.append((program, None, False))
     return out
 
 

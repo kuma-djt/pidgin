@@ -56,17 +56,26 @@ class OptionsCheck(unittest.TestCase):
         ]:
             self.assertEqual(missing(program(usage), RELEASED), [problem], usage)
 
-    def test_every_option_in_a_bracketed_group_is_optional(self):
+    def test_every_option_in_a_group_is_optional(self):
         group = program("[--send <host:port> --key <pem>] <file>...")
         out = program("[--send <host:port>] --key <pem> <file>...")
         self.assertEqual(missing(out, RELEASED, base=group), ["pidgin-x --key is new or changed"])
+
+        either = program("(<file>... | --listen (udp:<port> | serial:<port>))")
+        only = program("<file>... --listen (udp:<port> | serial:<port>)")
+        self.assertEqual(missing(only, RELEASED, base=either), ["pidgin-x --listen is new or changed"])
+
+    def test_a_usage_change_no_single_option_shows_needs_the_program_named(self):
+        for usage in ["--in <file> [--geoid egm96]", "--in <file> (--geoid egm96) <file>..."]:
+            self.assertEqual(missing(program(usage), RELEASED), ["pidgin-x is new or changed"], usage)
+        self.assertEqual(missing(program("--in <file> [--geoid egm96]"), notes("- `pidgin-x` takes no files.")), [])
 
     def test_removing_an_option_by_deleting_its_line_still_needs_a_line(self):
         self.assertEqual(missing(program("--in <file> <file>..."), RELEASED, base_changelog=notes("- `pidgin-x --geoid`.")),
                          ["pidgin-x --geoid is gone"])
 
     def test_the_same_options_need_no_line(self):
-        moved = program("[--geoid egm96] --in <file> (<file>... | -)") + '\n#[cfg(test)]\nlet t = "--bogus";'
+        moved = "// moved\n" + OLD.replace("--in <file> ", "--in <file>\n    ") + '\n#[cfg(test)]\nlet t = "--bogus";'
         self.assertEqual(missing(moved, RELEASED), [])
 
     def test_a_program_added_or_removed_needs_only_its_name(self):
