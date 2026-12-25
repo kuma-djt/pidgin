@@ -74,10 +74,13 @@ class OptionsCheck(unittest.TestCase):
             self.assertEqual(len(options_check.missing(base, head, RELEASED, RELEASED)), 1, what)
             self.assertEqual(options_check.missing(base, head, RELEASED, notes("- `pidgin-x`.")), [], what)
 
-    def test_an_option_the_usage_text_leaves_out_is_found(self):
+    def test_an_option_only_the_code_or_only_the_usage_text_names_is_found(self):
         hidden = program("--in <file>", "--in", "--fov")
-        self.assertEqual(options_check.unlisted({"pidgin-x": hidden}),
+        self.assertEqual(options_check.mismatched({"pidgin-x": hidden}),
                          ["pidgin-x takes --fov, but its usage text does not list it"])
+        stale = program("--in <file> [--fov <degrees>]", "--in")
+        self.assertEqual(options_check.mismatched({"pidgin-x": stale}),
+                         ["pidgin-x's usage text lists --fov, but its code does not take it"])
         self.assertIn("pidgin-x --fov is new or changed", missing(hidden, RELEASED))
 
     def test_every_program_here_has_a_usage_text_that_is_read(self):

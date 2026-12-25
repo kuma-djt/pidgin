@@ -4,8 +4,8 @@ A program is a file directly in a `src/bin/` folder. Its options are those its "
 lists, each with the value it takes and whether it is optional, and any other the code names as
 a whole string ("--listen"). For each option the PR adds, removes or changes, a line the PR adds
 to the unreleased part of CHANGELOG.md must name both the program and the option; a program added
-or removed needs only its own name. An option the code takes and the usage text leaves out fails
-too.
+or removed needs only its own name. The usage text and the code must also
+name the same options.
 
   python3 ci/options_check.py BASE HEAD
 
@@ -34,12 +34,13 @@ def options(source):
     return listed, set(LITERAL.findall(source))
 
 
-def unlisted(programs):
-    """Options a program takes that its usage text leaves out."""
+def mismatched(programs):
+    """Options only one of a program's code and its usage text names."""
     out = []
     for program, source in sorted(programs.items()):
         listed, named = options(source)
         out += [f"{program} takes {name}, but its usage text does not list it" for name in sorted(named - set(listed))]
+        out += [f"{program}'s usage text lists {name}, but its code does not take it" for name in sorted(set(listed) - named)]
     return out
 
 
@@ -92,7 +93,7 @@ def main(base, head):
     problems = missing(before, after, git("show", f"{base}:CHANGELOG.md"), git("show", f"{head}:CHANGELOG.md"))
     if problems:
         problems.append("Add the line to CHANGELOG.md under '## Unreleased', above the newest version.")
-    problems += unlisted(after)
+    problems += mismatched(after)
     print("\n".join(problems) or f"{len(after)} programs, {len(changes(before, after))} option changes, all in the changelog")
     sys.exit(1 if problems else 0)
 
