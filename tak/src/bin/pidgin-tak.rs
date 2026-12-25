@@ -55,7 +55,7 @@ use serde_json::{Value, json};
 use flags::Flags;
 use live::{Listener, units};
 
-const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
+const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--detection-dimension air|ground|sea-surface|subsurface|space] [--detection-range <metres>] [--detection-fov <degrees>] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
 const FLAGS: Flags =
     Flags { usage: USAGE, names: NAMES, files: &["--registry", "--context", "--ca", "--cert", "--key"] };
 const NAMES: &[&str] = &[
