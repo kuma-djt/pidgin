@@ -4,8 +4,8 @@ A program is a file directly in a `src/bin/` folder. Its options are those its "
 lists, each with the value it takes and whether it is optional, and any other the code names as
 a whole string ("--listen"). For each option the PR adds, removes or changes, a line the PR adds
 to the unreleased part of CHANGELOG.md must name both the program and the option; a program added
-or removed needs only its own name. Taking an unreleased option back out may instead remove its
-line. An option the code takes and the usage text leaves out fails too.
+or removed needs only its own name. An option the code takes and the usage text leaves out fails
+too.
 
   python3 ci/options_check.py BASE HEAD
 
@@ -68,11 +68,10 @@ def unreleased(changelog, base_changelog):
 
 def missing(base, head, base_changelog, changelog):
     """What changed with no changelog line, as messages."""
-    old, new = unreleased(base_changelog, base_changelog), unreleased(changelog, base_changelog)
+    lines = unreleased(changelog, base_changelog) - unreleased(base_changelog, base_changelog)
     out = []
     for program, option, gone in changes(base, head):
         words = [w for w in (program, option) if w]
-        lines = new - old | (old - new if gone else set())
         if not any(all(re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", line) for w in words) for line in lines):
             what = "is gone" if gone else "is new or changed"
             out.append(f"{' '.join(words)} {what}, and no new changelog line names {' and '.join(words)}")

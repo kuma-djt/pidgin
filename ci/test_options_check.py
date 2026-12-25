@@ -61,11 +61,9 @@ class OptionsCheck(unittest.TestCase):
         out = program("[--send <host:port>] --key <pem> <file>...")
         self.assertEqual(missing(out, RELEASED, base=group), ["pidgin-x --key is new or changed"])
 
-    def test_taking_an_unreleased_option_back_out_may_remove_its_line(self):
-        with_listen = program("--in <file> [--geoid egm96] [--listen <port>] <file>...")
-        line = notes("- `pidgin-x --listen`.")
-        self.assertEqual(missing(OLD, RELEASED, base=with_listen, base_changelog=line), [])
-        self.assertEqual(missing(OLD, line, base=with_listen, base_changelog=line), ["pidgin-x --listen is gone"])
+    def test_removing_an_option_by_deleting_its_line_still_needs_a_line(self):
+        self.assertEqual(missing(program("--in <file> <file>..."), RELEASED, base_changelog=notes("- `pidgin-x --geoid`.")),
+                         ["pidgin-x --geoid is gone"])
 
     def test_the_same_options_need_no_line(self):
         moved = program("[--geoid egm96] --in <file> (<file>... | -)") + '\n#[cfg(test)]\nlet t = "--bogus";'
