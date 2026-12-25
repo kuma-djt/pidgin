@@ -2,7 +2,7 @@
 
 CI builds and tests the ARM64 release on an ARM64 server, not on a Pi. These steps check a published release by hand on a real Raspberry Pi 5, from a blank SD card to a drone feed coming through. Part A takes about 30 minutes and needs nothing but the Pi. Parts B and C are optional and need a Windows PC, and a TAK Server for C.
 
-Written for v0.1.0 on a Pi 5 with 8 GB. Another 64-bit Pi works the same way; say which one you used.
+Written for v0.3.0 on a Pi 5 with 8 GB. Another 64-bit Pi works the same way; say which one you used.
 
 ## What you need
 
@@ -47,25 +47,25 @@ Log in again after the reboot. Raspberry Pi OS Lite already has curl, Python 3 a
 ```sh
 git clone https://github.com/kuma-djt/pidgin
 cd pidgin
-ci/release/pi_check.sh v0.1.0
+ci/release/pi_check.sh v0.3.0
 ```
 
 It takes a minute or two. [`ci/release/pi_check.sh`](../ci/release/pi_check.sh):
 
 1. Prints the board, CPU features, page size and OS.
-2. Downloads `pidgin-0.1.0-linux-arm64.tar.gz` from the release and checks it against the release's `SHA256SUMS`.
-3. Runs v0.1.0's own `ci/release/smoke.sh` on it, the same check CI runs on every platform: every binary over every fixture, then `pidgin-tak` sending over TLS with a client certificate to a stand-in TAK Server on the Pi, first from files and then live over UDP (1,500 MAVLink frames, every one accounted for).
-4. Compares the output hashes with [`ci/release/expected/v0.1.0.sha256`](../ci/release/expected/v0.1.0.sha256): the bytes the release's four CI platforms all produced.
+2. Downloads `pidgin-0.3.0-linux-arm64.tar.gz` from the release and checks it against the release's `SHA256SUMS`.
+3. Runs v0.3.0's own `ci/release/smoke.sh` on it, the same check CI runs on every platform: every binary over every fixture, then `pidgin-tak` sending over TLS with a client certificate to a stand-in TAK Server on the Pi, first from files and then live over UDP (1,500 MAVLink frames, every one accounted for).
+4. Compares the output hashes with [`ci/release/expected/v0.3.0.sha256`](../ci/release/expected/v0.3.0.sha256): the bytes the release's four CI platforms all produced.
 
 **A pass** ends with:
 
 ```
-PASS: v0.1.0 on aarch64 gives the same bytes as every CI platform and sends over TLS
+PASS: v0.3.0 on aarch64 gives the same bytes as every CI platform and sends over TLS
 ```
 
 and the lines just above it include `files: 4 sent, stand-in got 4 events` and `live: 1500 of 1500 units, 1200 sent; confirmed 1200 events`. Anything else stops with a `FAIL` line or an error, and the lines above it say where.
 
-Everything printed is also in `pi-check-v0.1.0/report.txt`.
+Everything printed is also in `pi-check-v0.3.0/report.txt`.
 
 ## Part B (optional): a simulated drone through the Pi
 
@@ -74,8 +74,8 @@ This feeds a real autopilot's MAVLink, ArduPilot running in Mission Planner's si
 1. On the Pi, start Pidgin in dry-run mode (it decodes and prints, and sends nothing):
 
    ```sh
-   cd ~/pidgin/pi-check-v0.1.0/pidgin-0.1.0-linux-arm64
-   ./pidgin-tak --config examples/mavlink-to-tak/dry-run.json | tee ~/pidgin/pi-check-v0.1.0/live.jsonl
+   cd ~/pidgin/pi-check-v0.3.0/pidgin-0.3.0-linux-arm64
+   ./pidgin-tak --config examples/mavlink-to-tak/dry-run.json | tee ~/pidgin/pi-check-v0.3.0/live.jsonl
    ```
 
 2. On Windows, install [Mission Planner](https://ardupilot.org/planner/docs/mission-planner-installation.html), open its **Simulation** tab, pick a multirotor and start it ([ArduPilot's guide](https://ardupilot.org/planner/docs/mission-planner-simulation.html)).
@@ -92,7 +92,7 @@ Stop it with Ctrl-C. Any `{"dropped": n}` line means the Pi fell behind the feed
 
 ## Part C (optional): the drone on ATAK
 
-Only with a TAK Server you can get a client certificate from. Follow [quickstart.md](quickstart.md) steps 3 and 4 inside `pi-check-v0.1.0/pidgin-0.1.0-linux-arm64`, keep Mission Planner forwarding as in Part B, and watch an ATAK or WinTAK client on that server.
+Only with a TAK Server you can get a client certificate from. Follow [quickstart.md](quickstart.md) steps 3 and 4 inside `pi-check-v0.3.0/pidgin-0.3.0-linux-arm64`, keep Mission Planner forwarding as in Part B, and watch an ATAK or WinTAK client on that server.
 
 **A pass:** an unknown air track named `mavlink:1` appears where Mission Planner shows the drone, moves with it, shows an altitude, and `pidgin-tak` prints `confirmed <n> events` about once a second.
 
@@ -101,7 +101,7 @@ Only with a TAK Server you can get a client certificate from. Follow [quickstart
 1. `report.txt`. From PowerShell on Windows:
 
    ```powershell
-   scp <username>@pidgin-pi.local:pidgin/pi-check-v0.1.0/report.txt .
+   scp <username>@pidgin-pi.local:pidgin/pi-check-v0.3.0/report.txt .
    ```
 
 2. From Part B, if you ran it: the `ps` line, how long it ran, any `dropped` lines, and `live.jsonl` (same `scp`, with `live.jsonl` in place of `report.txt`).
