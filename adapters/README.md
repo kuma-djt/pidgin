@@ -5,7 +5,7 @@
 | Adapter | Source unit | Public documentation | Field table |
 |---|---|---|---|
 | `adsb` | One readsb/tar1090 `aircraft.json` document; one envelope per aircraft | [readsb README-json.md](https://github.com/wiedehopf/readsb/blob/dev/README-json.md) | [fields/adsb.md](fields/adsb.md) |
-| `ais` | One AIVDM/AIVDO message (one or more NMEA sentences), ITU-R M.1371 types 1, 2, 3, 5, 18 | [ITU-R M.1371](https://www.itu.int/rec/R-REC-M.1371), [gpsd AIVDM/AIVDO](https://gpsd.gitlab.io/gpsd/AIVDM.html) | [fields/ais.md](fields/ais.md) |
+| `ais` | One AIVDM/AIVDO message (one or more NMEA sentences), ITU-R M.1371 types 1, 2, 3, 5, 18; a position takes the ship's name from the latest type 5 or type 24 part A message of the same MMSI earlier in the feed (`ais::Names`) | [ITU-R M.1371](https://www.itu.int/rec/R-REC-M.1371), [gpsd AIVDM/AIVDO](https://gpsd.gitlab.io/gpsd/AIVDM.html) | [fields/ais.md](fields/ais.md) |
 | `cat048` | One ASTERIX data block of Category 048 (target reports from one radar, its plots or its own tracks). Each record that reports a detection becomes an `observation` with a `detection` group: the radar (`cat048:<sac>/<sic>`), the bearing from true north, the slant range, and what the radar says the return is (birds, a wind turbine, a test target). With the radar's site declared in the context's `sensor_sites`, the target's position is computed on the WGS84 ellipsoid and named derived. Every item of edition 1.32 is read; RE and SP are carried as bytes | [EUROCONTROL ASTERIX Part 4, CAT048](https://www.eurocontrol.int/publication/cat048-eurocontrol-specification-surveillance-data-exchange-asterix-part4), edition 1.32; [ASTERIX Part 1](https://www.eurocontrol.int/publication/eurocontrol-specification-surveillance-data-exchange-part-i) | [fields/cat048.md](fields/cat048.md) |
 | `cat062` | One ASTERIX data block of Category 062 (system track data); one envelope per record | [EUROCONTROL ASTERIX Part 9, CAT062](https://www.eurocontrol.int/publication/cat062-eurocontrol-specification-surveillance-data-exchange-asterix-part-9-category-062), [ASTERIX Part 1](https://www.eurocontrol.int/publication/eurocontrol-specification-surveillance-data-exchange-part-i) | [fields/cat062.md](fields/cat062.md) |
 | `cot` | One Cursor-on-Target `<event>` document | [MITRE CoT guide](https://www.mitre.org/sites/default/files/pdf/09_4937.pdf), CoT base-event and track schemas as published in [ATAK-CIV](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV) | [fields/cot.md](fields/cot.md) |
@@ -68,11 +68,12 @@ pidgin-adapt --adapter mavlink --registry <registry.json> --context <context.jso
 
 ## Sending to TAK
 
-`pidgin_adapters::tak` takes every record of a source unit through ingest, the release engine (`pidgin_core::release`) and a CoT mapping, and ends each record in exactly one result: sent, quarantined, held (not releasable to the partner) or refused (CoT cannot carry it). `pidgin-tak` (in [../tak](../tak)) prints those results and, with `--send`, writes the events to a TAK Server over TLS with a client certificate, then waits for TAK's reply to a ping so nothing sent is lost on close. With `--listen udp:<host:port>` it reads a live feed instead of files: each MAVLink datagram is cut into frames, and each ASTERIX datagram into data blocks, by their length fields, each unit is stamped with the time it arrived, and its line carries that time and its bytes. `--config <file>` reads the flags from a JSON file ([../examples/mavlink-to-tak](../examples/mavlink-to-tak); walk-through in [../docs/quickstart.md](../docs/quickstart.md)).
+`pidgin_adapters::tak` takes every record of a source unit through ingest, the release engine (`pidgin_core::release`) and a CoT mapping, and ends each record in exactly one result: sent, quarantined, held (not releasable to the partner) or refused (CoT cannot carry it). `pidgin-tak` (in [../tak](../tak)) prints those results and, with `--send`, writes the events to a TAK Server over TLS with a client certificate, then waits for TAK's reply to a ping so nothing sent is lost on close. With `--listen udp:<host:port>` it reads a live feed instead of files: each MAVLink datagram is cut into frames, and each ASTERIX datagram into data blocks, by their length fields, AIS sentences are joined into messages, each unit is stamped with the time it arrived, and its line carries that time and its bytes. `--config <file>` reads the flags from a JSON file ([../examples/mavlink-to-tak](../examples/mavlink-to-tak); walk-through in [../docs/quickstart.md](../docs/quickstart.md)).
 
 | Envelope | CoT event |
 |---|---|
-| `identity.entity_id` | `uid` |
+| `identity.entity_id`, the ID the source broadcasts (`ais:<MMSI>`, `adsb:<ICAO address>`, `mavlink:<system ID>`) | `uid`, as a UUID made from it (below), and in full in `<__pidgin entity_id>` |
+| the source's name for the track: AIS ship name, ADS-B flight number, MeshCore node name | `<contact callsign>`; with no name, the broadcast ID |
 | source `adsb`, `cat062`, `klv`, `mavlink`, `remoteid` / `ais` / `meshcore` | `type` `a-u-A` / `a-u-S` / `a-u-G` (unknown affiliation; never guessed) |
 | source `cat062`, `mavlink` / `adsb`, `ais`, `klv`, `meshcore`, `remoteid` | `how` `m-f` (fused: a CAT062 system track and MAVLink's GLOBAL_POSITION_INT say so) / `h-g-i-g-o` (the source does not say how its position was fixed; TAK Server's own default). A CoT source keeps its own `how`; one with none gets `h-g-i-g-o`, named in `<__pidgin absent='/event/@how'>` |
 | `time.observed_at`, else `time.received_at` | `time`, `start` (observed_at named unknown in `<__pidgin>` when the second is used) |
@@ -98,6 +99,15 @@ A detection is drawn from what it knows, and from what the operator declares abo
 A wedge's length and width and a circle's radius are for display. `<__pidgin><display shape length_m length='measured\|declared' at='sensor'>` says where each came from. `pidgin-ditto` declares neither, so it refuses located detections and draws only what a measured range sizes.
 
 A CoT source goes back out as the same event it came in as (the `cot` encoder), with `<__pidgin>` added to its `<detail>`; a CoT source that already carries a `<__pidgin>` (an event Pidgin sent before) is refused, so an event never holds two provenance records. `ce` and `le` are 9999999 (unknown) for the other sources, which carry no error estimate. The `tak` CI job sends every adapter's fixtures and public examples to the official TAK Server and checks what a second client reads back against outside decoders ([../ci/tak_check.py](../ci/tak_check.py)). For MAVLink it first flies ArduPilot's SITL copter ([../ci/mavlink/fly.py](../ci/mavlink/fly.py)) and sends every frame of that flight: the GLOBAL_POSITION_INT frames reach TAK, the rest are quarantined, each with its message ID named. The same flight's positions go again as KLV, the metadata a video drone sends ([../ci/klv/from_mavlink.py](../ci/klv/from_mavlink.py)), checked against klvdata's decode. A MAVLink altitude is above mean sea level. Pidgin converts MSL to HAE only when the operator declares which geoid the feed's MSL is on: with `--msl-geoid egm96`, `hae` is the MSL altitude plus the EGM96 geoid height, read from GeographicLib's 15-minute grid ([geoid/README.md](geoid/README.md)), and the MSL value stays in `<__pidgin>`. Without it, `hae` is unknown. CI sends the flight with the geoid declared and checks every `hae` against GeographicLib's own `GeoidEval` reading the same grid, which it fetches from GeographicLib and compares with the committed file.
+
+The `uid` is a version 5 UUID (RFC 9562) of the entity ID in Pidgin's namespace, `fa27cf83-77bc-5aac-b7ce-0efdf4e006b2`, so the same ship or aircraft has the same `uid` from every Pidgin node, in every run, with nothing shared between them. Any language's UUID library makes it from the broadcast ID ([src/uid.rs](src/uid.rs)). In Python:
+
+```python
+uuid.uuid5(uuid.UUID("fa27cf83-77bc-5aac-b7ce-0efdf4e006b2"), "ais:999000001")
+# 52632077-4907-50ef-b320-42238ca86e4a
+```
+
+A CoT source keeps its own `uid` and callsign.
 
 ## Sending to ZMeta
 
@@ -144,7 +154,7 @@ Pidgin does not know the source's clock, so `timing_quality` is ZMeta's own degr
 | `time`, `start`, `stale` | `b`, `n`, `o`, in the declared `--time-units` (below); a time the unit cannot hold exactly is also kept in full in `r.__pidgin.exact_time` |
 | `point` `lat`, `lon`, `hae`, `ce`, `le` | `j`, `l`, `i`, `h`, `k` (9999999 stays unknown, as in CoT) |
 | `<detail>` children | `r`, read as `ditto_cot` reads them: attributes become a map of strings, text a string (or `_text` beside attributes), child elements nested maps |
-| `contact@callsign` | `e`, and `c` for a map item (the uid when there is none) |
+| `contact@callsign` | `e`, and `c` for a map item (the uid when a CoT source has none) |
 | `<__pidgin>` | `r.__pidgin`: record ID, source, the record's marking, field markings keyed by pointer, withheld fields, unknown and absent primitives, an altitude or course not in the event's reference, the markings exactly as the envelope holds them |
 | (the operator's `--peer-key`) | `a`; `_v` 2, `_c` 1, `_r` false, `source` `pidgin`, `f` true for a map item |
 

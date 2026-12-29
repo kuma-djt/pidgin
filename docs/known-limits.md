@@ -21,20 +21,28 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **One reader per pipe, and no replay.** A reader sees what arrives after it starts. Datagrams are dropped, and counted, when the reader falls behind, as in `pidgin-tak --listen` (above).
 - **Whole records, before release.** It prints every record whatever its marking, for use on this node only.
 
+## Ship names and flight numbers
+
+- **A ship is named once its name is heard.** AIS sends the name apart from the position, about every six minutes, so a ship shows as `ais:<MMSI>` until then. Names are kept in memory only, so a restart starts again.
+- **Names are what was broadcast.** Nothing checks a ship's name, a flight number or the MMSI and ICAO address they come with. Two ships can share a name; the `uid` tells them apart.
+- **`pidgin-filter` blocks class B names.** A class B ship sends its name in message 24, which is not a record, so the filter blocks it. A `pidgin-tak` behind the filter names class A ships only.
+- **One track per broadcast ID, in Pidgin only.** Another program that reads the same ship or aircraft into TAK makes its own `uid`, so both tracks show.
+- **Uids changed after v0.3.0.** They were the broadcast ID itself. A track v0.3.0 sent and the same track now are two tracks in TAK until the old one goes stale.
+
 ## Drone Remote ID
 
 - **Message packs only.** Pidgin reads an Open Drone ID message pack, which Bluetooth 5 Long Range and Wi-Fi Beacon or NAN broadcasts carry, already cut out of its radio frame. Bluetooth 4 sends one message at a time, so no ID travels with a position; those single messages are quarantined until Pidgin pairs messages from the same sender. Pidgin does not read Wi-Fi or Bluetooth frames itself.
 - **The time is dated from when the pack arrived.** Remote ID stamps a position in tenths of a second after the hour, not a full time. Pidgin takes the hour that puts it nearest the time the pack was received, so a pack heard more than half an hour after it was sent is dated an hour off. With no received time, the observation time is unknown.
 - **The operator's position is not read.** The System message (where the pilot stands, the operating area) and the Authentication, Self ID and Operator ID messages are carried as their bytes, not mapped, and the authentication is not checked: nothing proves a broadcast came from the drone it names.
 - **No real capture yet.** The fixtures come from OpenDroneID's own encoder, and CI checks Pidgin against OpenDroneID's own decoder; no pack heard from a real drone has been read.
-- **Unknown affiliation.** Every drone is `a-u-A` (unknown air), and its uid is `remoteid:<serial|caa|utm|session>:<ID>`; a drone that broadcasts a fresh session ID each flight shows as a new track each flight.
+- **Unknown affiliation.** Every drone is `a-u-A` (unknown air), named `remoteid:<serial|caa|utm|session>:<ID>`; a drone that broadcasts a fresh session ID each flight shows as a new track each flight.
 
 ## MeshCore
 
 - **Node advertisements only.** A MeshCore node shares its position in its advertisement, which it floods on its own schedule or when its owner sends one. Messages, channel traffic and telemetry are encrypted or carry no position, and are quarantined as not mapped.
 - **The position is what the node was told.** A repeater's position is typed in by its owner; a handheld's comes from its GPS only when location sharing is on. 0, 0 (no location set) and no location are sent as unknown, so TAK refuses them.
 - **The time is the node's own clock.** MeshCore's clock starts at 2024-05-15T10:52:31Z until a phone or GPS sets it, so a node never set reports a time in 2024; ATAK shows that event as stale.
-- **The name is the node's own.** The TAK callsign is whatever name the node's owner gave it, and two nodes can share a name; the event's `uid`, `meshcore:<public key>`, tells them apart. A name holding a control character is not sent as a callsign (XML cannot hold it) but stays in the record.
+- **The name is the node's own.** The TAK callsign is whatever name the node's owner gave it, and two nodes can share a name; the event's `uid` tells them apart, and `<__pidgin entity_id>` holds the node's public key. A name holding a control character is not sent as a callsign (XML cannot hold it) but stays in the record.
 - **A signature proves the key, not the person.** A position signed by a node's key came from whoever holds that key. Pidgin does not yet know which keys belong to whom; an allow list of keys is not built.
 - **One radio on USB serial, or packets over UDP.** `--listen serial:<port>` reads a radio running MeshCore's USB companion firmware ([docs/meshcore-radio.md](meshcore-radio.md)); `--listen udp:` takes one packet per datagram. No KISS modem, Bluetooth or Wi-Fi companion input.
 - **Only what the companion radio passes on.** The firmware hands the host a heard packet only when it fits its 176-byte serial frame with three bytes of signal data, so an advertisement over 173 bytes (one that has crossed many repeaters on wide path hashes) never reaches Pidgin.
