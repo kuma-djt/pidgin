@@ -38,6 +38,7 @@ pub mod sites;
 pub mod st0102;
 pub mod tak;
 pub mod time;
+pub mod uid;
 pub mod velocity;
 pub mod volanti;
 pub mod zmeta;

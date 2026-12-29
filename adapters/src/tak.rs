@@ -4,8 +4,11 @@
 //! sees the event as its source wrote it. Any other envelope becomes a new event built from
 //! its primitives alone, never from `payload.raw_b64`, so a field held at release cannot leak
 //! through the raw bytes; the one extension read is a track's name, as its callsign, from the
-//! released envelope (`CALLSIGNS`). Every event carries a `<__pidgin>` element in
-//! `<detail>`: the record ID, the source system, the record's marking, every field marking,
+//! released envelope ([`name`]). The event's `uid` is a UUID made from the entity ID
+//! ([`crate::uid`]), the same in every message about the same ship or aircraft; the entity ID
+//! itself (`ais:<mmsi>`) stays readable in `<__pidgin>`, and is the callsign of a track with no
+//! name, so a map never labels one with its UUID. Every event carries a `<__pidgin>` element in
+//! `<detail>`: the record ID, the entity ID, the source system, the record's marking, every field marking,
 //! the fields withheld at release, and what CoT cannot hold (an unknown speed, an altitude that
 //! is not HAE). Nothing is dropped without being named there. An MSL altitude becomes `hae` only
 //! when the operator declares the geoid the feed's MSL is on; the MSL value stays in
@@ -123,10 +126,24 @@ const TRACK_TYPES: &[(&str, &str, &str)] = &[
 /// `how` for a position whose source does not say how it was obtained.
 const UNKNOWN_HOW: &str = "h-g-i-g-o";
 
-/// The extension that holds the name a source gives its track, shown in TAK as the callsign
-/// (`<contact callsign>`): a MeshCore node's own name. Read from the released envelope, so a
-/// name held at release is not there to show.
-const CALLSIGNS: &[(&str, &str)] = &[("meshcore", "/app_data/name")];
+/// The name a track's source gives it, shown in TAK as the callsign (`<contact callsign>`): a
+/// MeshCore node's own name, a ship's AIS name, an aircraft's flight number or registration. Read
+/// from the released envelope, so a name held at release is not there to show. A name XML cannot
+/// hold stays in the record.
+fn name(env: &Envelope) -> Option<&str> {
+    let is_name: fn(&str) -> bool = match env.source.system.as_str() {
+        "meshcore" => |p| p == "/app_data/name",
+        "ais" => |p| p == "/ship/name",
+        // The one aircraft of the record; its index in the document is in the pointer.
+        "adsb" => |p| p.starts_with("/aircraft/") && p.ends_with("/flight"),
+        _ => return None,
+    };
+    let (_, name) = env.payload.extensions.iter().find(|(p, _)| is_name(p))?;
+    // readsb pads a flight number with spaces.
+    let name = name.as_str()?;
+    let name = if env.source.system == "adsb" { name.trim_end() } else { name };
+    Some(name).filter(|n| !n.is_empty() && xml_safe(n))
+}
 
 /// What became of one record of a source unit on its way to TAK.
 pub type Sent = crate::Sent<String>;
@@ -212,17 +229,7 @@ fn build_event(env: &Envelope, target: Target) -> Result<String, Reason> {
         })?;
     let (space, position) = target_point(env)?;
     let altitude = &space.altitude;
-    let mut detail = track(space);
-    let callsign = CALLSIGNS
-        .iter()
-        .find(|(s, _)| *s == env.source.system)
-        .and_then(|(_, p)| build::ext(env, p))
-        .and_then(Value::as_str)
-        // Such a name stays in the record.
-        .filter(|n| !n.is_empty() && xml_safe(n));
-    if let Some(name) = callsign {
-        detail.push_str(&format!("<contact callsign='{}'/>", escape(name)));
-    }
+    let detail = track(space);
     point_event(env, target, Point { cot_type, how, position, altitude, detail, pidgin: String::new() })
 }
 
@@ -413,7 +420,7 @@ fn point_event(env: &Envelope, target: Target, p: Point) -> Result<String, Reaso
         return Err(reason(
             ReasonCode::NotAllowedValue,
             "/identity/entity_id",
-            "a CoT uid; XML 1.0 cannot hold a control character, even escaped",
+            "named in the CoT event; XML 1.0 cannot hold a control character, even escaped",
         ));
     }
     // CoT's time is when the event was generated. When the source gave no full observation
@@ -457,13 +464,16 @@ fn point_event(env: &Envelope, target: Target, p: Point) -> Result<String, Reaso
         pidgin.push_str(&format!("<time time='{}' stale='{}'/>", full(observed)?, full(stale)?));
     }
     let observed = time(observed)?;
+    let id = &env.identity.entity_id;
     Ok(format!(
         "<event version='2.0' uid='{}' type='{cot_type}' how='{how}' time='{observed}' start='{observed}' stale='{}'>\
-         <point lat='{}' lon='{}' hae='{hae}' ce='{UNKNOWN}' le='{UNKNOWN}' /><detail>{detail}{}</detail></event>",
-        escape(&env.identity.entity_id),
+         <point lat='{}' lon='{}' hae='{hae}' ce='{UNKNOWN}' le='{UNKNOWN}' /><detail>{detail}\
+         <contact callsign='{}'/>{}</detail></event>",
+        crate::uid::uuid(id),
         time(stale)?,
         pos.lat_deg,
         pos.lon_deg,
+        escape(name(env).unwrap_or(id)),
         pidgin_element(env, target, &pidgin),
     ))
 }
@@ -476,7 +486,12 @@ pub(crate) fn fraction_digits(ns: u32) -> u32 {
 /// `<__pidgin>`: what a TAK reader needs to check provenance and releasability, and every
 /// primitive the event above could not hold.
 fn pidgin_element(env: &Envelope, target: Target, extra: &str) -> String {
-    let mut out = format!("<__pidgin record_id='{}' source='{}'", escape(&env.record_id), escape(&env.source.system));
+    let mut out = format!(
+        "<__pidgin record_id='{}' entity_id='{}' source='{}'",
+        escape(&env.record_id),
+        escape(&env.identity.entity_id),
+        escape(&env.source.system)
+    );
     if !env.withheld.is_empty() {
         out.push_str(&format!(" withheld='{}'", escape(&env.withheld.join(" "))));
     }

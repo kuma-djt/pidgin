@@ -37,7 +37,7 @@ from jsonschema import Draft7Validator
 from referencing import Registry, Resource
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tak_check import HOW, TAXONOMY, UNKNOWN, UNKNOWN_HOW, compare_detection, ms, outside  # noqa: E402
+from tak_check import HOW, TAXONOMY, UNKNOWN, UNKNOWN_HOW, compare_detection, ms, outside, shown_as  # noqa: E402
 
 # Units per second of (b, n and o), as each Ditto reference reads them.
 UNITS = {"schema": (1_000, 1_000), "java": (1_000, 1_000_000), "rust": (1_000_000, 1_000_000)}
@@ -114,8 +114,9 @@ def compare(where, adapter, exp, doc, ctx, units):
         if want is None or got is None or abs(got - want) > tol:
             out.append(f"D2 {where}: {name} in Ditto {got}, source {want} (tolerance {tol})")
 
-    if doc.get("_id") != exp["uid"] or doc.get("d") != exp["uid"]:
-        out.append(f"D2 {where}: _id {doc.get('_id')!r} and d {doc.get('d')!r} in Ditto, source uid {exp['uid']!r}")
+    uid, callsign = shown_as(adapter, exp)
+    if doc.get("_id") != uid or doc.get("d") != uid:
+        out.append(f"D2 {where}: _id {doc.get('_id')!r} and d {doc.get('d')!r} in Ditto, source uid {uid!r}")
     how, how_absent = exp.get("how", HOW.get(adapter, UNKNOWN_HOW)), exp.get("how_absent", False)
     if doc.get("p") != how or how_absent != ("/event/@how" in named("absent")):
         out.append(f"D2 {where}: how (p) in Ditto {doc.get('p')!r}, r.__pidgin absent {named('absent')}; "
@@ -165,8 +166,8 @@ def compare(where, adapter, exp, doc, ctx, units):
     allowed = sent | {"__pidgin", "track", "contact"} if adapter != "cot" else sent | {"__pidgin"}
     if adapter != "cot":
         got = (r.get("contact") or {}).get("callsign")
-        if got != exp["callsign"] or doc.get("e") != (exp["callsign"] or ""):
-            out.append(f"D2 {where}: callsign in Ditto {got!r} (e {doc.get('e')!r}), source name {exp['callsign']!r}")
+        if got != callsign or doc.get("e") != callsign:
+            out.append(f"D2 {where}: callsign in Ditto {got!r} (e {doc.get('e')!r}), source name {callsign!r}")
     if "detection" in exp:
         # A detection is drawn as in the CoT the document came from, so it is held to the same check.
         allowed |= {"remarks", "sensor", "shape"}
