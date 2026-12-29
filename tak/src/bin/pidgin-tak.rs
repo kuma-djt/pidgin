@@ -336,6 +336,27 @@ mod tests {
         assert_eq!(sentences.give_up(at(12)), vec![]);
         assert_eq!(sentences.give_up(at(13)), vec![one(7, "a", first)]);
         assert_eq!(sentences.give_up(at(99)), vec![]);
+        // On a busy feed the next datagram's arrival tells the time, not the clock.
+        let mut join = |s, bytes: &[u8]| sentences.join((at(s), "a".to_owned(), bytes.to_vec()));
+        assert_eq!(join(20, first), vec![]);
+        assert_eq!(join(26, last), vec![one(20, "a", first), one(26, "a", last)]);
+    }
+
+    /// A sender cannot make the feed hold more than it should: what AIS does not allow is passed
+    /// on at once, and past the most messages held the oldest is.
+    #[test]
+    fn ais_sentences_held_are_bounded() {
+        let at = Instant::new(1, 0).unwrap();
+        let mut sentences = Sentences::default();
+        let mut join = |bytes: &str| sentences.join((at, "a".to_owned(), bytes.into()));
+        for refused in ["!AIVDM,10,1,1,A,0,0*00\n".to_owned(), format!("!AIVDM,2,1,1,A,{},0*00\n", "0".repeat(300))] {
+            assert_eq!(join(&refused), vec![(at, "a".to_owned(), refused.clone().into())]);
+        }
+        let first = |id: usize| format!("!AIVDM,2,1,{id},A,0,0*00\n");
+        for id in 0..1024 {
+            assert_eq!(join(&first(id)), vec![]);
+        }
+        assert_eq!(join(&first(1024)), vec![(at, "a".to_owned(), first(0).into())]);
     }
 
     #[test]

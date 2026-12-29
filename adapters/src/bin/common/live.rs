@@ -91,9 +91,6 @@ impl Listener {
                 *reported = now;
             }
         }
-        if let Some(sentences) = &mut self.sentences {
-            self.ready.extend(sentences.give_up(now()?));
-        }
         if let Some(message) = self.ready.pop_front() {
             return Ok(Some(message));
         }
@@ -104,7 +101,13 @@ impl Listener {
                 self.ready.extend(sentences.join(datagram));
                 Ok(self.ready.pop_front())
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
+            // Only now is every sentence that has arrived read, so one still missing is late.
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if let Some(sentences) = &mut self.sentences {
+                    self.ready.extend(sentences.give_up(now()?));
+                }
+                Ok(self.ready.pop_front())
+            }
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(format!("listen {}: stopped", self.addr)),
         }
     }
@@ -132,10 +135,15 @@ impl Sentences {
     /// Seconds a message waits for its next sentence. A receiver hears a whole message within a
     /// tenth of a second.
     const WAIT_S: u64 = 5;
+    /// What a sender can make a small node hold: this many messages, of sentences this long. AIS
+    /// has at most 9 sentences to a message, of 82 characters each.
+    const MOST: usize = 1024;
+    const LONGEST: usize = 256;
 
-    /// The messages `datagram` completes, stamped with the time their last sentence arrived.
+    /// The messages `datagram` completes, stamped with the time their last sentence arrived, and
+    /// those whose next sentence had not come by the time it arrived.
     pub fn join(&mut self, (at, from, datagram): Arrived) -> Vec<Arrived> {
-        let mut out = Vec::new();
+        let mut out = self.give_up(at);
         for line in datagram.split_inclusive(|b| *b == b'\n') {
             let alone = (at, from.clone(), line.to_vec());
             let text = String::from_utf8_lossy(line);
@@ -146,7 +154,7 @@ impl Sentences {
                 }
                 _ => ("", 1, 0, "", ""),
             };
-            if total < 2 {
+            if !(2..=9).contains(&total) || line.len() > Self::LONGEST {
                 out.push(alone);
                 continue;
             }
@@ -170,6 +178,9 @@ impl Sentences {
                 started => {
                     out.extend(started.map(|p| p.arrived));
                     if number == 1 {
+                        if self.0.len() == Self::MOST {
+                            out.push(self.0.remove(0).arrived);
+                        }
                         self.0.push(Part { key, count: 1, arrived: alone });
                     } else {
                         out.push(alone);
