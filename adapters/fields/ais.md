@@ -21,7 +21,7 @@ Public sources:
 | `/sentences/*/checksum` | framing (rebuilt) | XOR of the characters between ! and *, two hex digits | `mismatch`: quarantined. A checksum that does not match quarantines the message |
 | `/sentences/*/end` | extensions | Line terminator after the sentence: CR LF or LF | `missing`: absent. Last line with no terminator; the extension is omitted |
 | `/padding` | framing (rebuilt) | Value of the fill bits after the message; senders should send zeros and the encoder writes zeros | `non-zero`: value. Carries no data; the round trip names it as a difference |
-| `/msg/type` | extensions | Message type: 1, 2, 3 (class A position), 5 (static and voyage), 18 (class B position) | `other`: quarantined. Other message types are not supported by this adapter |
+| `/msg/type` | extensions | Message type: 1, 2, 3 (class A position), 5 (static and voyage), 18 (class B position) | `24`: quarantined. Class B static data: part A is read for the ship's name before decoding (Names), never a record<br>`other`: quarantined. Other message types are not supported by this adapter |
 | `/msg/repeat` | extensions | Repeat indicator, 0 to 3 | none |
 | `/msg/mmsi` | `identity.native_id` | MMSI, 30 bits, written as a decimal string; entity ID is ais:<mmsi> | none |
 | `/msg/status` | extensions | Navigational status, 0 to 15 (types 1-3) | `15`: unknown. Not defined (default) |
@@ -62,3 +62,4 @@ Public sources:
 | `/msg/draught` | extensions | Maximum present static draught, 1/10 m (type 5) | `0`: unknown. Not available<br>`255`: value. 25.5 m or more |
 | `/msg/destination` | extensions | Destination, 20 six-bit characters, carried with its @ padding (type 5) | `@@@@@@@@@@@@@@@@@@@@`: unknown. Not available |
 | `/msg/dte` | extensions | Data terminal equipment ready: 0 ready, 1 not ready (type 5) | `1`: value. Not ready (default) |
+| `/ship/name` | extensions | Not in this message: the name in the latest type 5 or type 24 part A message from the same MMSI earlier in the feed, without its padding (types 1-3 and 18). TAK shows it as the callsign | `missing`: absent. No name heard from this MMSI yet, or its latest was not available |

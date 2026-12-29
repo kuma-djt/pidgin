@@ -4,13 +4,13 @@
   "outcomes": [
     {
       "outcome": "accepted",
-      "input_sha256": "526cd51b9b4b0f1de33161499d4bb2082a289d17de06969833c65ba28e65c55f",
+      "input_sha256": "77708e851241df285a4bee7a5179579f0b1b9e2c9561c3ff31336fe63c09e2f3",
       "envelope": {
         "spec_version": "0.2.0",
-        "record_id": "01a27c26-19dc-70d4-b038-760e9a3127ea",
+        "record_id": "01a27c26-19dc-77df-9d72-a75d1d126a04",
         "source": {
           "system": "ais",
-          "schema_hash": "sha256:6d8cbf19394802468f49667407c1dcc3b216b87823a3a35fd0b14660e06c9d52"
+          "schema_hash": "sha256:ae85dae72ab6a6ec313d7322a3a0b63583c4ac0664222d86f1df0f7ecd372d6b"
         },
         "mapping": {
           "id": "ais-to-pidgin",
@@ -54,7 +54,7 @@
           "chain": [
             {
               "step": "decode:ais",
-              "mapping_hash": "sha256:8b2284669841aa8bebc13f6c12287b8c746d1782a33e6b7a477f18347a2edc73"
+              "mapping_hash": "sha256:e89f2eb2c16d1f858ec4a4d4e50922ed98d9b5d5d01623848b11fbaf7b86ad70"
             }
           ]
         },

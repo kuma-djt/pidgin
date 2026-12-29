@@ -10,7 +10,7 @@
         {
           "path": "/msg/type",
           "code": "not_allowed_value",
-          "detail": "message type 4 is not supported (1, 2, 3, 5, 18)"
+          "detail": "message type 4 is no record: only 1, 2, 3, 5 and 18 are (24 is read for the ship's name)"
         }
       ]
     }
