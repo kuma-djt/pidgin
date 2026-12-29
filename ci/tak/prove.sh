@@ -5,8 +5,8 @@
 #   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir> <geoid dir>
 #   ci/tak/prove.sh --dry <pidgin-tak binary> <work dir>
 #
-# --dry needs no TAK Server: the same feeds, flags and check over the committed inputs only, with
-# the events pidgin-tak would send taken as read back. It finds a wrong value or an event an
+# --dry needs no TAK Server: the same feeds, flags and check over the committed inputs only (and a
+# live AIS feed of them over UDP), with the events pidgin-tak would send taken as read back. It finds a wrong value or an event an
 # outside decoder refuses, but not what TAK Server itself loses or changes (ci/prove_local.sh).
 #
 # The flight dir holds one MAVLink frame per file from a fresh ArduPilot SITL flight
@@ -139,7 +139,31 @@ check() {
     --held $(for f in $feeds; do echo "$f=$work/held-$f.jsonl"; done)
 }
 if [ -n "$dry" ]; then
-  check
+  # Live AIS, one sentence to a datagram as receivers send it: each message comes out whole, and
+  # tak_check reads the ships' names from what came out.
+  "$bin" --adapter ais --registry $reg --context $ctx --partner RUR --scheme RURITANIA --stale-after 60 \
+    --listen udp:127.0.0.1:14551 > "$work/live-ais.jsonl" 2> "$work/live-ais.log" &
+  pid=$!
+  for _ in $(seq 50); do grep -q listening "$work/live-ais.log" && break; sleep 0.2; done
+  python3 - "$work/live-ais.jsonl" fixtures/adapters/ais/in/type*.nmea <<'PY'
+import json, socket, sys, time
+messages = [open(f, "rb").read() for f in sys.argv[2:]]
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+for sentence in b"".join(messages).splitlines(True):
+    sock.sendto(sentence, ("127.0.0.1", 14551))
+    time.sleep(0.001)
+for _ in range(50):
+    time.sleep(0.2)
+    units = open(sys.argv[1]).read().splitlines()
+    if len(units) >= len(messages):
+        break
+print(f"live ais: {len(messages)} messages in, {len(units)} units out")
+if [json.loads(u)["hex"] for u in units] != [m.hex() for m in messages]:
+    sys.exit("live ais: the units out are not the messages sent, in order")
+PY
+  kill $pid
+  settle live-ais "$work/live-ais.jsonl"
+  check "ais=$work/live-ais.jsonl"
   exit
 fi
 
