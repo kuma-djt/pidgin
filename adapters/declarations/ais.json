@@ -8,7 +8,7 @@
       "title": "ITU-R M.1371-5, Technical characteristics for an automatic identification system",
       "url": "https://www.itu.int/rec/R-REC-M.1371"
     },
-    "schema_hash": "sha256:6d8cbf19394802468f49667407c1dcc3b216b87823a3a35fd0b14660e06c9d52"
+    "schema_hash": "sha256:ae85dae72ab6a6ec313d7322a3a0b63583c4ac0664222d86f1df0f7ecd372d6b"
   },
   "target": {"spec_version": "0.2.0"},
   "default_marking": {"scheme": "RURITANIA", "level": "OPEN", "rel_to": ["RUR"]},
@@ -112,6 +112,7 @@
     "/msg/minute",
     "/msg/draught",
     "/msg/destination",
-    "/msg/dte"
+    "/msg/dte",
+    "/ship/name"
   ]
 }

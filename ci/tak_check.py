@@ -20,7 +20,9 @@ arrived (`received_at`); the check decodes those bytes and uses that time.
 The check fails (exit 1) unless, for every feed:
   C1 nothing disappears: records in (by the outside decoder) = sent + quarantined + held +
      refused, and every record sent is relayed by TAK exactly once;
-  C2 TAK shows what the source said: identity, how the position was obtained (HOW), callsign, position, altitude, course, speed and time match
+  C2 TAK shows what the source said: identity (the uid is the UUID Python's uuid5 makes of the
+     ID the source broadcasts, which <__pidgin> names; the callsign is the source's name for the
+     track, or that ID), how the position was obtained (HOW), callsign, position, altitude, course, speed and time match
      the outside decode within the field's resolution, and what the source did not know or did
      not send, or gave against another reference, is named in <__pidgin>, never shown as a
      value. An MSL altitude, sent with the EGM96 geoid declared, keeps its MSL value in
@@ -43,6 +45,7 @@ import subprocess
 import sys
 import time
 import unicodedata
+import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -62,6 +65,8 @@ import read as meshcore  # noqa: E402  (ci/meshcore/read.py)
 UNKNOWN = 9999999.0
 KNOT = 1852 / 3600
 FOOT = 0.3048
+# The namespace of a track's uid: uuid5(NAMESPACE, broadcast ID), made by Python's uuid here.
+NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/kuma-djt/pidgin")
 # Detail elements a TAK Server adds to what it relays.
 SERVER_DETAIL = {"_flow-tags_"}
 # How each source's position was obtained, as its own spec says, in MITRE CoTtypes.xml codes. A
@@ -112,16 +117,22 @@ def expect(lat, lon, pos_tol, uid, hae=None, alt_state="absent", alt_tol=0.0, co
                 course=course, speed=speed, tol=tol, time_ms=time_ms, observed=observed, callsign=callsign)
 
 
-def decode_ais(raw):
+def decode_ais(raw, names):
+    # `names` is each ship's name so far in the run, by MMSI: the latest type 5 or type 24 part A
+    # message says it, a blank one clears it. Type 24 is only read for that, never a record.
     lines = [l for l in raw.decode("ascii").splitlines() if l.strip()]
     msg = ais_decode(*lines, error_if_checksum_invalid=True).asdict()
+    if msg["msg_type"] == 5 or (msg["msg_type"], msg.get("partno")) == (24, 0):
+        names[msg["mmsi"]] = msg["shipname"]
+    if msg["msg_type"] == 24:
+        return None
     lat, lon = msg.get("lat"), msg.get("lon")
     speed = msg.get("speed")
     course = msg.get("course")
     return [expect(lat, lon, 1 / 600000, f"ais:{msg['mmsi']}",
                    course=None if course in (None, 360.0) else course,
                    speed=None if speed in (None, 102.3, 102.2) else speed * KNOT,
-                   tol=0.05 * KNOT, observed="unknown")]
+                   tol=0.05 * KNOT, observed="unknown", callsign=names.get(msg["mmsi"]) or None)]
 
 
 def decode_adsb(raw):
@@ -146,6 +157,7 @@ def decode_adsb(raw):
             speed=float(a["gs"]) * KNOT if number(a.get("gs")) else None,
             time_ms=time_ms,
             observed="present" if time_ms is not None else "unknown",
+            callsign=(a.get("flight") or "").rstrip() or None,
         ))
     return out
 
@@ -497,20 +509,22 @@ def decode_volanti(raw, sites):
     return at_site(f"volanti:N-{p['device_id']:04X}", [(VOLANTI_TIERS[p["tier"] - 1], None)], sites)
 
 
-DECODERS = {"ais": decode_ais, "adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
+DECODERS = {"adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
             "meshcore": decode_meshcore, "krakensdr": decode_krakensdr}
 
 
 def outside(adapter, unit, clocks, received_at, sites={}):
     """The unit's own bytes: from its file, or for a live feed (`--listen`) from its line.
     `clocks` is the MAVLink senders' clocks so far in the same run, read in line order (SAPIENT's
-    node state is kept beside them); `received_at` is when the unit arrived, which dates a Remote
+    node state and AIS ships' names are kept the same way); `received_at` is when the unit arrived, which dates a Remote
     ID timestamp; `sites` is the context's sensor_sites, where the operator says each radar or
     acoustic sensor is."""
     if adapter == "mavlink":
         decode = lambda raw: decode_mavlink(raw, clocks)
     elif adapter == "sapient":
         decode = lambda raw: decode_sapient(raw, clocks)
+    elif adapter == "ais":
+        decode = lambda raw: decode_ais(raw, clocks)
     elif adapter == "cat048":
         decode = lambda raw: decode_cat048(raw, sites)
     elif adapter in ("batear", "batear-wired"):
@@ -538,6 +552,13 @@ def geoid_height(lat, lon, geoid_dir):
     out = subprocess.run(["GeoidEval", "-d", geoid_dir, "-n", "egm96-15", "-l"], input=f"{lat!r} {lon!r}\n",
                          capture_output=True, text=True, check=True).stdout
     return float(out.split()[0])
+
+
+def shown_as(adapter, exp):
+    """The uid and callsign of the source's record at TAK. A CoT event keeps its own."""
+    if adapter == "cot":
+        return exp["uid"], exp["callsign"]
+    return str(uuid.uuid5(NAMESPACE, exp["uid"])), exp["callsign"] or exp["uid"]
 
 
 def ms(t):
@@ -632,8 +653,10 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
             out.append(f"C2 {where}: {name} at TAK {got}, source {want} (tolerance {tol})")
 
     names = lambda attr: (tag.get(attr) or "").split()
-    if ev.uid != exp["uid"]:
-        out.append(f"C2 {where}: uid at TAK {ev.uid!r}, source {exp['uid']!r}")
+    uid, callsign = shown_as(adapter, exp)
+    entity = f"cot:{uid}" if adapter == "cot" else exp["uid"]
+    if ev.uid != uid or tag.get("entity_id") != entity:
+        out.append(f"C2 {where}: uid at TAK {ev.uid!r} and entity_id {tag.get('entity_id')!r}, source {uid!r} and {entity!r}")
     how, how_absent = exp.get("how", HOW.get(adapter, UNKNOWN_HOW)), exp.get("how_absent", False)
     if ev.how != how or how_absent != ("/event/@how" in names("absent")):
         out.append(f"C2 {where}: how at TAK {ev.how!r}, <__pidgin> absent {names('absent')}; "
@@ -699,8 +722,8 @@ def compare(where, adapter, exp, relayed, marking, ctx, geoid_dir):
     if adapter != "cot":
         contact = xml.find("detail/contact")
         got = None if contact is None else contact.get("callsign")
-        if got != exp["callsign"]:
-            out.append(f"C2 {where}: callsign at TAK {got!r}, source name {exp['callsign']!r}")
+        if got != callsign:
+            out.append(f"C2 {where}: callsign at TAK {got!r}, source name {callsign!r}")
     if "detection" in exp:
         out += compare_detection(where, TAXONOMY[adapter], exp, ev, tag, xml)
     allowed = SERVER_DETAIL | {"__pidgin"} | (set(exp["detail"]) if adapter == "cot" else {"track", "contact"})

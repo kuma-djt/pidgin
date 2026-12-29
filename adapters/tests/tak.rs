@@ -4,7 +4,7 @@ mod common;
 
 use pidgin_adapters::geoid::Geoid;
 use pidgin_adapters::tak::{self, Sent, Target};
-use pidgin_adapters::{Adapter, by_id, run};
+use pidgin_adapters::{Adapter, Context, by_id, run};
 use pidgin_core::Egress;
 
 use common::{adapter_fixtures, context, read, registry};
@@ -42,6 +42,77 @@ fn every_record_ends_in_exactly_one_result_and_every_event_is_one_well_formed_ev
         }
     }
     assert!(sent > 0, "no fixture reached TAK");
+}
+
+/// A ship keeps one UUID and shows its MMSI until its static message is heard, then its name; one
+/// whose name is sent blank shows its MMSI again. Class B ships send the name in message 24.
+#[test]
+fn a_ship_is_named_by_its_latest_static_message_and_keeps_its_uid() {
+    let reg = registry();
+    let egress = Egress::new("RUR", "RURITANIA", &reg).expect("fixture partner is valid");
+    let ais = by_id("ais").expect("adapter");
+    let unit = |file: &str| read(&format!("fixtures/adapters/ais/in/{file}.nmea"));
+    for (named, position, mmsi, uid, name) in [
+        (
+            "type5-static-two-fragments",
+            "type5-then-type1-named",
+            "999000002",
+            "2b4fea92-267e-5e18-a410-debedd7c2546",
+            "SYNTHETIC TWO",
+        ),
+        (
+            "type24-part-a-class-b-name",
+            "type24-then-type18-named",
+            "999000011",
+            "7fac3938-cc40-5908-a600-d70590c40ea9",
+            "SYNTHETIC B",
+        ),
+    ] {
+        let mut ctx = context();
+        let shown = |ctx: &Context, callsign: &str| {
+            let Sent::Sent { event, .. } = tak::unit(ais, &unit(position), ctx, &reg, &egress, TARGET).remove(0) else {
+                panic!("{position} is not sent");
+            };
+            for part in [
+                format!(" uid='{uid}'"),
+                format!(" entity_id='ais:{mmsi}'"),
+                format!("<contact callsign='{callsign}'/>"),
+            ] {
+                assert!(event.contains(&part), "{part} in {event}");
+            }
+        };
+        shown(&ctx, &format!("ais:{mmsi}"));
+        ctx.read(&unit(named));
+        shown(&ctx, name);
+        // Another ship's static message, and a class B ship's part B, say nothing of the name.
+        ctx.read(&unit("type5-not-available"));
+        ctx.read(&unit("type24-part-b"));
+        shown(&ctx, name);
+    }
+}
+
+/// An aircraft's flight number is its callsign without readsb's padding; a blank one is no name.
+#[test]
+fn an_aircraft_is_named_by_its_flight_number() {
+    let reg = registry();
+    let egress = Egress::new("RUR", "RURITANIA", &reg).expect("fixture partner is valid");
+    let callsigns = |flight: &str| -> String {
+        let doc = format!(
+            r#"{{"now":1797379200.5,"messages":1,"aircraft":[{{"hex":"a1b2c3"{flight},"lat":47.1,"lon":19.6,"seen_pos":0.5}}]}}"#
+        );
+        let adsb = by_id("adsb").expect("adapter");
+        match tak::unit(adsb, doc.as_bytes(), &context(), &reg, &egress, TARGET).remove(0) {
+            Sent::Sent { event, .. } => {
+                let (_, rest) = event.split_once("<contact callsign='").expect("a callsign");
+                rest.split_once('\'').expect("closed").0.to_owned()
+            }
+            other => panic!("{flight}: {other:?}"),
+        }
+    };
+    assert_eq!(callsigns(r#","flight":"RUR123  ""#), "RUR123");
+    for none in ["", r#","flight":"        ""#, r#","flight":null"#] {
+        assert_eq!(callsigns(none), "adsb:a1b2c3", "{none}");
+    }
 }
 
 #[test]
@@ -230,7 +301,12 @@ fn a_radar_target_needs_a_detection_and_a_declared_site() {
         }
     };
     let event = unit("track-moving").expect("sent");
-    for part in ["uid='cat048:250/48/77'", "<track course='", "<position derived='range_bearing_to_position'/>"] {
+    for part in [
+        "entity_id='cat048:250/48/77'",
+        "<contact callsign='cat048:250/48/77'/>",
+        "<track course='",
+        "<position derived='range_bearing_to_position'/>",
+    ] {
         assert!(event.contains(part), "{part} in {event}");
     }
     assert_eq!(unit("track-end"), Err("/identity/kind".into()));

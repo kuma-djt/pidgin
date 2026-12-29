@@ -1,7 +1,8 @@
 //! A live feed for the CLIs, over UDP or from a MeshCore companion radio on a serial port: units
 //! taken off the feed on a thread of their own, stamped with the time they arrived, and (for
-//! UDP) cut into source units.
+//! UDP) cut into source units, or for AIS put together from its sentences.
 
+use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::net::UdpSocket;
@@ -21,7 +22,8 @@ use serde_json::json;
 pub const BACKLOG: usize = 1024;
 
 /// A datagram (or a packet off a serial port): when it arrived, where from, its bytes.
-pub type Datagram = Result<(Instant, String, Vec<u8>), String>;
+pub type Datagram = Result<Arrived, String>;
+type Arrived = (Instant, String, Vec<u8>);
 
 /// A bound feed.
 pub struct Listener {
@@ -30,6 +32,9 @@ pub struct Listener {
     dropped: Arc<AtomicU64>,
     skipped: Arc<AtomicU64>,
     reported: [u64; 2],
+    /// AIS only: sentences waiting for the rest of their message.
+    sentences: Option<Sentences>,
+    ready: VecDeque<Arrived>,
 }
 
 impl Listener {
@@ -62,14 +67,16 @@ impl Listener {
             return Err("--listen takes udp:<host:port> or serial:<port>".into());
         };
         eprintln!("{adapter}: listening on {label}");
-        Ok(Listener { addr: label, rx, dropped, skipped, reported: [0, 0] })
+        let sentences = (adapter == "ais").then(Sentences::default);
+        Ok(Listener { addr: label, rx, dropped, skipped, reported: [0, 0], sentences, ready: VecDeque::new() })
     }
 
-    /// The next datagram, or `None` after a second with none. Datagrams dropped since the last
+    /// The next datagram, or `None` after a second with none. An AIS feed gives messages
+    /// ([`Sentences`]), and `None` too while one is still in pieces. Datagrams dropped since the last
     /// call are reported first, on stdout as `{"input", "dropped": n, "reason"}` and on stderr,
     /// and so are serial bytes that were no received packet, as `{"input", "skipped_bytes": n,
     /// "reason"}`.
-    pub fn next(&mut self) -> Result<Option<(Instant, String, Vec<u8>)>, String> {
+    pub fn next(&mut self) -> Result<Option<Arrived>, String> {
         let counters = [
             (&self.dropped, "dropped", "backlog full: output fell behind the feed"),
             (&self.skipped, "skipped_bytes", "not a heard packet: the radio's own frames, or noise"),
@@ -84,11 +91,112 @@ impl Listener {
                 *reported = now;
             }
         }
+        if let Some(message) = self.ready.pop_front() {
+            return Ok(Some(message));
+        }
         match self.rx.recv_timeout(Duration::from_secs(1)) {
-            Ok(datagram) => datagram.map(Some).map_err(|e| format!("listen {}: {e}", self.addr)),
-            Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
+            Ok(datagram) => {
+                let datagram = datagram.map_err(|e| format!("listen {}: {e}", self.addr))?;
+                let Some(sentences) = &mut self.sentences else { return Ok(Some(datagram)) };
+                self.ready.extend(sentences.join(datagram));
+                Ok(self.ready.pop_front())
+            }
+            // Only now is every sentence that has arrived read, so one still missing is late.
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if let Some(sentences) = &mut self.sentences {
+                    self.ready.extend(sentences.give_up(now()?));
+                }
+                Ok(self.ready.pop_front())
+            }
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(format!("listen {}: stopped", self.addr)),
         }
+    }
+}
+
+/// AIS messages out of NMEA datagrams. Receivers send each `!AIVDM` sentence as it comes, so a
+/// message in several sentences (a ship's name, in message 5) arrives in several datagrams, with
+/// another message's sentence between them now and then, and some senders put several messages in
+/// one datagram. The sentences of one message share a sender, talker, sentence count, message ID
+/// and channel, and come in order.
+///
+/// Nothing is dropped: a line that belongs to no message, and a message whose next sentence did
+/// not come, go to the adapter as they are, to be quarantined there.
+#[derive(Default)]
+pub struct Sentences(Vec<Part>);
+
+/// A message with its first sentences: what the rest must match, and how many have come.
+struct Part {
+    key: [String; 4],
+    count: usize,
+    arrived: Arrived,
+}
+
+impl Sentences {
+    /// Seconds a message waits for its next sentence. A receiver hears a whole message within a
+    /// tenth of a second.
+    const WAIT_S: u64 = 5;
+    /// What a sender can make a small node hold: this many messages, of sentences this long. AIS
+    /// has at most 9 sentences to a message, of 82 characters each.
+    const MOST: usize = 1024;
+    const LONGEST: usize = 256;
+
+    /// The messages `datagram` completes, stamped with the time their last sentence arrived, and
+    /// those whose next sentence had not come by the time it arrived.
+    pub fn join(&mut self, (at, from, datagram): Arrived) -> Vec<Arrived> {
+        let mut out = self.give_up(at);
+        for line in datagram.split_inclusive(|b| *b == b'\n') {
+            let alone = (at, from.clone(), line.to_vec());
+            let text = String::from_utf8_lossy(line);
+            let fields: Vec<&str> = text.split(',').collect();
+            let (talker, total, number, id, channel) = match fields[..] {
+                [talker, total, number, id, channel, ..] if talker.starts_with('!') => {
+                    (talker, total.parse().unwrap_or(1), number.parse().unwrap_or(0), id, channel)
+                }
+                _ => ("", 1, 0, "", ""),
+            };
+            if !(2..=9).contains(&total) || line.len() > Self::LONGEST {
+                out.push(alone);
+                continue;
+            }
+            let key = [&from, &format!("{talker},{total}"), id, channel].map(str::to_owned);
+            let started = self.0.iter().position(|p| p.key == key).map(|i| self.0.remove(i));
+            match started {
+                Some(mut part) if number == part.count + 1 => {
+                    // The sentences of one message are lines; a sender may end a datagram without one.
+                    if !part.arrived.2.ends_with(b"\n") {
+                        part.arrived.2.push(b'\n');
+                    }
+                    part.arrived.0 = at;
+                    part.arrived.2.extend_from_slice(line);
+                    part.count += 1;
+                    if number == total {
+                        out.push(part.arrived);
+                    } else {
+                        self.0.push(part);
+                    }
+                }
+                started => {
+                    out.extend(started.map(|p| p.arrived));
+                    if number == 1 {
+                        if self.0.len() == Self::MOST {
+                            out.push(self.0.remove(0).arrived);
+                        }
+                        self.0.push(Part { key, count: 1, arrived: alone });
+                    } else {
+                        out.push(alone);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The messages whose next sentence has not come in time.
+    pub fn give_up(&mut self, now: Instant) -> Vec<Arrived> {
+        let (late, waiting) =
+            std::mem::take(&mut self.0).into_iter().partition(|p| p.arrived.0.s + Self::WAIT_S < now.s);
+        self.0 = waiting;
+        Vec::into_iter(late).map(|p: Part| p.arrived).collect()
     }
 }
 

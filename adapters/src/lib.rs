@@ -38,6 +38,7 @@ pub mod sites;
 pub mod st0102;
 pub mod tak;
 pub mod time;
+pub mod uid;
 pub mod velocity;
 pub mod volanti;
 pub mod zmeta;
@@ -77,6 +78,9 @@ pub struct Context {
     /// What each SAPIENT node has said about itself in the feed so far (its type and
     /// location). Read like the clocks; never configured.
     pub sapient_nodes: sapient::Nodes,
+    /// Each ship's name, from the AIS static messages in the feed so far. Read like the
+    /// clocks; never configured.
+    pub ais_names: ais::Names,
 }
 
 impl Context {
@@ -120,14 +124,16 @@ impl Context {
             sensor_sites,
             mavlink_clocks: mavlink::Clocks::default(),
             sapient_nodes: sapient::Nodes::default(),
+            ais_names: ais::Names::default(),
         })
     }
 
     /// Read one source unit, in feed order, into the state later units are decoded against:
-    /// the MAVLink clocks and the SAPIENT nodes. Call it before decoding the unit.
+    /// the MAVLink clocks, the SAPIENT nodes and the ships' names. Call it before decoding the unit.
     pub fn read(&mut self, unit: &[u8]) {
         self.mavlink_clocks.read(unit);
         self.sapient_nodes.read(unit);
+        self.ais_names.read(unit);
     }
 }
 

@@ -1,6 +1,10 @@
 //! AIS over NMEA: `!AIVDM` / `!AIVDO` sentences carrying ITU-R M.1371 messages 1, 2, 3
 //! (class A position report), 5 (static and voyage data) and 18 (class B position report).
 //!
+//! A position report does not carry the ship's name. A class A ship sends it in message 5 and a
+//! class B one in message 24 part A, so the transport reads each message into [`Names`] before
+//! decoding it, and a position takes the name its MMSI sent last (`/ship/name`).
+//!
 //! One source unit is one AIS message: one sentence, or several fragments in order. Fields
 //! are laid out as ITU-R M.1371-5 Annex 8 defines them; the sentence wrapper and the 6-bit
 //! payload armoring follow the public gpsd AIVDM/AIVDO protocol description.
@@ -200,7 +204,14 @@ const FIELDS: &[FieldRule] = &[
         pointer: "/msg/type",
         target: Target::Passthrough,
         meaning: "Message type: 1, 2, 3 (class A position), 5 (static and voyage), 18 (class B position)",
-        specials: &[special("other", Means::Rejected, "Other message types are not supported by this adapter")],
+        specials: &[
+            special(
+                "24",
+                Means::Rejected,
+                "Class B static data: part A is read for the ship's name before decoding (Names), never a record",
+            ),
+            special("other", Means::Rejected, "Other message types are not supported by this adapter"),
+        ],
     },
     FieldRule {
         pointer: "/msg/repeat",
@@ -457,6 +468,16 @@ const FIELDS: &[FieldRule] = &[
         meaning: "Data terminal equipment ready: 0 ready, 1 not ready (type 5)",
         specials: &[special("1", Means::Value, "Not ready (default)")],
     },
+    FieldRule {
+        pointer: "/ship/name",
+        target: Target::Passthrough,
+        meaning: "Not in this message: the name in the latest type 5 or type 24 part A message from the same MMSI earlier in the feed, without its padding (types 1-3 and 18). TAK shows it as the callsign",
+        specials: &[special(
+            "missing",
+            Means::Absent,
+            "No name heard from this MMSI yet, or its latest was not available",
+        )],
+    },
 ];
 
 /// One sentence of the wrapper.
@@ -592,7 +613,8 @@ fn parse_sentence(line: &[u8], end: &str, p: &str) -> Result<Sentence, Reason> {
     })
 }
 
-fn parse(src: &[u8]) -> Result<Parsed, Vec<Reason>> {
+/// The sentences of one message and its armored payload's bits, fill bits included.
+fn unpack(src: &[u8]) -> Result<(Vec<Sentence>, BitWriter), Vec<Reason>> {
     let lines = split_lines(src);
     if lines.is_empty() || lines.len() > 9 {
         return Err(vec![reason(
@@ -668,6 +690,11 @@ fn parse(src: &[u8]) -> Result<Parsed, Vec<Reason>> {
             packed.u(u64::from(v), 6);
         }
     }
+    Ok((sentences, packed))
+}
+
+fn parse(src: &[u8]) -> Result<Parsed, Vec<Reason>> {
+    let (sentences, packed) = unpack(src)?;
     let fill = usize::from(sentences.last().map_or(0, |s| s.fill));
     let all_bits = packed.len_bits();
     let len = all_bits.saturating_sub(fill);
@@ -678,7 +705,9 @@ fn parse(src: &[u8]) -> Result<Parsed, Vec<Reason>> {
         return Err(vec![reason(
             ReasonCode::NotAllowedValue,
             "/msg/type",
-            format!("message type {msg_type} is not supported (1, 2, 3, 5, 18)"),
+            format!(
+                "message type {msg_type} is no record: only 1, 2, 3, 5 and 18 are (24 is read for the ship's name)"
+            ),
         )]);
     };
     if len != bits(layout) {
@@ -693,10 +722,7 @@ fn parse(src: &[u8]) -> Result<Parsed, Vec<Reason>> {
         let v = match kind {
             U(n) => r.u(*n).map(|v| Raw::Int(v as i64)),
             I(n) => r.i(*n).map(Raw::Int),
-            T(n) => (0..n / 6)
-                .map(|_| r.u(6).map(|c| SIXBIT_TEXT[c as usize] as char))
-                .collect::<Option<String>>()
-                .map(Raw::Text),
+            T(n) => text(&mut r, *n).map(Raw::Text),
         };
         msg.push((
             *name,
@@ -707,6 +733,56 @@ fn parse(src: &[u8]) -> Result<Parsed, Vec<Reason>> {
     let _ = tail.skip(len);
     let padding = if fill == 0 { 0 } else { tail.u(fill).unwrap_or(0) };
     Ok(Parsed { sentences, msg, padding })
+}
+
+/// `bits` of 6-bit text.
+fn text(r: &mut BitReader, bits: usize) -> Option<String> {
+    (0..bits / 6).map(|_| r.u(6).map(|c| SIXBIT_TEXT[c as usize] as char)).collect()
+}
+
+/// Each ship's name by MMSI, from the static messages (5, and 24 part A) in the feed so far. The
+/// latest one stands: a name sent as not available clears the one before.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Names(BTreeMap<u64, String>);
+
+impl Names {
+    /// Ships held at once. Anyone can transmit any MMSI, so a feed must not be able to fill a
+    /// small node's memory; past this many, a new ship goes unnamed.
+    const MOST: usize = 100_000;
+
+    /// Read one source unit. Anything but a whole static message leaves the names alone.
+    pub fn read(&mut self, unit: &[u8]) {
+        if let Some((mmsi, name)) = static_name(unit) {
+            if name.is_empty() {
+                self.0.remove(&mmsi);
+            } else if self.0.len() < Self::MOST || self.0.contains_key(&mmsi) {
+                self.0.insert(mmsi, name);
+            }
+        }
+    }
+}
+
+/// The MMSI and name in a type 5 or type 24 part A message. AIS text ends at its first `@`.
+fn static_name(unit: &[u8]) -> Option<(u64, String)> {
+    // Every other adapter's units come this way too.
+    if unit.first() != Some(&b'!') {
+        return None;
+    }
+    let (sentences, packed) = unpack(unit).ok()?;
+    let len = packed.len_bits().checked_sub(usize::from(sentences.last()?.fill))?;
+    let data = packed.into_bytes();
+    let mut r = BitReader::new(&data, len);
+    let msg_type = r.u(6)?;
+    r.skip(2)?; // repeat
+    let mmsi = r.u(30)?;
+    match (msg_type, len) {
+        (5, 424) => r.skip(2 + 30 + 42)?, // AIS version, IMO number, call sign
+        // Part A is 160 bits; many units send 168, 8 of them spare.
+        (24, 160 | 168) if r.u(2)? == 0 => {}
+        _ => return None,
+    }
+    let name = text(&mut r, 120)?;
+    Some((mmsi, name.split('@').next().unwrap_or_default().trim_end().to_owned()))
 }
 
 impl Adapter for Ais {
@@ -812,6 +888,9 @@ impl Adapter for Ais {
         };
         if !reasons.is_empty() {
             return Err(reasons);
+        }
+        if let Some(name) = ctx.ais_names.0.get(&(mmsi as u64)).filter(|_| msg_type != 5) {
+            ext.insert("/ship/name".into(), Value::from(name.clone()));
         }
         let rec = Record {
             entity_id: format!("ais:{mmsi}"),

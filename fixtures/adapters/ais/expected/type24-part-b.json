@@ -1,0 +1,18 @@
+{
+  "adapter": "ais",
+  "input_sha256": "82f107e356e7a5ea87e9f71e0635846f5da74c1fb5b1798f1fc9bb1719c64486",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "82f107e356e7a5ea87e9f71e0635846f5da74c1fb5b1798f1fc9bb1719c64486",
+      "raw_b64": "IUFJVkRNLDEsMSwsQixIPnBmN2psVUNJPjAwMDBDST5oaGlpMGA1MjIwLDAqNzQK",
+      "reasons": [
+        {
+          "path": "/msg/type",
+          "code": "not_allowed_value",
+          "detail": "message type 24 is no record: only 1, 2, 3, 5 and 18 are (24 is read for the ship's name)"
+        }
+      ]
+    }
+  ]
+}

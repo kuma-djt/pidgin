@@ -1296,6 +1296,7 @@ mod tests {
             sensor_sites: Default::default(),
             mavlink_clocks: Default::default(),
             sapient_nodes: Default::default(),
+            ais_names: Default::default(),
         };
         for (src, code) in [
             (&b"{\"now\":1,\"aircraft\":[]}"[..], ReasonCode::EmptyValue),
@@ -1320,6 +1321,7 @@ mod tests {
             sensor_sites: Default::default(),
             mavlink_clocks: Default::default(),
             sapient_nodes: Default::default(),
+            ais_names: Default::default(),
         };
         for (bad, code) in [
             (&br#"{"hex":"abc"}"#[..], ReasonCode::BadFormat),

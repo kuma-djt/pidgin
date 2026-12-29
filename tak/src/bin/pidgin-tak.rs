@@ -284,7 +284,8 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::mpsc;
 
-    use live::{BACKLOG, companion, read};
+    use live::{BACKLOG, Sentences, companion, read};
+    use pidgin_core::Instant;
 
     /// The fixtures are single frames written by pymavlink's encoder (ci/mavlink/fixtures.py).
     /// Back to back in one datagram, every whole frame comes out as it went in, signed or not,
@@ -303,6 +304,59 @@ mod tests {
         let mavlink = by_id("mavlink").unwrap();
         assert_eq!(units(mavlink, &datagram), frames.iter().map(Vec::as_slice).collect::<Vec<_>>());
         assert_eq!(units(by_id("ais").unwrap(), &datagram), vec![datagram.as_slice()]);
+    }
+
+    /// Message 5 comes in two sentences, one datagram each from most receivers. Whatever comes
+    /// between them, it goes to the adapter whole, and no line is lost.
+    #[test]
+    fn ais_sentences_in_separate_datagrams_make_one_message() {
+        let ais = |name: &str| {
+            fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/adapters/ais/in").join(name)).unwrap()
+        };
+        let (named, other) = (ais("type5-static-two-fragments.nmea"), ais("type1-under-way.nmea"));
+        let half = named.iter().position(|b| *b == b'\n').unwrap() + 1;
+        let (first, last) = named.split_at(half);
+        let at = |s| Instant::new(s, 0).unwrap();
+        let mut sentences = Sentences::default();
+        let mut join = |s, from: &str, bytes: &[u8]| sentences.join((at(s), from.to_owned(), bytes.to_vec()));
+        let one = |s, from: &str, bytes: &[u8]| (at(s), from.to_owned(), bytes.to_vec());
+
+        assert_eq!(join(1, "a", first), vec![]);
+        assert_eq!(join(1, "b", last), vec![one(1, "b", last)], "another sender's sentence is not the rest of it");
+        assert_eq!(join(2, "a", &other), vec![one(2, "a", &other)]);
+        assert_eq!(join(3, "a", last), vec![one(3, "a", &named)]);
+        // Several messages in one datagram come apart; a line end the sender left out is put in.
+        assert_eq!(join(4, "a", &[&other[..], &named].concat()), vec![one(4, "a", &other), one(4, "a", &named)]);
+        assert_eq!(join(5, "a", first.strip_suffix(b"\n").unwrap()), vec![]);
+        assert_eq!(join(5, "a", last), vec![one(5, "a", &named)]);
+        // A first sentence whose second never comes goes on as it is: when the next message takes
+        // its place, or in time.
+        assert_eq!(join(6, "a", first), vec![]);
+        assert_eq!(join(7, "a", first), vec![one(6, "a", first)]);
+        assert_eq!(sentences.give_up(at(12)), vec![]);
+        assert_eq!(sentences.give_up(at(13)), vec![one(7, "a", first)]);
+        assert_eq!(sentences.give_up(at(99)), vec![]);
+        // On a busy feed the next datagram's arrival tells the time, not the clock.
+        let mut join = |s, bytes: &[u8]| sentences.join((at(s), "a".to_owned(), bytes.to_vec()));
+        assert_eq!(join(20, first), vec![]);
+        assert_eq!(join(26, last), vec![one(20, "a", first), one(26, "a", last)]);
+    }
+
+    /// A sender cannot make the feed hold more than it should: what AIS does not allow is passed
+    /// on at once, and past the most messages held the oldest is.
+    #[test]
+    fn ais_sentences_held_are_bounded() {
+        let at = Instant::new(1, 0).unwrap();
+        let mut sentences = Sentences::default();
+        let mut join = |bytes: &str| sentences.join((at, "a".to_owned(), bytes.into()));
+        for refused in ["!AIVDM,10,1,1,A,0,0*00\n".to_owned(), format!("!AIVDM,2,1,1,A,{},0*00\n", "0".repeat(300))] {
+            assert_eq!(join(&refused), vec![(at, "a".to_owned(), refused.clone().into())]);
+        }
+        let first = |id: usize| format!("!AIVDM,2,1,{id},A,0,0*00\n");
+        for id in 0..1024 {
+            assert_eq!(join(&first(id)), vec![]);
+        }
+        assert_eq!(join(&first(1024)), vec![(at, "a".to_owned(), first(0).into())]);
     }
 
     #[test]
