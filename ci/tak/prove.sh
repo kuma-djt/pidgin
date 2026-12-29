@@ -33,7 +33,7 @@ if [ -z "$dry" ]; then
   # committed. One ASTERIX data block per file, as the adapter reads them (CAT, LEN; Part 1).
   gpl="$work/cat062-gpl"
   mkdir -p "$gpl"
-  curl -sSfL -o "$work/cat062cat065.raw" \
+  curl -sSfL --retry 5 -o "$work/cat062cat065.raw" \
     https://raw.githubusercontent.com/CroatiaControlLtd/asterix/2c442a31e52d13c46675db3f9a6218714e6e2440/install/sample_data/cat062cat065.raw
   echo "2916c2c01ee66d316d51bf125e28f4133a38abb7b19ee5eef1a0d7f6aaf1a53d  $work/cat062cat065.raw" | sha256sum -c -
   python3 - "$work/cat062cat065.raw" "$gpl" <<'PY'
@@ -47,7 +47,7 @@ PY
 
   # A recorded capture of seven radars from the same repository, for CAT048, handled the same way.
   # Every run reads a context that gives each of those radars a made-up site (ci/cat048/capture.py).
-  curl -sSfL -o "$work/cat_034_048.pcap" \
+  curl -sSfL --retry 5 -o "$work/cat_034_048.pcap" \
     https://raw.githubusercontent.com/CroatiaControlLtd/asterix/2c442a31e52d13c46675db3f9a6218714e6e2440/install/sample_data/cat_034_048.pcap
   echo "7f4e9a37641bfa27022ee95ba52f178e68260c1b7e83d6a0e4720a96b3a2cc3d  $work/cat_034_048.pcap" | sha256sum -c -
   radar="$work/cat048-gpl"
