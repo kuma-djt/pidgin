@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "38e9b1077b7109a5a51741120db137f5b1e96ce8f3b24afe151d9f47bb4bdc30",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "38e9b1077b7109a5a51741120db137f5b1e96ce8f3b24afe151d9f47bb4bdc30",
+      "raw_b64": "ClwNEFJVUhX/////IioIAxIkDdqW0OsVuMwgWhg6JQDJJWsoAliOAXg2gAHwp4UNmAELuAEgSAE1EDwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBEKgBARIHUlVSLU5FVBoJITUyNTU1MjAxmAYB",
+      "reasons": [
+        {
+          "path": "/99",
+          "code": "unknown_field",
+          "detail": "field number 99 is not defined by the schema"
+        }
+      ]
+    }
+  ]
+}

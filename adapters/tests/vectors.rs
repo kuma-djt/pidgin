@@ -345,6 +345,77 @@ fn meshcore_refuses_to_encode_a_moved_position_under_the_old_signature() {
     assert_eq!(reasons[0].path, "/signature");
 }
 
+/// A Meshtastic position written by its own schema (ci/meshtastic/fixtures.py), its values worked
+/// by hand from the wire bytes: `from` 10 52 55 52 is 0x52555210; latitude_i da 96 d0 eb is
+/// -338651430 x 1e-7; altitude 3a is 58 m; ground_speed 36 is 54 km/h = 15 m/s; ground_track
+/// f0 a7 85 0d is 112 + 39 x 2^7 + 5 x 2^14 + 13 x 2^21 = 27350000 x 1e-5 degree. It has a send
+/// time (field 4) and no fix time (field 7), so the time of the position is unknown.
+#[test]
+fn meshtastic_position_worked_by_hand_from_the_wire_bytes() {
+    let env = envelope("meshtastic", &common::read("fixtures/adapters/meshtastic/in/vehicle-moving.bin"));
+    assert_eq!(env["identity"]["entity_id"], "meshtastic:!52555210");
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"$unknown": true}));
+    close(&env["space"]["position"]["lat_deg"], -33.865143);
+    close(&env["space"]["position"]["lon_deg"], 151.2099);
+    assert_eq!(env["space"]["altitude"], serde_json::json!({"value_m": 58.0, "reference": "MSL"}));
+    close(&env["space"]["speed_mps"], 15.0);
+    close(&env["space"]["course"]["value_deg"], 273.5);
+    assert_eq!(env["payload"]["extensions"]["/packet/decoded/payload/time"], 1_797_638_400);
+}
+
+/// A Meshtastic message laid out byte by byte here from the schema's field numbers: a fix time
+/// (field 7), an altitude above the ellipsoid of -3 m (field 9, zigzag 05), and a speed and track
+/// of 0, which the firmware also sends with no measurement.
+#[test]
+fn meshtastic_message_laid_out_by_hand() {
+    let position = b"\x0d\x01\0\0\0\x15\xff\xff\xff\xff\x3d\x00\xc9\x25\x6b\x48\x05\x78\x00\x80\x01\x00";
+    let src = [&b"\x0a\x21\x0d\x10\0\0\0\x22\x1a\x08\x03\x12\x16"[..], position].concat();
+    let env = envelope("meshtastic", &src);
+    assert_eq!(env["identity"]["crosswalk"][0]["native_id"], "!00000010");
+    assert_eq!(env["time"]["observed_at"], serde_json::json!({"s": 1_797_638_400_u64, "ns": 0}));
+    close(&env["space"]["position"]["lat_deg"], 1e-7);
+    close(&env["space"]["position"]["lon_deg"], -1e-7);
+    assert_eq!(env["space"]["altitude"], serde_json::json!({"value_m": -3.0, "reference": "HAE"}));
+    assert_eq!(env["space"]["speed_mps"], serde_json::json!({"$unknown": true}));
+    assert_eq!(env["space"]["course"], serde_json::json!({"$unknown": true}));
+}
+
+/// An edited envelope encodes as edited, and a value Meshtastic would read as something else (a
+/// speed, a course or a position of 0 as unknown) or cannot hold is refused at its place.
+#[test]
+fn meshtastic_encodes_the_envelope_or_refuses() {
+    let src = common::read("fixtures/adapters/meshtastic/in/fix-time-hae-signed.bin");
+    let adapter = by_id("meshtastic").expect("adapter");
+    let env = envelope("meshtastic", &src);
+    let encode = |v: &Value| adapter.encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
+    let with = |pointer: &str, value: Value| {
+        let mut v = env.clone();
+        *v.pointer_mut(pointer).expect(pointer) = value;
+        encode(&v)
+    };
+    assert_eq!(encode(&env).expect("unchanged encodes"), src);
+
+    let faster = with("/space/speed_mps", Value::from(20.0)).expect("encodes");
+    close(&envelope("meshtastic", &faster)["space"]["speed_mps"], 20.0);
+    // The fixture's timestamp_millis_adjust is 250, so only a time at .25 s has a whole timestamp.
+    let later = serde_json::json!({"s": 1_797_638_500_u64, "ns": 250_000_000});
+    let back = envelope("meshtastic", &with("/time/observed_at", later.clone()).expect("encodes"));
+    assert_eq!(back["time"]["observed_at"], later);
+
+    for (pointer, value, at) in [
+        ("/space/speed_mps", Value::from(0.1), "/space/speed_mps"),
+        ("/space/course/value_deg", Value::from(0.0), "/space/course/value_deg"),
+        ("/space/course/reference", Value::from("magnetic"), "/space/course/reference"),
+        ("/space/position", serde_json::json!({"lat_deg": 0.0, "lon_deg": 0.0}), "/space/position"),
+        ("/space/altitude/reference", serde_json::json!({"$unknown": true}), "/space/altitude/reference"),
+        ("/time/observed_at", serde_json::json!({"s": 1_797_638_500_u64, "ns": 0}), "/time/observed_at"),
+        ("/identity/crosswalk/0/native_id", Value::from("52555211"), "/identity/crosswalk"),
+    ] {
+        let reasons = with(pointer, value).expect_err(pointer);
+        assert_eq!(reasons[0].path, at);
+    }
+}
+
 /// A Remote ID message pack from OpenDroneID's encoder (ci/remoteid/fixtures.c), its values worked
 /// by hand from the layouts in opendroneid.h. Header f2 19 02: pack (0xF), version 2, 25-byte
 /// messages, 2 of them. Location byte 1 is 0x22: airborne (2), east-west flag set, speed steps of

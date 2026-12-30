@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "f8624244c2318088bd2a6a711281d247a7b517851850be84e0b873a177a6c101",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "f8624244c2318088bd2a6a711281d247a7b517851850be84e0b873a177a6c101",
+      "raw_b64": "ClwNEFJVUhX/////IioIAxIkDdqW0OsVuMwgWhg6JQDJJWsoAliOAQ==",
+      "reasons": [
+        {
+          "path": "/packet",
+          "code": "bad_format",
+          "detail": "the value runs past the end"
+        }
+      ]
+    }
+  ]
+}

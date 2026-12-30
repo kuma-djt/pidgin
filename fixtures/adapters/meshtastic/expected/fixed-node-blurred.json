@@ -1,0 +1,104 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "9ab9e80240d6b0ad26d6a89f5508c1460fbcd7ba8d213da4be04db08e71f69b7",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "2532a7def468ac39ed605d8b94757867178839ad0f409e43619eef5e5a7c0c9b",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7141-a800-b8c90efdd5e4",
+        "source": {
+          "system": "meshtastic",
+          "schema_hash": "sha256:72a36e0b149575140d70402cb61e94841c54378c102377d224b250b12967fa6d"
+        },
+        "mapping": {
+          "id": "meshtastic-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshtastic:!52555212",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshtastic",
+              "native_id": "!52555212"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 47.6184576,
+            "lon_deg": -122.3294976
+          },
+          "altitude": {
+            "value_m": 0.0,
+            "reference": "MSL"
+          },
+          "course": {
+            "$unknown": true
+          },
+          "speed_mps": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": "meshtastic:!52555212",
+          "chain": [
+            {
+              "step": "decode:meshtastic",
+              "mapping_hash": "sha256:183b395203284c36fd1098a65f162a29f260fcb116a1bec29a30f051a320063b"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/x-protobuf",
+          "raw_b64": "ClMNElJVUhX/////IiEIAxIbDQAAYhwVAAAWtxgAJXjJJWsoAXgAgAEAuAEOSAE1EjwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBEqgBARIHUlVSLU5FVBoJITUyNTU1MjAx",
+          "extensions": {
+            "/channel_id": "RUR-NET",
+            "/gateway_id": "!52555201",
+            "/packet/decoded/bitfield": 1,
+            "/packet/decoded/payload/ground_speed": 0,
+            "/packet/decoded/payload/ground_track": 0,
+            "/packet/decoded/payload/location_source": "LOC_MANUAL",
+            "/packet/decoded/payload/precision_bits": 14,
+            "/packet/decoded/payload/time": 1797638520,
+            "/packet/hop_limit": 3,
+            "/packet/hop_start": 3,
+            "/packet/id": 439041042,
+            "/packet/priority": 10,
+            "/packet/relay_node": 18,
+            "/packet/rx_rssi": -87,
+            "/packet/rx_snr": 6.25,
+            "/packet/rx_time": 1797638402,
+            "/packet/to": 4294967295,
+            "/packet/transport_mechanism": 1
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 22,
+    "fields_recovered": 22,
+    "differences": []
+  }
+}

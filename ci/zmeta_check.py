@@ -1,7 +1,7 @@
 """Check Pidgin's ZMeta output against the sources and against ZMeta's own validator.
 
 CI only, like ci/tak_check.py, whose outside decoders this reuses: pyais, libasterix, takproto,
-pymavlink, ci/meshcore/read.py, ci/sapient/read.py, ci/krakensdr/read.py, VolAnti's own parser and the JSON parser read each source
+pymavlink, ci/meshcore/read.py, ci/meshtastic/read.py, ci/sapient/read.py, ci/krakensdr/read.py, VolAnti's own parser and the JSON parser read each source
 unit, and Pidgin's output is only used to look up which source record an event claims to be (its event ID is
 the record ID). ZMeta's own KrakenSDR adapter reads every KrakenSDR row again.
 

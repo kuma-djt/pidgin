@@ -1,0 +1,74 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "ea035449e0a345f9aa59027636e1d95c798e0de0c1cf2c956011648d09d648fd",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "e6cf563a8494af523a7ff65d6812fd67acf28e590a3ae2499f351714afeed3f2",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-74ad-8246-abcf50e7a038",
+        "source": {
+          "system": "meshtastic",
+          "schema_hash": "sha256:72a36e0b149575140d70402cb61e94841c54378c102377d224b250b12967fa6d"
+        },
+        "mapping": {
+          "id": "meshtastic-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshtastic:!52555214",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshtastic",
+              "native_id": "!52555214"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "lat_deg": 90.0,
+            "lon_deg": -180.0
+          }
+        },
+        "provenance": {
+          "originator": "meshtastic:!52555214",
+          "chain": [
+            {
+              "step": "decode:meshtastic",
+              "mapping_hash": "sha256:183b395203284c36fd1098a65f162a29f260fcb116a1bec29a30f051a320063b"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/x-protobuf",
+          "raw_b64": "ChUNFFJVUiIOCAMSCg0A6aQ1FQAutpQ="
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 3,
+    "fields_recovered": 3,
+    "differences": []
+  }
+}

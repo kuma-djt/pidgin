@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "2858c2e3369604a419cbcde9d8db3faa4825a78c14fc1363eb2381e16d6b7c69",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "2858c2e3369604a419cbcde9d8db3faa4825a78c14fc1363eb2381e16d6b7c69",
+      "raw_b64": "ClwNF1JVUhX/////GAgqKAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJic1FzwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBF6gBARIHUlVSLU5FVBoJITUyNTU1MjAx",
+      "reasons": [
+        {
+          "path": "/packet/encrypted",
+          "code": "not_allowed_value",
+          "detail": "the packet is still encrypted: turn MQTT encryption off on the gateway node"
+        }
+      ]
+    }
+  ]
+}

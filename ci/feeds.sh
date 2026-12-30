@@ -18,11 +18,12 @@ feed_inputs() {
 
 # outside_readers <dir>: fetch and build the outside decoders that pip does not install, and say
 # where ci/tak_check.py finds them: OpenDroneID's own for Remote ID, VolAnti's own for VolAnti,
-# Dstl's schema and validator for SAPIENT.
+# Dstl's schema and validator for SAPIENT, Meshtastic's schema for Meshtastic.
 outside_readers() {
   ci/remoteid/fetch.sh "$1/opendroneid"
   ci/volanti/fetch.sh "$1/volanti"
   ci/sapient/fetch.sh "$1/sapient"
+  ci/meshtastic/fetch.sh "$1/meshtastic"
   export PIDGIN_ODID_READ="$1/opendroneid/read" PIDGIN_VOLANTI_READ="$1/volanti/oracle"
-  export PYTHONPATH="$1/sapient/apex"
+  export PYTHONPATH="$1/sapient/apex:$1/meshtastic/py"
 }
