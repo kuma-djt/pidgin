@@ -404,7 +404,7 @@ fn meshtastic_encodes_the_envelope_or_refuses() {
 
     for (pointer, value, at) in [
         ("/space/speed_mps", Value::from(0.1), "/space/speed_mps"),
-        ("/space/course/value_deg", Value::from(0.0), "/space/course/value_deg"),
+        ("/space/course/value_deg", Value::from(0.0), "/space/course"),
         ("/space/course/reference", Value::from("magnetic"), "/space/course/reference"),
         ("/space/position", serde_json::json!({"lat_deg": 0.0, "lon_deg": 0.0}), "/space/position"),
         ("/space/altitude/reference", serde_json::json!({"$unknown": true}), "/space/altitude/reference"),
@@ -414,6 +414,13 @@ fn meshtastic_encodes_the_envelope_or_refuses() {
         let reasons = with(pointer, value).expect_err(pointer);
         assert_eq!(reasons[0].path, at);
     }
+
+    // Its MSL altitude is an extension, which must not stand in for the HAE one taken out.
+    let mut env = envelope("meshtastic", &common::read("fixtures/adapters/meshtastic/in/both-altitudes.bin"));
+    env["space"]["altitude"] = serde_json::json!({"$unknown": true});
+    assert_eq!(encode(&env).expect_err("unknown")[0].path, "/space/altitude");
+    env["space"].as_object_mut().expect("space").remove("altitude");
+    assert_eq!(encode(&env).expect_err("removed")[0].path, "/space/altitude");
 }
 
 /// A Remote ID message pack from OpenDroneID's encoder (ci/remoteid/fixtures.c), its values worked

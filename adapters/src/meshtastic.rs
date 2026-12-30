@@ -15,6 +15,7 @@
 //! names; no Meshtastic code is used.
 
 use std::collections::BTreeMap;
+use std::mem::discriminant;
 
 use pidgin_core::envelope::{Altitude, Course, Position, Space};
 use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri};
@@ -620,6 +621,53 @@ fn leaves(tree: &Map<String, Value>) -> Vec<(String, Value)> {
     out
 }
 
+fn at(name: &str) -> String {
+    format!("{POS}/{name}")
+}
+
+fn int(ext: &BTreeMap<String, Value>, name: &str) -> Option<i64> {
+    ext.get(&at(name))?.as_i64()
+}
+
+/// Metres, degrees and m/s out of the leaves, taking each one a primitive holds.
+fn space(ext: &mut BTreeMap<String, Value>) -> Space {
+    let position = match (int(ext, "latitude_i"), int(ext, "longitude_i")) {
+        (Some(0), Some(0)) | (None, _) | (_, None) => Tri::Unknown,
+        (Some(lat), Some(lon)) => {
+            ext.remove(&at("latitude_i"));
+            ext.remove(&at("longitude_i"));
+            Tri::Present(Position { lat_deg: lat as f64 / PER_DEG, lon_deg: lon as f64 / PER_DEG })
+        }
+    };
+    let altitude = [("altitude_hae", "HAE"), ("altitude", "MSL")]
+        .into_iter()
+        .find_map(|(name, reference)| Some((ext.remove(&at(name))?.as_f64()?, reference)))
+        .map_or(Tri::Absent, |(value_m, reference)| {
+            Tri::Present(Altitude { value_m, reference: Tri::Present(reference.into()) })
+        });
+    // 0 is also what the firmware sends with no measurement: unknown, and kept to be rebuilt.
+    let mut measured = |name: &str| match int(ext, name) {
+        None => Tri::Absent,
+        Some(0) => Tri::Unknown,
+        Some(v) => {
+            ext.remove(&at(name));
+            Tri::Present(v as f64)
+        }
+    };
+    let speed_mps = match measured("ground_speed") {
+        Tri::Present(v) => Tri::Present(v / KMH),
+        none => none,
+    };
+    let course = match measured("ground_track") {
+        Tri::Present(v) => {
+            Tri::Present(Course { value_deg: v / PER_DEG_TRACK, reference: Tri::Present("true".into()) })
+        }
+        Tri::Unknown => Tri::Unknown,
+        Tri::Absent => Tri::Absent,
+    };
+    Space { datum: Tri::Present("WGS84".into()), position, altitude, course, speed_mps }
+}
+
 impl Adapter for Meshtastic {
     fn id(&self) -> &'static str {
         "meshtastic"
@@ -643,43 +691,7 @@ impl Adapter for Meshtastic {
         ext.remove("/packet/decoded/portnum");
         let from = ext.remove("/packet/from").and_then(|v| v.as_u64()).unwrap_or_default();
         let node = format!("!{from:08x}");
-        let at = |name: &str| format!("{POS}/{name}");
-        let int = |ext: &BTreeMap<String, Value>, name: &str| ext.get(&at(name)).and_then(Value::as_i64);
-
-        let position = match (int(&ext, "latitude_i"), int(&ext, "longitude_i")) {
-            (Some(0), Some(0)) | (None, _) | (_, None) => Tri::Unknown,
-            (Some(lat), Some(lon)) => {
-                ext.remove(&at("latitude_i"));
-                ext.remove(&at("longitude_i"));
-                Tri::Present(Position { lat_deg: lat as f64 / PER_DEG, lon_deg: lon as f64 / PER_DEG })
-            }
-        };
-        let altitude = [("altitude_hae", "HAE"), ("altitude", "MSL")]
-            .into_iter()
-            .find_map(|(name, reference)| Some((ext.remove(&at(name))?.as_f64()?, reference)))
-            .map_or(Tri::Absent, |(value_m, reference)| {
-                Tri::Present(Altitude { value_m, reference: Tri::Present(reference.into()) })
-            });
-        // 0 is also what the firmware sends with no measurement: unknown, and kept to be rebuilt.
-        let mut measured = |name: &str| match int(&ext, name) {
-            None => Tri::Absent,
-            Some(0) => Tri::Unknown,
-            Some(v) => {
-                ext.remove(&at(name));
-                Tri::Present(v as f64)
-            }
-        };
-        let speed_mps = match measured("ground_speed") {
-            Tri::Present(v) => Tri::Present(v / KMH),
-            none => none,
-        };
-        let course = match measured("ground_track") {
-            Tri::Present(v) => {
-                Tri::Present(Course { value_deg: v / PER_DEG_TRACK, reference: Tri::Present("true".into()) })
-            }
-            Tri::Unknown => Tri::Unknown,
-            Tri::Absent => Tri::Absent,
-        };
+        let space = space(&mut ext);
         let observed_at = match int(&ext, "timestamp") {
             None | Some(0) => Tri::Unknown,
             Some(s) => {
@@ -700,7 +712,7 @@ impl Adapter for Meshtastic {
             observed_at,
             source_clock: Tri::Absent,
             valid_until: Tri::Absent,
-            space: Tri::Present(Space { datum: Tri::Present("WGS84".into()), position, altitude, course, speed_mps }),
+            space: Tri::Present(space),
             uncertainty: Tri::Absent,
             detection: Tri::Absent,
             derived: vec![],
@@ -736,43 +748,45 @@ impl Adapter for Meshtastic {
             let s = s.ok_or_else(|| err("/time/observed_at", "a whole second after 1970 that fits uint32"))?;
             put("timestamp", json!(s));
         }
-        if let Tri::Present(s) = &env.space {
-            if let Tri::Present(p) = &s.position {
-                let (lat, lon) = ((p.lat_deg * PER_DEG).round() as i64, (p.lon_deg * PER_DEG).round() as i64);
-                if (lat, lon) == (0, 0) {
-                    return Err(err("/space/position", "0, 0 reads as no position"));
-                }
-                put("latitude_i", json!(lat));
-                put("longitude_i", json!(lon));
+        let Tri::Present(s) = &env.space else {
+            return Err(err("/space", "a position message has a space"));
+        };
+        if let Tri::Present(p) = &s.position {
+            let (lat, lon) = ((p.lat_deg * PER_DEG).round() as i64, (p.lon_deg * PER_DEG).round() as i64);
+            put("latitude_i", json!(lat));
+            put("longitude_i", json!(lon));
+        }
+        if let Tri::Present(a) = &s.altitude {
+            let name = match &a.reference {
+                Tri::Present(r) if r == "MSL" => "altitude",
+                Tri::Present(r) if r == "HAE" => "altitude_hae",
+                _ => return Err(err("/space/altitude/reference", "Meshtastic altitudes are MSL or HAE")),
+            };
+            put(name, json!(a.value_m.round() as i64));
+        }
+        if let Tri::Present(v) = s.speed_mps {
+            put("ground_speed", json!((v * KMH).round() as i64));
+        }
+        if let Tri::Present(c) = &s.course {
+            if c.reference != Tri::Present("true".into()) {
+                return Err(err("/space/course/reference", "Meshtastic courses are from true north"));
             }
-            if let Tri::Present(a) = &s.altitude {
-                let name = match &a.reference {
-                    Tri::Present(r) if r == "MSL" => "altitude",
-                    Tri::Present(r) if r == "HAE" => "altitude_hae",
-                    _ => return Err(err("/space/altitude/reference", "Meshtastic altitudes are MSL or HAE")),
-                };
-                put(name, json!(a.value_m.round() as i64));
-            }
-            if let Tri::Present(v) = s.speed_mps {
-                let kmh = (v * KMH).round() as i64;
-                if kmh == 0 {
-                    return Err(err("/space/speed_mps", "0 km/h reads as unknown"));
-                }
-                put("ground_speed", json!(kmh));
-            }
-            if let Tri::Present(c) = &s.course {
-                if c.reference != Tri::Present("true".into()) {
-                    return Err(err("/space/course/reference", "Meshtastic courses are from true north"));
-                }
-                let track = (c.value_deg * PER_DEG_TRACK).round() as i64 % TRACK_FULL;
-                if track == 0 {
-                    return Err(err("/space/course/value_deg", "0 reads as unknown"));
-                }
-                put("ground_track", json!(track));
-            }
+            put("ground_track", json!((c.value_deg * PER_DEG_TRACK).round() as i64 % TRACK_FULL));
         }
         let out = proto::encode(&tree, &ENVELOPE, "")?;
-        parse(&out)?;
+        let back = space(&mut leaves(&parse(&out)?).into_iter().collect());
+        // Not every state has a form: a 0 speed reads as unknown, and with the HAE altitude
+        // gone the carried MSL one would take its place.
+        for (path, same) in [
+            ("/space/position", discriminant(&s.position) == discriminant(&back.position)),
+            ("/space/altitude", discriminant(&s.altitude) == discriminant(&back.altitude)),
+            ("/space/course", discriminant(&s.course) == discriminant(&back.course)),
+            ("/space/speed_mps", discriminant(&s.speed_mps) == discriminant(&back.speed_mps)),
+        ] {
+            if !same {
+                return Err(err(path, "present, unknown or absent would read back as another of the three"));
+            }
+        }
         Ok(out)
     }
 
