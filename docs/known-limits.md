@@ -27,7 +27,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Names are what was broadcast.** Nothing checks a ship's name, a flight number or the MMSI and ICAO address they come with. Two ships can share a name; the `uid` tells them apart.
 - **`pidgin-filter` blocks class B names.** A class B ship sends its name in message 24, which is not a record, so the filter blocks it. A `pidgin-tak` behind the filter names class A ships only.
 - **One track per broadcast ID, in Pidgin only.** Another program that reads the same ship or aircraft into TAK makes its own `uid`, so both tracks show.
-- **Uids changed after v0.3.0.** They were the broadcast ID itself. A track v0.3.0 sent and the same track now are two tracks in TAK until the old one goes stale.
+- **Uids changed in v0.3.1.** Before, they were the broadcast ID itself. A track v0.3.0 sent and the same track from v0.3.1 are two tracks in TAK until the old one goes stale.
 
 ## Drone Remote ID
 
