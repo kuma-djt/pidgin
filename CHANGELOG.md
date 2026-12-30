@@ -5,9 +5,16 @@ Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG
 ## Unreleased
 
 - **Meshtastic positions into TAK, ZMeta and Ditto.** A new adapter, `meshtastic`, reads the message a Meshtastic gateway node publishes over MQTT and turns each node's position, altitude, speed and course into a track (`a-u-G`). It reads the protobuf topics, which firmware before and after 2.8 publishes; 2.8 dropped the JSON ones. Pidgin has no MQTT client, so hand it each payload as a file or a UDP datagram. See [docs/known-limits.md](docs/known-limits.md#meshtastic).
+
+## v0.3.1
+
+Fourth alpha, still a pre-release. What's new since v0.3.0 (25 December) is below. Not fit for operational use, and not yet run on a physical Raspberry Pi: read [docs/known-limits.md](docs/known-limits.md) first.
+
+**Upgrading from v0.3.0:** every track's TAK ID (`uid`) changes once, except a CoT source's own. A track v0.3.0 sent and the same track from v0.3.1 are two tracks in TAK until the old one goes stale, so upgrade every node that feeds the same TAK Server together. Ditto document IDs follow the `uid`, so they change too.
+
 - **Every TAK track has a UUID, and still shows its broadcast ID.** The CoT `uid` is now a UUID made from the ID the source broadcasts (MMSI, ICAO address, drone serial), so the same ship or aircraft has the same one on every node and in every run. The broadcast ID is in `<__pidgin entity_id>`. Ditto document IDs follow the `uid`. A CoT source keeps its own. **Every other track's `uid` changes once from v0.3.0.** See [adapters/README.md](adapters/README.md#sending-to-tak).
 - **Ship names and flight numbers in TAK.** A track's callsign is the AIS ship's name, the ADS-B flight number or the MeshCore node's name, and its broadcast ID when it has none. A ship sends its name apart from its position (message 5, or 24 for class B), so Pidgin holds each ship's latest name and puts it on the positions that follow. AIS record IDs change with the field table.
-- **Live AIS messages in several sentences.** Receivers send each sentence in its own datagram, so a live feed's ship names were quarantined in halves. They are now joined into one message.
+- **Live AIS messages in several sentences.** Receivers send each sentence in its own datagram, so a live feed's ship names were quarantined in halves. `pidgin-tak`, `pidgin-adapt` and `pidgin-filter` now join them into one message.
 - **`pidgin-tak` lists its detection options.** The usage text it prints on a wrong command now has `--detection-dimension`, `--detection-range` and `--detection-fov`, which it has taken since v0.3.0.
 
 ## v0.3.0
