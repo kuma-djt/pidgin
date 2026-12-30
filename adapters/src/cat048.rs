@@ -877,7 +877,15 @@ impl Adapter for Cat048 {
     }
 
     fn encode(&self, envelopes: &[Envelope]) -> Result<Vec<u8>, Vec<Reason>> {
-        asterix::write(&CAT048, envelopes, |env, _| mapped(self, env))
+        let out = asterix::write(&CAT048, envelopes, |env, _| mapped(self, env))?;
+        // The classes are not written: the codes and flags carried as extensions give them.
+        for (rec, env) in asterix::read(&CAT048, &out)?.iter().zip(envelopes) {
+            if matches!(&env.detection, Tri::Present(d) if d.classes != classes(rec)) {
+                let detail = "not the classes the carried I048/020, 030 and 170 give";
+                return Err(vec![reason(ReasonCode::NotAllowedValue, "/detection/classes", detail)]);
+            }
+        }
+        Ok(out)
     }
 
     fn source_fields(&self, src: &[u8]) -> Result<Vec<(String, String)>, Vec<Reason>> {
@@ -1049,12 +1057,16 @@ fn mapped(a: &Cat048, env: &Envelope) -> Result<Mapped, Reason> {
         }
         derived = derive::range_bearing_to_position(a, d).map(|(position, _)| position);
     }
-    let Tri::Present(s) = &env.space else { return Ok(out) };
-    match &s.position {
-        Tri::Absent => {}
-        Tri::Present(p) if derived.as_ref() == Some(p) => {}
-        _ => return refuse("/space/position", "I048/040 is a range and bearing, and this position is not theirs"),
+    let position = match &env.space {
+        Tri::Present(s) => &s.position,
+        _ => &Tri::Absent,
+    };
+    match (position, derived) {
+        (Tri::Absent, None) => {}
+        (Tri::Present(p), Some(d)) if *p == d => {}
+        _ => return refuse("/space/position", "not the one the range, bearing and radar site in the record give"),
     }
+    let Tri::Present(s) = &env.space else { return Ok(out) };
     match &s.altitude {
         Tri::Absent => {}
         Tri::Present(h) if is(&h.reference, "MSL") => {

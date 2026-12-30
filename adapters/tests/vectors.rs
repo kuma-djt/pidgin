@@ -271,6 +271,32 @@ fn klv_packets_from_the_misb_examples() {
     assert_eq!(quarantined("klvdata-dynamic-only"), ["/4"]);
 }
 
+/// A packet with both altitudes, framed by hand from the MISB example values. The record takes
+/// the ellipsoid height (75) and carries the MSL one (15), which must not stand in for it.
+#[test]
+fn klv_altitude_taken_out_does_not_come_back() {
+    let packet = |items: &[&[u8]]| {
+        let body = items.concat();
+        let mut p =
+            vec![0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x01, 0x01, 0x00, 0x00, 0x00];
+        p.push((body.len() + 4) as u8);
+        p.extend(body);
+        p.extend([0x01, 0x02]);
+        p.extend(klv_checksum(&p).to_be_bytes());
+        p
+    };
+    let tail = b"\x04\x06AF-101";
+    let src = packet(&[tail, &[0x0F, 0x02, 0xC2, 0x21], &[0x4B, 0x02, 0xC2, 0x21]]);
+    let mut env = envelope("klv", &src);
+    let encode = |v: &Value| by_id("klv").unwrap().encode(&[Envelope::from_value(v, &registry()).expect("valid")]);
+    assert_eq!(encode(&env).expect("unchanged encodes"), src);
+
+    env["space"].as_object_mut().expect("space").remove("altitude");
+    assert_eq!(encode(&env).expect_err("/15 is still carried")[0].path, "/space/altitude");
+    env["payload"].as_object_mut().expect("payload").remove("extensions");
+    assert_eq!(encode(&env).expect("neither altitude"), packet(&[tail]));
+}
+
 /// Published examples: each source's own test suite asserts these values. The files, their
 /// links and licenses are in fixtures/manifest.json.
 #[test]
