@@ -1,0 +1,217 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "meshtastic-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "meshtastic",
+    "format": "Meshtastic ServiceEnvelope messages carrying a position (port 3, POSITION_APP), protobuf wire form, one MQTT payload per unit",
+    "public_spec": {
+      "title": "Meshtastic mesh.proto: MeshPacket, Data and Position",
+      "url": "https://github.com/meshtastic/protobufs/blob/cd06f0c6657edfa0cf3167a52f573312f7852f45/meshtastic/mesh.proto#L23"
+    },
+    "schema_hash": "sha256:72a36e0b149575140d70402cb61e94841c54378c102377d224b250b12967fa6d"
+  },
+  "target": {
+    "spec_version": "0.2.0"
+  },
+  "default_marking": {
+    "scheme": "RURITANIA",
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ]
+  },
+  "fields": [
+    {
+      "target": "identity.native_id",
+      "source": [
+        "/packet/from"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "cast",
+          "to": "string"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "time.observed_at",
+      "source": [
+        "/packet/decoded/payload/timestamp",
+        "/packet/decoded/payload/timestamp_millis_adjust"
+      ],
+      "declared": {
+        "epoch_unit": "s",
+        "zone": "UTC"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.position",
+      "source": [
+        "/packet/decoded/payload/latitude_i",
+        "/packet/decoded/payload/longitude_i"
+      ],
+      "declared": {
+        "datum": "WGS84",
+        "axis_order": "lat_lon",
+        "angle_unit": "deg"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {
+            "datum": "WGS84",
+            "axis_order": "lon_lat",
+            "angle_unit": "deg"
+          },
+          "basis": "confusion class: lat/lon swap",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.altitude",
+      "source": [
+        "/packet/decoded/payload/altitude",
+        "/packet/decoded/payload/altitude_hae"
+      ],
+      "declared": {
+        "unit": "m",
+        "reference": "MSL"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "hae",
+          "reading": {
+            "unit": "m",
+            "reference": "HAE"
+          },
+          "basis": "confusion class: HAE vs MSL; altitude is above mean sea level and altitude_hae above the ellipsoid, each declared as itself in the envelope",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.speed",
+      "source": [
+        "/packet/decoded/payload/ground_speed"
+      ],
+      "declared": {
+        "unit": "km/h"
+      },
+      "transforms": [
+        {
+          "op": "unit_convert",
+          "from": "km/h",
+          "to": "m/s"
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "metres-per-second",
+          "reading": {
+            "unit": "m/s"
+          },
+          "basis": "confusion class: km/h vs m/s; the schema, the firmware's GPS code and both phone apps say km/h",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    },
+    {
+      "target": "space.course",
+      "source": [
+        "/packet/decoded/payload/ground_track"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [
+        {
+          "op": "linear",
+          "scale": 1e-05,
+          "offset": 0
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "magnetic",
+          "reading": {
+            "angle_unit": "deg",
+            "reference": "magnetic"
+          },
+          "basis": "confusion class: true vs magnetic; the firmware passes on the GPS course over ground, from true north",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [],
+      "status": "declared"
+    }
+  ],
+  "passthrough": [
+    "/packet/to",
+    "/packet/channel",
+    "/packet/id",
+    "/packet/rx_time",
+    "/packet/rx_snr",
+    "/packet/hop_limit",
+    "/packet/want_ack",
+    "/packet/priority",
+    "/packet/rx_rssi",
+    "/packet/delayed",
+    "/packet/via_mqtt",
+    "/packet/hop_start",
+    "/packet/public_key",
+    "/packet/pki_encrypted",
+    "/packet/next_hop",
+    "/packet/relay_node",
+    "/packet/tx_after",
+    "/packet/transport_mechanism",
+    "/packet/xeddsa_signed",
+    "/packet/ack_proof_status",
+    "/packet/slot_parity",
+    "/packet/decoded/want_response",
+    "/packet/decoded/dest",
+    "/packet/decoded/source",
+    "/packet/decoded/request_id",
+    "/packet/decoded/reply_id",
+    "/packet/decoded/emoji",
+    "/packet/decoded/bitfield",
+    "/packet/decoded/xeddsa_signature",
+    "/packet/decoded/payload/time",
+    "/packet/decoded/payload/location_source",
+    "/packet/decoded/payload/altitude_source",
+    "/packet/decoded/payload/altitude_geoidal_separation",
+    "/packet/decoded/payload/PDOP",
+    "/packet/decoded/payload/HDOP",
+    "/packet/decoded/payload/VDOP",
+    "/packet/decoded/payload/gps_accuracy",
+    "/packet/decoded/payload/fix_quality",
+    "/packet/decoded/payload/fix_type",
+    "/packet/decoded/payload/sats_in_view",
+    "/packet/decoded/payload/sensor_id",
+    "/packet/decoded/payload/next_update",
+    "/packet/decoded/payload/seq_number",
+    "/packet/decoded/payload/precision_bits",
+    "/channel_id",
+    "/gateway_id"
+  ]
+}

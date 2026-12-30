@@ -2,6 +2,10 @@
 
 Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
+## Unreleased
+
+- **Meshtastic positions into TAK, ZMeta and Ditto.** A new adapter, `meshtastic`, reads the message a Meshtastic gateway node publishes over MQTT and turns each node's position, altitude, speed and course into a track (`a-u-G`). It reads the protobuf topics, which firmware before and after 2.8 publishes; 2.8 dropped the JSON ones. Pidgin has no MQTT client, so hand it each payload as a file or a UDP datagram. See [docs/known-limits.md](docs/known-limits.md#meshtastic).
+
 ## v0.3.1
 
 Fourth alpha, still a pre-release. What's new since v0.3.0 (25 December) is below. Not fit for operational use, and not yet run on a physical Raspberry Pi: read [docs/known-limits.md](docs/known-limits.md) first.

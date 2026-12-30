@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "865e7ea18ad95b25cabef4490c4707d74842fcad8f33590450ead5b218d5a357",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "865e7ea18ad95b25cabef4490c4707d74842fcad8f33590450ead5b218d5a357",
+      "raw_b64": "CkcNGFJVUhX/////IhUIARIPUlVSIHJhZGlvIGNoZWNrSAE1GDwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBGKgBARIHUlVSLU5FVBoJITUyNTU1MjAx",
+      "reasons": [
+        {
+          "path": "/packet/decoded/portnum",
+          "code": "not_allowed_value",
+          "detail": "port 1 (TEXT_MESSAGE_APP) is not mapped; this adapter reads POSITION_APP (3)"
+        }
+      ]
+    }
+  ]
+}

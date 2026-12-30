@@ -1,9 +1,9 @@
 //! Protocol Buffers wire format, for adapters whose public format is a `.proto` schema: a
 //! message read into a JSON tree by a static schema, and written back. Only what those
-//! schemas use: proto3 `optional` and `repeated` fields (never packed), strings, doubles,
-//! floats, 32- and 64-bit integers, enums and nested messages.
+//! schemas use: proto3 `optional` and `repeated` fields (never packed), strings, bytes, bools,
+//! doubles, floats, 32- and 64-bit integers, enums and nested messages.
 //!
-//! The tree keeps the `.proto` field names. A float keeps its shortest decimal form, so 0.9
+//! The tree keeps the `.proto` field names. Bytes are lower-case hex. A float keeps its shortest decimal form, so 0.9
 //! stays 0.9 and is written back as the same 32 bits. Writing is canonical: fields in number
 //! order, the order every protobuf library writes. A field the schema does not define, a
 //! non-repeated field sent twice, an enum number the schema does not name and a non-finite
@@ -12,16 +12,25 @@
 use pidgin_core::{Reason, ReasonCode};
 use serde_json::{Map, Value};
 
+use crate::bits::{hex, unhex};
 use crate::build::reason;
 
 /// What a field holds on the wire and in the tree.
 #[derive(Debug)]
 pub enum Ty {
     Str,
+    /// `bytes`, lower-case hex in the tree.
+    Bytes,
+    Bool,
     Double,
     Float,
     Int32,
     Int64,
+    Uint32,
+    /// `sint32`: zigzag, so a small negative number is short.
+    Sint32,
+    Fixed32,
+    Sfixed32,
     Enum(&'static [&'static str]),
     Msg(&'static Msg),
 }
@@ -103,17 +112,17 @@ fn decode_at(src: &[u8], msg: &Msg, path: &str, depth: usize) -> Result<Map<Stri
         };
         let p = format!("{path}/{}", field.name);
         let want = match field.ty {
-            Ty::Str | Ty::Msg(_) => LEN,
+            Ty::Str | Ty::Bytes | Ty::Msg(_) => LEN,
             Ty::Double => I64,
-            Ty::Float => I32,
-            Ty::Int32 | Ty::Int64 | Ty::Enum(_) => VARINT,
+            Ty::Float | Ty::Fixed32 | Ty::Sfixed32 => I32,
+            Ty::Bool | Ty::Int32 | Ty::Int64 | Ty::Uint32 | Ty::Sint32 | Ty::Enum(_) => VARINT,
         };
         if wire != want {
             return Err(bad(&p, format!("wire type {wire}, the schema says {want}")));
         }
         let short = || bad(&p, "the value runs past the end".into());
         let value = match &field.ty {
-            Ty::Str | Ty::Msg(_) => {
+            Ty::Str | Ty::Bytes | Ty::Msg(_) => {
                 let n = w.varint().and_then(|n| usize::try_from(n).ok()).ok_or_else(short)?;
                 let bytes = w.take(n).ok_or_else(short)?;
                 match &field.ty {
@@ -129,6 +138,7 @@ fn decode_at(src: &[u8], msg: &Msg, path: &str, depth: usize) -> Result<Map<Stri
                         }
                         Value::Object(decode_at(bytes, m, &at, depth + 1)?)
                     }
+                    Ty::Bytes => Value::String(hex(bytes)),
                     _ => Value::String(
                         String::from_utf8(bytes.to_vec()).map_err(|_| bad(&p, "a string that is not UTF-8".into()))?,
                     ),
@@ -146,7 +156,17 @@ fn decode_at(src: &[u8], msg: &Msg, path: &str, depth: usize) -> Result<Map<Stri
                 // The shortest decimal that reads back as these 32 bits.
                 finite(v.to_string().parse().unwrap_or_default(), &p)?
             }
+            Ty::Fixed32 => Value::from(u32::from_le_bytes(w.take(4).ok_or_else(short)?.try_into().unwrap_or_default())),
+            Ty::Sfixed32 => {
+                Value::from(i32::from_le_bytes(w.take(4).ok_or_else(short)?.try_into().unwrap_or_default()))
+            }
+            Ty::Bool => Value::from(w.varint().ok_or_else(short)? != 0),
             Ty::Int32 => Value::from(w.varint().ok_or_else(short)? as i32),
+            Ty::Uint32 => Value::from(w.varint().ok_or_else(short)? as u32),
+            Ty::Sint32 => {
+                let n = w.varint().ok_or_else(short)? as u32;
+                Value::from((n >> 1) as i32 ^ -((n & 1) as i32))
+            }
             Ty::Int64 => {
                 let v = w.varint().ok_or_else(short)? as i64;
                 if v.unsigned_abs() > pidgin_core::MAX_SAFE_INTEGER {
@@ -209,28 +229,33 @@ pub fn encode(tree: &Map<String, Value>, msg: &Msg, path: &str) -> Result<Vec<u8
         };
         for (p, v) in items {
             let wrong = || vec![reason(ReasonCode::WrongType, &p, "does not fit the field's type")];
+            let varint = |n: u64| {
+                let mut b = vec![];
+                put_varint(&mut b, n);
+                (VARINT, b)
+            };
+            let int32 = || v.as_i64().and_then(|n| i32::try_from(n).ok()).ok_or_else(wrong);
+            let uint32 = || v.as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(wrong);
             let (wire, body): (u8, Vec<u8>) = match &field.ty {
                 Ty::Str => (LEN, v.as_str().ok_or_else(wrong)?.as_bytes().to_vec()),
+                Ty::Bytes => (LEN, v.as_str().and_then(unhex).ok_or_else(wrong)?),
                 Ty::Msg(m) => (LEN, encode(v.as_object().ok_or_else(wrong)?, m, &p)?),
                 Ty::Double => (I64, v.as_f64().ok_or_else(wrong)?.to_le_bytes().to_vec()),
                 Ty::Float => (I32, (v.as_f64().ok_or_else(wrong)? as f32).to_le_bytes().to_vec()),
-                Ty::Int32 => {
-                    let n = v.as_i64().and_then(|n| i32::try_from(n).ok()).ok_or_else(wrong)?;
-                    let mut b = vec![];
-                    put_varint(&mut b, i64::from(n) as u64);
-                    (VARINT, b)
-                }
-                Ty::Int64 => {
-                    let mut b = vec![];
-                    put_varint(&mut b, v.as_i64().ok_or_else(wrong)? as u64);
-                    (VARINT, b)
+                Ty::Fixed32 => (I32, uint32()?.to_le_bytes().to_vec()),
+                Ty::Sfixed32 => (I32, int32()?.to_le_bytes().to_vec()),
+                Ty::Bool => varint(u64::from(v.as_bool().ok_or_else(wrong)?)),
+                Ty::Int32 => varint(i64::from(int32()?) as u64),
+                Ty::Int64 => varint(v.as_i64().ok_or_else(wrong)? as u64),
+                Ty::Uint32 => varint(u64::from(uint32()?)),
+                Ty::Sint32 => {
+                    let n = int32()?;
+                    varint(u64::from((n << 1 ^ n >> 31) as u32))
                 }
                 Ty::Enum(names) => {
                     let s = v.as_str().ok_or_else(wrong)?;
                     let n = names.iter().position(|n| !n.is_empty() && *n == s).ok_or_else(wrong)?;
-                    let mut b = vec![];
-                    put_varint(&mut b, n as u64);
-                    (VARINT, b)
+                    varint(n as u64)
                 }
             };
             put_varint(&mut out, u64::from(field.num) << 3 | u64::from(wire));
@@ -362,6 +387,45 @@ mod tests {
             insert(&mut rebuilt, &p, v);
         }
         assert_eq!(rebuilt, back, "leaves put back in any order rebuild the tree");
+    }
+
+    /// The values protobuf's encoding guide works by hand (150 is 96 01; zigzag -2 is 3), and the
+    /// ends of each type's range.
+    #[test]
+    fn each_integer_type_has_its_own_wire_form() {
+        static M: Msg = Msg {
+            fields: &[
+                f(1, "u", Ty::Uint32),
+                f(2, "s", Ty::Sint32),
+                f(3, "x", Ty::Fixed32),
+                f(4, "y", Ty::Sfixed32),
+                f(5, "b", Ty::Bool),
+                f(6, "raw", Ty::Bytes),
+            ],
+        };
+        for (tree, wire) in [
+            (serde_json::json!({"u": 150}), "089601"),
+            (serde_json::json!({"u": u32::MAX}), "08ffffffff0f"),
+            (serde_json::json!({"s": -2}), "1003"),
+            (serde_json::json!({"s": i32::MAX}), "10feffffff0f"),
+            (serde_json::json!({"s": i32::MIN}), "10ffffffff0f"),
+            (serde_json::json!({"x": 0xdead_beef_u32}), "1defbeadde"),
+            (serde_json::json!({"y": -2}), "25feffffff"),
+            (serde_json::json!({"b": true}), "2801"),
+            (serde_json::json!({"b": false, "raw": "00ff"}), "2800320200ff"),
+        ] {
+            assert_eq!(hex(&encode(tree.as_object().unwrap(), &M, "").unwrap()), wire);
+            assert_eq!(Value::Object(decode(&unhex(wire).unwrap(), &M, "").unwrap()), tree);
+        }
+        for tree in [
+            serde_json::json!({"u": -1}),
+            serde_json::json!({"x": 1_u64 << 32}),
+            serde_json::json!({"y": 1_u64 << 31}),
+            serde_json::json!({"b": 1}),
+            serde_json::json!({"raw": "0"}),
+        ] {
+            assert!(encode(tree.as_object().unwrap(), &M, "").is_err(), "{tree}");
+        }
     }
 
     #[test]

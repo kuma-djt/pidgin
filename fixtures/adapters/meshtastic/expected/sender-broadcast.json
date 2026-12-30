@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "d879fe40cbccdbd1e21b664c066ad64ad6934a8c379c6b281c420f0f7490a4de",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "d879fe40cbccdbd1e21b664c066ad64ad6934a8c379c6b281c420f0f7490a4de",
+      "raw_b64": "Cl0N/////xX/////IioIAxIkDdqW0OsVuMwgWhg6JQDJJWsoAliOAXg2gAHwp4UNmAELuAEgSAE1/zwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gB/wGoAQESB1JVUi1ORVQaCSE1MjU1NTIwMQ==",
+      "reasons": [
+        {
+          "path": "/packet/from",
+          "code": "not_allowed_value",
+          "detail": "the broadcast address, not a node"
+        }
+      ]
+    }
+  ]
+}

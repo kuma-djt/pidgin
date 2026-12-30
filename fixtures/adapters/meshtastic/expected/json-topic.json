@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "0183f5b08188476868b1bdf4d4c35b076fdd934c5148c33658cce4172962fbe9",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "0183f5b08188476868b1bdf4d4c35b076fdd934c5148c33658cce4172962fbe9",
+      "raw_b64": "eyJjaGFubmVsIjowLCJmcm9tIjoxMzgxMzIzMjgwLCJwYXlsb2FkIjp7ImxhdGl0dWRlX2kiOi0zMzg2NTE0MzB9LCJ0eXBlIjoicG9zaXRpb24ifQ==",
+      "reasons": [
+        {
+          "path": "",
+          "code": "bad_format",
+          "detail": "JSON: this adapter reads the protobuf topics, msh/.../2/e/, not /2/json/"
+        }
+      ]
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 CI only, like ci/check_schemas.py: the decoders here are not dependencies of any crate, and
 none of them is Pidgin's. Each source is decoded by an outside decoder (pyais for AIS,
 libasterix for ASTERIX CAT062, takproto for CoT, pymavlink for MAVLink, klvdata for MISB ST 0601
-KLV, ci/meshcore/read.py with cryptography's Ed25519 for MeshCore advertisements, OpenDroneID's
+KLV, ci/meshcore/read.py with cryptography's Ed25519 for MeshCore advertisements,
+ci/meshtastic/read.py with Meshtastic's own compiled schema for its MQTT messages, OpenDroneID's
 own C decoder (ci/remoteid/read.c) for Remote ID message packs, ci/sapient/read.py with Dstl's
 compiled SAPIENT schema, Apex validator and GeographicLib for SAPIENT, the JSON parser for readsb's
 already-decoded JSON and Batear's status JSON, ci/cat048/read.py with libasterix and GeographicLib for ASTERIX CAT048,
@@ -73,8 +74,8 @@ SERVER_DETAIL = {"_flow-tags_"}
 # CoT source keeps its own. m-f (fused): ASTERIX CAT062 is the SDPS's multi-sensor system track;
 # MAVLink common.xml calls GLOBAL_POSITION_INT "the filtered global position (e.g. fused GPS and
 # accelerometers)". AIS messages 1-3 and 18 do not name the fixing device (message 5 does, apart),
-# ADS-B and MISB ST 0601 do not name the navigation source, and a MeshCore node's location may
-# be typed in, and a Remote ID Location sends only an accuracy class, so those are h-g-i-g-o, what TAK Server writes for a message with no how
+# ADS-B and MISB ST 0601 do not name the navigation source, and a MeshCore or Meshtastic node's
+# location may be typed in, and a Remote ID Location sends only an accuracy class, so those are h-g-i-g-o, what TAK Server writes for a message with no how
 # (CommonUtil.saToCot). So is a detection's, reported or computed, and a CoT source's with none,
 # which <__pidgin> names absent.
 UNKNOWN_HOW = "h-g-i-g-o"
@@ -330,6 +331,21 @@ def decode_meshcore(raw):
                    callsign=name if xml_safe else None)]
 
 
+def decode_meshtastic(raw):
+    # One MQTT payload per unit, read by ci/meshtastic/read.py with Meshtastic's own schema. The
+    # time of the fix, or none: never the time the node sent it. Its altitude above the ellipsoid,
+    # when it sends one, comes before the one above mean sea level.
+    p = reader("meshtastic").position(raw)
+    if p is None:
+        return None
+    alt_state = "present" if p["hae"] is not None else "msl" if p["msl"] is not None else "absent"
+    out = expect(p["lat"], p["lon"], 1e-9, f"meshtastic:{p['node']}", hae=p["hae"], alt_state=alt_state,
+                 course=p["course"], speed=p["speed"], tol=1e-9, time_ms=p["fix_ms"],
+                 observed="unknown" if p["fix_ms"] is None else "present")
+    out["msl"] = p["msl"]
+    return [out]
+
+
 def reader(feed):
     """ci/<feed>/read.py, loaded on first use, so other feeds' checks do not need what it imports."""
     name = f"{feed}_read"
@@ -510,7 +526,7 @@ def decode_volanti(raw, sites):
 
 
 DECODERS = {"adsb": decode_adsb, "cat062": decode_cat062, "cot": decode_cot, "klv": decode_klv,
-            "meshcore": decode_meshcore, "krakensdr": decode_krakensdr}
+            "meshcore": decode_meshcore, "meshtastic": decode_meshtastic, "krakensdr": decode_krakensdr}
 
 
 def outside(adapter, unit, clocks, received_at, sites={}):

@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "5fbd18a17eb7c93c5b0b291636e99574283812ec090322832da07eac3a772288",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "5fbd18a17eb7c93c5b0b291636e99574283812ec090322832da07eac3a772288",
+      "raw_b64": "ClwNG1JVUhX/////IioIAxIkDdqW0OsVuMwgWhg6JQDJJWsoAliOAXg2gAGAopURmAELuAEgSAE1GzwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBG6gBARIHUlVSLU5FVBoJITUyNTU1MjAx",
+      "reasons": [
+        {
+          "path": "/packet/decoded/payload/ground_track",
+          "code": "out_of_range",
+          "detail": "36000000 is beyond 35999999"
+        }
+      ]
+    }
+  ]
+}

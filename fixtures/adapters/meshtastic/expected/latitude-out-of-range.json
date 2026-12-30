@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "cd3fae35b6620c10cc51419cf5227a388e852fe1e24c96c912b44ae5b752c09b",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "cd3fae35b6620c10cc51419cf5227a388e852fe1e24c96c912b44ae5b752c09b",
+      "raw_b64": "ClwNGlJVUhX/////IioIAxIkDQHppDUVuMwgWhg6JQDJJWsoAliOAXg2gAHwp4UNmAELuAEgSAE1GjwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBGqgBARIHUlVSLU5FVBoJITUyNTU1MjAx",
+      "reasons": [
+        {
+          "path": "/packet/decoded/payload/latitude_i",
+          "code": "out_of_range",
+          "detail": "900000001 is beyond 900000000"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "dcf97e56a05147ea26aab4459e1631fd244b02946c9b2963543dff8e62418d2b",
+  "outcomes": [
+    {
+      "outcome": "accepted",
+      "input_sha256": "3d423b319fb359d921344d06604bb5fbb3149001e8c88f55e904b325bbdb5d61",
+      "envelope": {
+        "spec_version": "0.2.0",
+        "record_id": "01a27c26-19dc-7c31-95e2-a33bd8757e66",
+        "source": {
+          "system": "meshtastic",
+          "schema_hash": "sha256:72a36e0b149575140d70402cb61e94841c54378c102377d224b250b12967fa6d"
+        },
+        "mapping": {
+          "id": "meshtastic-to-pidgin",
+          "version": 1
+        },
+        "identity": {
+          "entity_id": "meshtastic:!52555215",
+          "kind": "track",
+          "crosswalk": [
+            {
+              "system": "meshtastic",
+              "native_id": "!52555215"
+            }
+          ]
+        },
+        "time": {
+          "observed_at": {
+            "$unknown": true
+          },
+          "received_at": {
+            "s": 1797379201,
+            "ns": 500000000
+          }
+        },
+        "space": {
+          "datum": "WGS84",
+          "position": {
+            "$unknown": true
+          }
+        },
+        "provenance": {
+          "originator": "meshtastic:!52555215",
+          "chain": [
+            {
+              "step": "decode:meshtastic",
+              "mapping_hash": "sha256:183b395203284c36fd1098a65f162a29f260fcb116a1bec29a30f051a320063b"
+            }
+          ]
+        },
+        "releasability": {
+          "scheme": "RURITANIA",
+          "level": "OPEN",
+          "rel_to": [
+            "RUR"
+          ]
+        },
+        "payload": {
+          "content_type": "application/x-protobuf",
+          "raw_b64": "CkoNFVJVUhX/////IhgIAxISDQAAAAAVAAAAACUAySVruAEgSAE1FTwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBFagBARIHUlVSLU5FVBoJITUyNTU1MjAx",
+          "extensions": {
+            "/channel_id": "RUR-NET",
+            "/gateway_id": "!52555201",
+            "/packet/decoded/bitfield": 1,
+            "/packet/decoded/payload/latitude_i": 0,
+            "/packet/decoded/payload/longitude_i": 0,
+            "/packet/decoded/payload/precision_bits": 32,
+            "/packet/decoded/payload/time": 1797638400,
+            "/packet/hop_limit": 3,
+            "/packet/hop_start": 3,
+            "/packet/id": 439041045,
+            "/packet/priority": 10,
+            "/packet/relay_node": 21,
+            "/packet/rx_rssi": -87,
+            "/packet/rx_snr": 6.25,
+            "/packet/rx_time": 1797638402,
+            "/packet/to": 4294967295,
+            "/packet/transport_mechanism": 1
+          }
+        }
+      }
+    }
+  ],
+  "round_trip": {
+    "byte_exact": true,
+    "fields_total": 18,
+    "fields_recovered": 18,
+    "differences": []
+  }
+}

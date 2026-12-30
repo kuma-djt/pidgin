@@ -48,6 +48,18 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **Only what the companion radio passes on.** The firmware hands the host a heard packet only when it fits its 176-byte serial frame with three bytes of signal data, so an advertisement over 173 bytes (one that has crossed many repeaters on wide path hashes) never reaches Pidgin.
 - **Tested on a pseudo-terminal, not a radio.** CI plays the companion's serial stream from MeshCore's source; no real radio has been read yet. The Windows serial path (`mode`, `\\.\COM3`) is not run in CI at all.
 
+## Meshtastic
+
+- **Off the broker, by another program.** Pidgin has no MQTT client: subscribe to `msh/+/2/e/#` (or your gateway's own root) and hand each payload over as a file or a UDP datagram, unchanged. No USB serial or Bluetooth input.
+- **Decrypted packets only.** The gateway node needs its MQTT "encryption enabled" setting off and the channel's uplink on. A packet published still encrypted is quarantined with that reason. Think about who can read that broker: the positions on it are in the clear.
+- **Positions only.** Text, telemetry, node names, map reports and Meshtastic's own TAK messages (ports 72 and 78, what a node in the TAK Tracker role sends instead of a position) are quarantined with their port named. So a node has no name in TAK: its callsign is its ID, `meshtastic:!<8 hex digits>`.
+- **The time is usually unknown.** A node sends the time of its GPS fix only with its Timestamp position flag on, which it is not by default. Without it TAK shows the time Pidgin received the message, and `<__pidgin>` names the time unknown. The time the node sent the message is kept, never used as the time of the position: a node repeats its last fix.
+- **A blurred position looks like any other in TAK.** A channel can make its nodes send only the middle of a cell, `2^(32 - precision_bits)` ten-millionths of a degree wide: at 14 bits about 2.9 km north to south. `precision_bits` stays in Pidgin's record, but the TAK event does not show it.
+- **A speed or course of 0 is unknown.** The firmware sends 0 both for no measurement and for at rest, under 1 km/h, or due north, so none of them is shown.
+- **A node's word is not checked.** Pidgin carries the sender's signature, which newer firmware sends, and whether the gateway says it verified it, and checks neither. Anyone who can publish to the broker can place any node anywhere.
+- **A newer schema stops a message.** A field added to Meshtastic's schema after the pinned version is quarantined with its number, never dropped in silence, so a firmware upgrade can need a Pidgin update.
+- **No radio yet.** Checked against Meshtastic's own schema on messages made for the purpose; no real gateway's traffic has been read.
+
 ## SAPIENT and other detections
 
 - **Decimal degrees and metres only.** A SAPIENT detection in radians, kilometres or UTM is quarantined, never converted. Dstl's own sample detection report is in UTM, so it is quarantined.
@@ -116,7 +128,7 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 
 ## Pidgin as a whole
 
-- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT048 and CAT062, CoT, MAVLink, KLV, MeshCore, Remote ID, SAPIENT, KrakenSDR, Batear, VolAnti). Pointing Pidgin at a feed it has no adapter for does not work yet.
+- **No model yet.** Mappings are written by hand for each public format (AIS, ADS-B, ASTERIX CAT048 and CAT062, CoT, MAVLink, KLV, MeshCore, Meshtastic, Remote ID, SAPIENT, KrakenSDR, Batear, VolAnti). Pointing Pidgin at a feed it has no adapter for does not work yet.
 - **No Lattice or Maven output yet.** TAK (CoT) is the only target that sends.
 - **Semantic checks are planned, not built.** Units, datum and references are declared per adapter; the checks that test a declaration against physics are not in the runtime yet.
 - **The spec is a draft** (envelope 0.3.0) and may change before 1.0.

@@ -1,0 +1,18 @@
+{
+  "adapter": "meshtastic",
+  "input_sha256": "3f05722312fef0fe0fb0d9e2a1343c3952f11ec3058f75fbbbd52434cae6ad5e",
+  "outcomes": [
+    {
+      "outcome": "quarantined",
+      "input_sha256": "3f05722312fef0fe0fb0d9e2a1343c3952f11ec3058f75fbbbd52434cae6ad5e",
+      "raw_b64": "CjgNGVJVUhX/////IgYIAxgBSAE1GTwrGj0CySVrRQAAyEBIA1gKYKn//////////wF4A5gBGagBARIHUlVSLU5FVBoJITUyNTU1MjAx",
+      "reasons": [
+        {
+          "path": "/packet/decoded/payload",
+          "code": "missing_required",
+          "detail": "no position in the message"
+        }
+      ]
+    }
+  ]
+}
