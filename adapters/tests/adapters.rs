@@ -477,6 +477,79 @@ fn every_encoder_writes_its_own_systems_id() {
     assert_eq!(seen, all().iter().map(|a| a.id().to_owned()).collect(), "every adapter is checked");
 }
 
+/// A value taken out of a record, or made unknown, does not come back in the unit encoded from it:
+/// an encoder refuses when another copy the record carries would be read in its place. Checked for
+/// every value of every fixture, by reading the encoded unit back.
+#[test]
+fn a_value_taken_out_does_not_come_back() {
+    let mut seen = BTreeSet::new();
+    let mut came_back = BTreeSet::new();
+    for (id, path, expect) in adapter_fixtures() {
+        if expect["round_trip"] != "byte_exact" {
+            continue;
+        }
+        let a = by_id(&id).expect("adapter");
+        let src = read(&format!("fixtures/{path}"));
+        let records: Vec<Value> = run(a, &src, &context(), &registry()).outcomes.iter().map(envelope_of).collect();
+        for (k, record) in records.iter().enumerate() {
+            let mut pointers = Vec::new();
+            for group in ["/time/observed_at", "/time/valid_until", "/space", "/uncertainty", "/detection"] {
+                members(record, group, &mut pointers);
+            }
+            let mut cases: Vec<Vec<String>> = pointers.into_iter().map(|p| vec![p]).collect();
+            // Encoders that write the two as one velocity refuse either alone.
+            cases.push(vec!["/space/speed_mps".into(), "/space/course".into()]);
+            for (case, unknown) in cases.iter().flat_map(|c| [(c, false), (c, true)]) {
+                let mut edited = records.clone();
+                case.iter().for_each(|p| take_out(&mut edited[k], p, unknown));
+                let admitted = edited.iter().map(|v| {
+                    match pidgin_core::admit(&serde_json::to_vec(v).expect("serializes"), &registry()) {
+                        Outcome::Accepted { envelope, .. } => Some(*envelope),
+                        Outcome::Quarantined { .. } => None,
+                    }
+                });
+                let Some(envelopes) = admitted.collect::<Option<Vec<_>>>() else { continue };
+                let Ok(bytes) = a.encode(&envelopes) else { continue };
+                seen.insert(id.clone());
+                let Ok(back) = a.decode(&bytes, &context()) else { continue };
+                let Some(pidgin_adapters::Decoded::Envelope(back)) = back.get(k) else { continue };
+                let mut found = Vec::new();
+                case.iter().for_each(|p| members(back, p, &mut found));
+                found.retain(|p| !back.pointer(p).is_some_and(Value::is_object) && is_measured(p));
+                came_back.extend(found.iter().map(|p| format!("{path}: {case:?} taken out, {p} read back")));
+            }
+        }
+    }
+    assert!(came_back.is_empty(), "{came_back:#?}");
+    assert_eq!(seen, all().iter().map(|a| a.id().to_owned()).collect(), "every adapter is checked");
+}
+
+/// Whether the value at `pointer` comes from the source unit: not the unknown marker, a constant
+/// of the format, or the sensor's site, which the operator's context gives.
+fn is_measured(pointer: &str) -> bool {
+    let given = ["$unknown", "datum", "reference", "modality", "classifier", "sensor"];
+    !pointer.split('/').any(|part| given.contains(&part))
+}
+
+/// `pointer` and everything under it that `record` holds.
+fn members(record: &Value, pointer: &str, out: &mut Vec<String>) {
+    let Some(v) = record.pointer(pointer) else { return };
+    out.push(pointer.to_owned());
+    if let Value::Object(map) = v {
+        map.keys().for_each(|k| members(record, &format!("{pointer}/{k}"), out));
+    }
+}
+
+/// Remove the value at `pointer`, or make it unknown. Nothing happens where its group is not there.
+fn take_out(record: &mut Value, pointer: &str, unknown: bool) {
+    let (group, name) = pointer.rsplit_once('/').expect("a pointer");
+    let Some(group) = record.pointer_mut(group).and_then(Value::as_object_mut) else { return };
+    group.remove(name);
+    if unknown {
+        group.insert(name.to_owned(), serde_json::json!({"$unknown": true}));
+    }
+}
+
 /// A dBFS level supplied for a Batear alarm whose own level was unknown (rms_db 0) is written,
 /// not the kept 0. A level in another reference, or a pitch on the unknown bin, is refused.
 #[test]
