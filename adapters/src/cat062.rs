@@ -643,6 +643,11 @@ fn mapped(env: &Envelope, p: &str) -> Result<Mapped, Reason> {
     let velocity = velocity::components(source, speed, course, VEL_LSB_MPS)
         .map_err(|e| reason(ReasonCode::MissingRequired, "/space", format!("I062/185 Vx and Vy: {e}")))?;
 
+    if velocity.is_none() && source.is_some() {
+        let detail = "no speed or course, but the Vx and Vy carried in I185 would give them back";
+        return Err(reason(ReasonCode::NotAllowedValue, "/space/speed_mps", detail));
+    }
+
     let mut out = Mapped::from([("I010/SAC", sac), ("I010/SIC", sic), ("I040/TRK", trk)]);
     if let Some(at) = position {
         out.insert("I105/LAT", (at.lat_deg / LATLON_LSB_DEG).round() as i64);
