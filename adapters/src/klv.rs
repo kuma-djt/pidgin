@@ -504,6 +504,14 @@ impl Adapter for Klv {
                 let raw = fit((a.value_m - ALT_MIN) / ALT_STEP, 0..=65_535, "/space/altitude/value_m")?;
                 items.push((tag, (raw as u16).to_be_bytes().to_vec()));
             }
+            // Carried beside an HAE altitude: with that one taken out, a reader would take this one.
+            Tri::Absent if items.iter().any(|&(t, _)| t == MSL) => {
+                return Err(err(
+                    ReasonCode::NotAllowedValue,
+                    "/space/altitude",
+                    "absent, but the MSL altitude carried in /15 would be read in its place",
+                ));
+            }
             Tri::Absent => {}
             Tri::Unknown => {
                 return Err(err(ReasonCode::NotAllowedValue, "/space/altitude", "ST 0601 has no unknown altitude"));
