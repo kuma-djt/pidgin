@@ -108,12 +108,15 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 
 ## The edge filter
 
-- **Only what Pidgin maps passes.** `pidgin-filter` checks a message by translating it, so a message Pidgin has no mapping for is blocked as not mapped, however well formed. On MAVLink only GLOBAL_POSITION_INT passes; heartbeats, attitude and commands are blocked. Do not put it on a control link.
+- **On every feed but MAVLink, only what Pidgin maps passes.** `pidgin-filter` checks a message by translating it, so a message Pidgin has no mapping for is blocked as not mapped, however well formed.
+- **On MAVLink, any message type in MAVLink's `all` set passes on its frame alone.** Length and checksum are checked; the values inside are checked only for GLOBAL_POSITION_INT. A message type outside the set (a vendor's private one, or one added to MAVLink after this build) is blocked, because its checksum cannot be checked, and so is a signed frame. Do not put the filter on a control link that uses either.
+- **Paparazzi's five own messages (180 to 184) are blocked.** Their IDs are ArduPilot's in MAVLink's `all` set, so their checksums do not match.
 - **A message passes whole or not at all.** An ADS-B `aircraft.json` document with one bad aircraft is blocked entirely, not trimmed.
 - **It checks form and range, not truth.** A well-formed, in-range position that is wrong still passes. Checks against physics and other feeds are planned, not built.
 - **Source authentication on MeshCore only.** A MeshCore advertisement passes only if its Ed25519 signature verifies. Nothing else checks who sent a message; signed MAVLink frames are blocked, not verified.
 - **UDP in, UDP out.** Live mode reads UDP datagrams, or a MeshCore radio on USB serial, and forwards UDP datagrams only.
-- **Datagrams are dropped, and counted, when it falls behind**, as in `pidgin-tak --listen` (above).
+- **Datagrams are dropped, and counted, when it falls behind**, as in `pidgin-tak --listen` (above). Far past its limit the operating system can also drop a few before Pidgin reads them, and those are not counted.
+- **Its speed on a Raspberry Pi is not measured yet.** [edge-filter.md](edge-filter.md#how-much-traffic-it-can-handle) has a cloud server's numbers and the command that measures yours.
 
 ## Markings
 

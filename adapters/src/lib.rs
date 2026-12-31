@@ -29,6 +29,7 @@ pub mod geoid;
 pub mod klv;
 pub mod krakensdr;
 pub mod mavlink;
+mod mavlink_messages;
 pub mod meshcore;
 pub mod meshtastic;
 pub mod proto;

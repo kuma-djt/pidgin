@@ -8,6 +8,9 @@
 //! frame by frame accounts for every frame. A signed MAVLink 2 frame is quarantined too: the
 //! signature can be neither checked nor rebuilt without the link's key.
 //!
+//! The checksum of every message in MAVLink's `all` set is checked, mapped or not, so
+//! [`is_unmapped_message`] can tell a sound frame Pidgin does not translate from a corrupt one.
+//!
 //! GLOBAL_POSITION_INT stamps its position with the sender's boot clock (`time_boot_ms`), not
 //! a time of day. SYSTEM_TIME (#2) pairs the two: a UTC time and the boot clock's reading at
 //! that moment. The transport reads each frame into [`Clocks`] before decoding it, so a
@@ -26,6 +29,7 @@ use serde_json::Value;
 
 use crate::build::{self, Record, reason};
 use crate::fields::{FieldRule, Means, Target, special};
+use crate::mavlink_messages::MESSAGES;
 use crate::{Adapter, Context, Decoded, PublicSpec, velocity};
 
 pub struct Mavlink;
@@ -65,11 +69,9 @@ const LON_MAX: i64 = 1_800_000_000;
 const VEL_STEP_MPS: f64 = 0.01;
 const HDG_UNKNOWN: i64 = 65_535;
 
-/// One message of the common set: its ID, its CRC_EXTRA byte, and its payload in wire order as
-/// (name, bytes, signed).
+/// One message this adapter reads: its ID, and its payload in wire order as (name, bytes, signed).
 struct Message {
     id: u32,
-    crc_extra: u8,
     payload: &'static [(&'static str, usize, bool)],
 }
 
@@ -81,7 +83,6 @@ impl Message {
 
 const GLOBAL_POSITION_INT: Message = Message {
     id: 33,
-    crc_extra: 104,
     payload: &[
         ("time_boot_ms", 4, false),
         ("lat", 4, true),
@@ -94,13 +95,13 @@ const GLOBAL_POSITION_INT: Message = Message {
         ("hdg", 2, false),
     ],
 };
+const GLOBAL_POSITION_INT_CRC_EXTRA: u8 = 104;
 /// The largest payload read here: GLOBAL_POSITION_INT's.
 const PAYLOAD_LEN: usize = 28;
 
 /// SYSTEM_TIME: microseconds since the Unix epoch (0 when the sender has no clock), and the
 /// sender's boot clock at the same moment.
-const SYSTEM_TIME: Message =
-    Message { id: 2, crc_extra: 137, payload: &[("time_unix_usec", 8, false), ("time_boot_ms", 4, false)] };
+const SYSTEM_TIME: Message = Message { id: 2, payload: &[("time_unix_usec", 8, false), ("time_boot_ms", 4, false)] };
 
 const FIELDS: &[FieldRule] = &[
     FieldRule {
@@ -312,12 +313,13 @@ fn mcrf4xx<'a>(bytes: impl IntoIterator<Item = &'a u8>) -> u16 {
 }
 
 /// The frame checksum: the bytes after the magic byte, then the message's CRC_EXTRA.
-fn crc(bytes: &[u8], msg: &Message) -> u16 {
-    mcrf4xx(bytes.iter().chain([&msg.crc_extra]))
+fn crc(bytes: &[u8], crc_extra: u8) -> u16 {
+    mcrf4xx(bytes.iter().chain([&crc_extra]))
 }
 
-/// One unsigned frame of `msg`, whole, its checksum right.
-fn parse(src: &[u8], msg: &'static Message) -> Result<Frame, Vec<Reason>> {
+/// The message ID of one unsigned frame, whole, its checksum right: any message in [`MESSAGES`].
+/// The checksum of any other cannot be computed, so it is refused.
+fn frame_msgid(src: &[u8]) -> Result<u32, Vec<Reason>> {
     let one = |code, path: &str, detail: String| Err(vec![reason(code, path, detail)]);
     let header = match src.first() {
         Some(&STX_V1) => 6,
@@ -329,11 +331,8 @@ fn parse(src: &[u8], msg: &'static Message) -> Result<Frame, Vec<Reason>> {
     }
     let v2 = header == 10;
     let len = usize::from(src[1]);
-    let flags = v2.then(|| (src[2], src[3]));
-    if let Some((incompat, _)) = flags
-        && incompat != 0
-    {
-        let detail = if incompat & SIGNED != 0 {
+    if v2 && src[2] != 0 {
+        let detail = if src[2] & SIGNED != 0 {
             "a signed frame: its signature can be neither checked nor rebuilt without the link key"
         } else {
             "an incompat flag this adapter does not know"
@@ -347,32 +346,62 @@ fn parse(src: &[u8], msg: &'static Message) -> Result<Frame, Vec<Reason>> {
             format!("the frame is {} bytes, the unit {}", header + len + 2, src.len()),
         );
     }
-    // MAVLink 1: magic, len, seq, sysid, compid, msgid. MAVLink 2: magic, len, incompat_flags,
-    // compat_flags, seq, sysid, compid, msgid in three bytes.
-    let at = if v2 { 4 } else { 2 };
-    let (seq, sysid, compid) = (src[at], src[at + 1], src[at + 2]);
     let msgid = if v2 { u32::from_le_bytes([src[7], src[8], src[9], 0]) } else { u32::from(src[5]) };
-    if msgid != msg.id {
-        let clock = if msgid == SYSTEM_TIME.id { " (SYSTEM_TIME is read as the sender's clock)" } else { "" };
-        return one(
-            ReasonCode::NotAllowedValue,
-            "/msgid",
-            format!("message {msgid} is not mapped{clock}; this adapter reads GLOBAL_POSITION_INT (33)"),
-        );
-    }
-    let full = msg.len();
-    let short_ok = v2 && len >= 1;
-    if len > full || (len < full && !short_ok) {
+    let Ok(at) = MESSAGES.binary_search_by_key(&msgid, |m| m.0) else {
+        let detail =
+            format!("message {msgid} is not in the MAVLink set this build knows: its checksum cannot be checked");
+        return one(ReasonCode::NotAllowedValue, "/msgid", detail);
+    };
+    let (_, crc_extra, base_len) = MESSAGES[at];
+    // MAVLink 2 drops trailing zeros, and a sender with a newer definition of the message adds
+    // extension fields at the end, which CRC_EXTRA leaves out. MAVLink 1 does neither.
+    if len == 0 || (!v2 && len != usize::from(base_len)) {
         return one(ReasonCode::BadFormat, "/len", format!("message {msgid} does not fit {len} payload bytes"));
     }
     let sent = u16::from_le_bytes([src[header + len], src[header + len + 1]]);
-    let want = crc(&src[1..header + len], msg);
+    let want = crc(&src[1..header + len], crc_extra);
     if sent != want {
         return one(ReasonCode::BadFormat, "/crc", format!("checksum {sent:#06x}, the frame gives {want:#06x}"));
     }
+    Ok(msgid)
+}
+
+/// Whether `src` is one whole, unsigned frame with its checksum right, of a message this adapter
+/// does not map: sound, but no record. Its field values are not checked.
+pub fn is_unmapped_message(src: &[u8]) -> bool {
+    frame_msgid(src).is_ok_and(|id| id != GLOBAL_POSITION_INT.id)
+}
+
+/// One sound frame of `msg`.
+fn parse(src: &[u8], msg: &'static Message) -> Result<Frame, Vec<Reason>> {
+    let msgid = frame_msgid(src)?;
+    if msgid != msg.id {
+        let clock = if msgid == SYSTEM_TIME.id { " (SYSTEM_TIME is read as the sender's clock)" } else { "" };
+        let detail = format!("message {msgid} is not mapped{clock}; this adapter reads GLOBAL_POSITION_INT (33)");
+        return Err(vec![reason(ReasonCode::NotAllowedValue, "/msgid", detail)]);
+    }
+    // MAVLink 1: magic, len, seq, sysid, compid, msgid. MAVLink 2: magic, len, incompat_flags,
+    // compat_flags, seq, sysid, compid, msgid in three bytes.
+    let v2 = src[0] == STX_V2;
+    let (header, at) = if v2 { (10, 4) } else { (6, 2) };
+    let len = usize::from(src[1]);
+    if len > msg.len() {
+        let detail = format!("message {msgid} does not fit {len} payload bytes");
+        return Err(vec![reason(ReasonCode::BadFormat, "/len", detail)]);
+    }
     let mut payload = [0u8; PAYLOAD_LEN];
     payload[..len].copy_from_slice(&src[header..header + len]);
-    Ok(Frame { magic: src[0], len, flags, seq, sysid, compid, msg, payload, crc: sent })
+    Ok(Frame {
+        magic: src[0],
+        len,
+        flags: v2.then(|| (src[2], src[3])),
+        seq: src[at],
+        sysid: src[at + 1],
+        compid: src[at + 2],
+        msg,
+        payload,
+        crc: u16::from_le_bytes([src[header + len], src[header + len + 1]]),
+    })
 }
 
 /// Each sender's latest SYSTEM_TIME, by (system ID, component ID): its boot clock in ms and the
@@ -578,7 +607,7 @@ impl Adapter for Mavlink {
             _ => return Err(err(ReasonCode::NotAllowedValue, "/magic", "254 for MAVLink 1 or 253 for MAVLink 2")),
         };
         out.extend(payload);
-        out.extend(crc(&out[1..], &GLOBAL_POSITION_INT).to_le_bytes());
+        out.extend(crc(&out[1..], GLOBAL_POSITION_INT_CRC_EXTRA).to_le_bytes());
         Ok(out)
     }
 
