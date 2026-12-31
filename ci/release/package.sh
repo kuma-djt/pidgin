@@ -21,6 +21,9 @@ cp -r examples/mavlink-to-tak examples/meshcore-to-tak examples/edge-filter "$di
 # The binaries embed GeographicLib's EGM96 grid; its source and licence ride along.
 printf '\n' >> "$dir/THIRD-PARTY-LICENSES.txt"
 cat adapters/geoid/README.md >> "$dir/THIRD-PARTY-LICENSES.txt"
+# So do those of the MAVLink message table.
+printf '\n' >> "$dir/THIRD-PARTY-LICENSES.txt"
+cat adapters/mavlink/README.md >> "$dir/THIRD-PARTY-LICENSES.txt"
 cd "$out"
 if [[ -n $ext ]]; then
   7z a -bd -tzip "pidgin-$version-$name.zip" "pidgin-$version-$name" > /dev/null

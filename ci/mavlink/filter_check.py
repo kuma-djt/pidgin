@@ -12,8 +12,13 @@ own, some of them broken first, with a fixed seed:
   whose value MAVLink's degE7 latitude cannot hold,
 - and garbage datagrams that start no frame.
 
-Passes: an unbroken GLOBAL_POSITION_INT whose fields are in MAVLink's ranges, and nothing else
-(pidgin-filter passes only what Pidgin maps; every other message is blocked as not mapped).
+After the flight comes one MAVLink 2 frame of every message in pymavlink's `all` dialect, and one
+MAVLink 1 frame of each it has there, with random payloads, and each again with its checksum
+broken; then a frame of a message ID no dialect defines, and a signed heartbeat.
+
+Passes: an unbroken, unsigned frame of any message, a GLOBAL_POSITION_INT only with its fields in
+MAVLink's ranges. A message ID outside MAVLink's current set is blocked, since its checksum
+cannot be checked.
 Checked: the forwarded datagrams are exactly those frames, byte for byte and in order; every
 other datagram has a blocked line holding its bytes; the totals add up.
 
@@ -30,11 +35,15 @@ import sys
 import tempfile
 import time
 
-# ArduPilot's dialect: the common set plus the messages ArduPilot adds, so every frame the SITL
-# flight sends is one pymavlink can check.
-from pymavlink.dialects.v20 import ardupilotmega as mavlink2
+# Every dialect: the common set plus the messages ArduPilot and others add, so every frame the
+# SITL flight sends is one pymavlink can check.
+from pymavlink.dialects.v10 import all as mavlink1
+from pymavlink.dialects.v20 import all as mavlink2
 
 LISTEN, FORWARD = 14560, 14561
+# Messages this pymavlink still has and MAVLink's current XML and C library do not:
+# MISSION_CHECKSUM, NAV_FILTER_BIAS, RADIO_CALIBRATION, UALBERTA_SYS_STATUS.
+RETIRED = {53, 220, 221, 222}
 
 
 def parse(datagram):
@@ -51,12 +60,36 @@ def read(datagram):
 
 
 def passes(datagram):
-    """One sound, unsigned GLOBAL_POSITION_INT, every field in MAVLink's range."""
+    """One sound, unsigned frame of a message in MAVLink's current set; a GLOBAL_POSITION_INT with
+    every field in MAVLink's range."""
     msgs = read(datagram)
-    if len(msgs) != 1 or msgs[0].get_type() != "GLOBAL_POSITION_INT" or msgs[0].get_signed():
+    # get_signed() is false for any signature pymavlink has no key for, so read the frame's own flag.
+    if len(msgs) != 1 or msgs[0].get_header().incompat_flags or msgs[0].get_msgId() in RETIRED:
         return False
     m = msgs[0]
+    if m.get_type() != "GLOBAL_POSITION_INT":
+        return True
     return abs(m.lat) <= 900_000_000 and abs(m.lon) <= 1_800_000_000 and (m.hdg < 36_000 or m.hdg == 65_535)
+
+
+def every_message(rng):
+    """(datagram, how), as `broken` gives them: a frame of every message pymavlink knows, sound and
+    with its checksum broken, then an unknown message and a signed one. pymavlink frames each."""
+    out = []
+    for dialect in (mavlink2, mavlink1):
+        mav = dialect.MAVLink(None, srcSystem=1, srcComponent=1)
+        for msgid, cls in sorted(dialect.mavlink_map.items()):
+            if dialect is mavlink1 and msgid > 255:
+                continue  # MAVLink 1's message ID is one byte
+            payload = rng.randbytes(cls.unpacker.size)
+            frame = dialect.MAVLink_message(msgid, cls.msgname)._pack(mav, cls.crc_extra, payload)
+            out.append((frame, "retired" if msgid in RETIRED else "every message"))
+            out.append((frame[:-1] + bytes([frame[-1] ^ 0xFF]), "checksum broken"))
+    mav = mavlink2.MAVLink(None, srcSystem=1, srcComponent=1)
+    out.append((mavlink2.MAVLink_message(999_999, "NONE")._pack(mav, 0, b"\x01"), "no such message"))
+    mav.signing.secret_key, mav.signing.sign_outgoing = bytes(range(32)), True
+    out.append((mav.heartbeat_encode(2, 3, 81, 0, 4).pack(mav), "signed"))
+    return out
 
 
 def broken(frames, rng):
@@ -94,9 +127,10 @@ def main():
     p.add_argument("--context", required=True)
     a = p.parse_args()
     frames = [open(os.path.join(a.flight, n), "rb").read() for n in sorted(os.listdir(a.flight))]
-    sent = broken(frames, random.Random(19))
+    rng = random.Random(19)
+    sent = broken(frames, rng) + every_message(rng)
     for datagram, how in sent:
-        if how in ("bit flipped", "cut short", "garbage") and read(datagram):
+        if how in ("bit flipped", "cut short", "garbage", "checksum broken") and read(datagram):
             sys.exit(f"pymavlink reads a message from a datagram {how}: {datagram.hex()}")
         if how is None and [m.get_type() for m in parse(datagram)].count("BAD_DATA"):
             sys.exit(f"pymavlink reads the flight's own frame as bad data: {datagram.hex()}")
@@ -148,12 +182,14 @@ def main():
     if dropped:
         fail.append(f"datagrams dropped for backlog: {dropped}")
     if got != want:
-        fail.append(f"forwarded {len(got)} datagrams, want {len(want)} pymavlink-sound positions, same bytes in order")
+        fail.append(f"forwarded {len(got)} datagrams, want {len(want)} pymavlink-sound frames, same bytes in order")
     if blocked != [d.hex() for d, _ in sent if not passes(d)]:
         fail.append(f"{len(blocked)} blocked lines do not match the {len(sent) - len(want)} datagrams that should not pass")
     if (totals["passed"], totals["blocked"]) != (len(want), len(sent) - len(want)):
         fail.append(f"totals {totals} do not add up to {len(want)} passed, {len(sent) - len(want)} blocked")
-    for how, reason in [("latitude past 90", "out_of_range /payload/lat"), ("cut short", "bad_format /len")]:
+    for how, reason in [("latitude past 90", "out_of_range /payload/lat"), ("cut short", "bad_format /len"),
+                        ("checksum broken", "bad_format /crc"), ("signed", "not_allowed_value /incompat_flags"),
+                        ("no such message", "not_allowed_value /msgid"), ("retired", "not_allowed_value /msgid")]:
         if totals["by_reason"].get(reason, 0) < hows.get(how, 0):
             fail.append(f"{hows[how]} datagrams {how}, {totals['by_reason'].get(reason, 0)} counted as {reason}")
     if fail:

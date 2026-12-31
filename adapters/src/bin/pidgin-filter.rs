@@ -3,7 +3,9 @@
 //!
 //! Malformed? No passage. Checks every source unit the way Pidgin's ingest does (the adapter's
 //! decode, then the core's boundary validation) and lets a unit through only when every record
-//! in it passes. A unit that passes goes on unchanged, byte for byte: nothing is translated.
+//! in it passes. A MAVLink frame of a message Pidgin does not map (a heartbeat, a command) passes
+//! on its framing and checksum alone; one whose message ID is not in the MAVLink set this build
+//! knows is blocked, since its checksum cannot be checked. A unit that passes goes on unchanged, byte for byte: nothing is translated.
 //! With `--forward`, passed units go out as UDP datagrams to that address: live, the passed
 //! units of each datagram leave together in one datagram, in order; from files, one datagram
 //! per file. Live, each datagram is cut into units as `pidgin-tak --listen` cuts it (a MAVLink
@@ -38,7 +40,7 @@ use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::process::ExitCode;
 
 use pidgin_adapters::bits::hex;
-use pidgin_adapters::{Adapter, Context, by_id, run};
+use pidgin_adapters::{Adapter, Context, by_id, mavlink, run};
 use pidgin_core::{Reason, Registry, Tri};
 use serde_json::{Value, json};
 
@@ -172,8 +174,12 @@ impl Filter<'_> {
     }
 }
 
-/// Whether `unit` passes ingest whole, and if not, every distinct reason its records failed.
+/// Whether `unit` passes ingest whole, or is a sound MAVLink frame Pidgin does not map, and if
+/// neither, every distinct reason its records failed.
 fn check(adapter: &dyn Adapter, unit: &[u8], ctx: &Context, reg: &Registry) -> Result<(), Vec<Reason>> {
+    if adapter.id() == "mavlink" && mavlink::is_unmapped_message(unit) {
+        return Ok(());
+    }
     let report = run(adapter, unit, ctx, reg);
     if report.accepted() {
         return Ok(());
@@ -220,9 +226,14 @@ mod tests {
     fn every_single_bit_flip_of_a_pymavlink_frame_is_blocked() {
         let (reg, ctx) = setup();
         let mavlink = by_id("mavlink").unwrap();
-        for name in
-            ["v1-heading-west.bin", "v2-climbing-north-east.bin", "v2-heading-unknown.bin", "v2-hover-truncated.bin"]
-        {
+        for name in [
+            "v1-heading-west.bin",
+            "v2-climbing-north-east.bin",
+            "v2-heading-unknown.bin",
+            "v2-hover-truncated.bin",
+            "heartbeat-not-mapped.bin",
+            "system-time.bin",
+        ] {
             let frame = fixture(name);
             assert_eq!(check(mavlink, &frame, &ctx, &reg), Ok(()), "{name}");
             for bit in 0..frame.len() * 8 {
@@ -254,6 +265,18 @@ mod tests {
         assert_eq!(&buf[..n], [a, b].concat().as_slice());
         let want = Totals { passed: 2, blocked: 1, by_reason: [("bad_format /crc".to_owned(), 1)].into() };
         assert!(filter.totals == want);
+    }
+
+    /// pymavlink's heartbeat, its message ID changed to one no MAVLink dialect defines (999999):
+    /// its checksum cannot be checked, so it is blocked and the ID named.
+    #[test]
+    fn a_message_no_dialect_defines_is_blocked_by_name() {
+        let (reg, ctx) = setup();
+        let mut frame = fixture("heartbeat-not-mapped.bin");
+        frame[7..10].copy_from_slice(&999_999u32.to_le_bytes()[..3]);
+        let reasons = check(by_id("mavlink").unwrap(), &frame, &ctx, &reg).unwrap_err();
+        assert_eq!(key(&reasons[0]), "not_allowed_value /msgid");
+        assert!(reasons[0].detail.starts_with("message 999999 "), "{}", reasons[0].detail);
     }
 
     /// One bad field counts once per blocked unit, however many records show it.
