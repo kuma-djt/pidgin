@@ -63,7 +63,7 @@ python3 ci/mavlink/filter_speed.py --bin <path to pidgin-filter>
 
 It sends frames over UDP faster and faster until one is lost, then reports the highest rate that held for 5 seconds with none lost, once for heartbeats (frame checks only) and once for positions (every value checked too). A real drone's stream is a mix, so its limit is between the two.
 
-Measured on 2026-12-31 on a cloud server (4 cores of an Intel Xeon at 2.1 GHz), with the sender on the same machine: about 90,000 heartbeats a second, and about 11,000 positions a second. **This is not a Raspberry Pi result.** No Pi has been measured yet; expect different numbers there.
+Measured on 2026-12-31 on a cloud server (4 cores of an Intel Xeon at 2.1 GHz), with the sender on the same machine: about 90,000 heartbeats a second, and 8,000 to 11,000 positions a second from run to run. **This is not a Raspberry Pi result.** No Pi has been measured yet; expect different numbers there.
 
 It needs a `pidgin-filter` newer than v0.3.1, which blocks heartbeats. Until the next release, build one on the Pi with [Rust](https://rustup.rs) installed:
 

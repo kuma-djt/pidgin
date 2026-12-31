@@ -15,7 +15,8 @@ minute. Two feeds, because they cost the filter different work:
 
 A real drone's stream is a mix, so its limit lies between the two. The sender runs on the same
 machine and takes some of its time, and past some rate it is the sender that cannot keep up; the
-result then says "at least". Exits 1 if a feed does not hold --floor messages a second.
+result then says "at least". The filter's queue of 1,024 can hide an excess of about 200 a second
+over the 5 seconds, so read the result to no closer than that. Exits 1 if a feed does not hold --floor messages a second.
 """
 
 import argparse
@@ -99,22 +100,22 @@ def limit(filt, frame):
     good, bad, rate = 0, None, START
     while bad is None and rate <= TOP:
         ok, reached = filt.holds(frame, rate)
-        if ok and reached < rate * 0.9:
-            return reached, True
         good, bad = (reached, None) if ok else (good, rate)
+        if reached < rate * 0.9:
+            break
         rate *= 2
-    if bad is None:
-        return good, True
-    for _ in range(3):
+    sender = bad is None
+    for _ in range(0 if sender else 3):
         rate = (good + bad) / 2
         ok, reached = filt.holds(frame, rate)
         good, bad = (max(good, reached), bad) if ok else (good, rate)
-    # One clean second can be luck: the rate must hold again, for longer.
+    # One clean second can be luck, or the filter's queue of 1,024 hiding that it falls behind:
+    # the rate must hold again, for longer.
     while good >= 100:
         ok, reached = filt.holds(frame, good, 5)
         if ok:
-            return reached, False
-        good *= 0.75
+            return reached, sender
+        good, sender = good * 0.75, False
     return 0, False
 
 
