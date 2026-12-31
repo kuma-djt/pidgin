@@ -115,7 +115,8 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **It checks form and range, not truth.** A well-formed, in-range position that is wrong still passes. Checks against physics and other feeds are planned, not built.
 - **Source authentication on MeshCore only.** A MeshCore advertisement passes only if its Ed25519 signature verifies. Nothing else checks who sent a message; signed MAVLink frames are blocked, not verified.
 - **UDP in, UDP out.** Live mode reads UDP datagrams, or a MeshCore radio on USB serial, and forwards UDP datagrams only.
-- **Datagrams are dropped, and counted, when it falls behind**, as in `pidgin-tak --listen` (above).
+- **Datagrams are dropped, and counted, when it falls behind**, as in `pidgin-tak --listen` (above). Far past its limit the operating system can also drop a few before Pidgin reads them, and those are not counted.
+- **Its speed on a Raspberry Pi is not measured yet.** [edge-filter.md](edge-filter.md#how-much-traffic-it-can-handle) has a cloud server's numbers and the command that measures yours.
 
 ## Markings
 

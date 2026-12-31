@@ -53,6 +53,25 @@ If the filter falls behind the feed, up to 1024 datagrams wait; past that each n
 
 From files instead of a live feed (`./pidgin-filter --adapter mavlink --registry ... --context ... <file-or-dir>...`) it checks each file as one message, prints the totals once at the end, and gives the same output on every run and every machine.
 
+## How much traffic it can handle
+
+[`ci/mavlink/filter_speed.py`](../ci/mavlink/filter_speed.py) measures it on the machine in front of you. It needs only Python 3 and takes about a minute. From the root of a clone of this repo:
+
+```sh
+python3 ci/mavlink/filter_speed.py --bin <path to pidgin-filter>
+```
+
+It sends frames over UDP faster and faster until one is lost, then reports the highest rate that held for 5 seconds with none lost, once for heartbeats (frame checks only) and once for positions (every value checked too). A real drone's stream is a mix, so its limit is between the two.
+
+Measured on 2026-12-31 on a cloud server (4 cores of an Intel Xeon at 2.1 GHz), with the sender on the same machine: about 90,000 heartbeats a second, and about 11,000 positions a second. **This is not a Raspberry Pi result.** No Pi has been measured yet; expect different numbers there.
+
+It needs a `pidgin-filter` newer than v0.3.1, which blocks heartbeats. Until the next release, build one on the Pi with [Rust](https://rustup.rs) installed:
+
+```sh
+cargo build --manifest-path core/Cargo.toml --locked --release --bin pidgin-filter
+python3 ci/mavlink/filter_speed.py --bin core/target/release/pidgin-filter
+```
+
 ## How it is proven
 
 - **Unit tests** (`adapters/src/bin/pidgin-filter.rs`): every sound frame pymavlink wrote passes, and every single-bit flip of each one is blocked; a message type no dialect defines is blocked and named; good frames around a corrupt one leave byte for byte, in order, and the corrupt one is counted under `bad_format /crc`.

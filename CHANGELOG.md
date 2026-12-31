@@ -4,7 +4,7 @@ Releases of the Pidgin binaries. The spec has its own changelog: [spec/CHANGELOG
 
 ## Unreleased
 
-- **The edge filter passes every well-formed MAVLink message, not just positions.** `pidgin-filter` now checks the length and checksum of all 390 message types in MAVLink's `all` set, so heartbeats, attitude, commands and the rest go through unchanged and corrupt ones are blocked. A message type outside that set is still blocked, because its checksum cannot be checked, and so is a signed frame. See [docs/edge-filter.md](docs/edge-filter.md).
+- **The edge filter passes every well-formed MAVLink message, not just positions.** `pidgin-filter` now checks the length and checksum of all 390 message types in MAVLink's `all` set, so heartbeats, attitude, commands and the rest go through unchanged and corrupt ones are blocked. A message type outside that set is still blocked, because its checksum cannot be checked, and so is a signed frame. `python3 ci/mavlink/filter_speed.py --bin <pidgin-filter>` measures how much traffic it keeps up with on your machine. See [docs/edge-filter.md](docs/edge-filter.md).
 
 - **Meshtastic positions into TAK, ZMeta and Ditto.** A new adapter, `meshtastic`, reads the message a Meshtastic gateway node publishes over MQTT and turns each node's position, altitude, speed and course into a track (`a-u-G`). It reads the protobuf topics, which firmware before and after 2.8 publishes; 2.8 dropped the JSON ones. Pidgin has no MQTT client, so hand it each payload as a file or a UDP datagram. See [docs/known-limits.md](docs/known-limits.md#meshtastic).
 
