@@ -4,7 +4,7 @@ Every contributor, human or agent, reads this file before changing anything in t
 
 ## What Pidgin is
 
-Pidgin is an open spec of thin data primitives plus a conformance harness. Any feed (CoT, AIS, ADS-B, ASTERIX CAT062, Lattice SDK and others) maps into one envelope, and the harness proves the mapping is right before anyone approves it. Phase 1 is the spec and the harness. The mapping compiler and cache are Phase 2 and are out of scope until Phase 1 is done.
+Pidgin is an open spec of thin data primitives plus a conformance harness. Any feed (CoT, AIS, ADS-B, ASTERIX CAT062, Lattice SDK and others) maps into one envelope, and the harness proves the mapping is right before anyone approves it. Phase 1 is the spec and the harness. The mapping compiler and cache are Phase 2 and are out of scope until Phase 1 is done, with one part opened early: the unseen-feed loop, which works out a mapping for a JSON feed Pidgin has no adapter for, tests it, and saves it for a person to start. Dugan opened it on 2027-01-01, with no model in it. Sharing mappings between nodes, a model, and every other part of Phase 2 stay out of scope.
 
 ## Sources and content
 
@@ -29,7 +29,7 @@ Pidgin is an open spec of thin data primitives plus a conformance harness. Any f
 
 14. **Determinism is required.** The same input gives the same output bytes, on every run and every machine. The runtime path never reads wall-clock time, random numbers, environment-dependent locale, or hash-map iteration order. Output maps are ordered (`BTreeMap`). Record IDs come from the input; the runtime never generates them.
 15. **Double-run hash check.** CI runs the runtime twice over the same input and fails if the output hashes differ. Every evidence report carries the same check.
-16. **Closed transform set.** Transforms are a closed set of pure operations: rename, cast, unit convert, split, join, lookup. No arbitrary code, no scripting hooks.
+16. **Closed transform set.** Transforms are a closed set of pure operations: rename, cast, unit convert, split, join, lookup, and those `spec/v0/declaration.md` adds. No arbitrary code, no scripting hooks.
 
 ## The AI boundary
 
