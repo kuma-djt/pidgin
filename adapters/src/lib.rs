@@ -28,6 +28,7 @@ pub mod fields;
 pub mod geoid;
 pub mod klv;
 pub mod krakensdr;
+pub mod learn;
 pub mod mapped;
 pub mod mavlink;
 mod mavlink_messages;
