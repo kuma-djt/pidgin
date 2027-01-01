@@ -28,6 +28,7 @@ pub mod fields;
 pub mod geoid;
 pub mod klv;
 pub mod krakensdr;
+pub mod mapped;
 pub mod mavlink;
 mod mavlink_messages;
 pub mod meshcore;
@@ -45,7 +46,8 @@ pub mod velocity;
 pub mod volanti;
 pub mod zmeta;
 
-use pidgin_core::{Egress, Envelope, Instant, Outcome, Reason, Registry, Release, Tri, release};
+use pidgin_core::declaration::MappingId;
+use pidgin_core::{Egress, Envelope, Instant, Outcome, Reason, Registry, Release, Tri, release, sha256_hex};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -156,15 +158,24 @@ pub enum Decoded {
 /// One public format.
 pub trait Adapter: Sync {
     /// Short name: the envelope's `source.system` and the fixture folder name.
-    fn id(&self) -> &'static str;
+    fn id(&self) -> &str;
     /// Media type of the source unit, carried in `payload.content_type`.
-    fn content_type(&self) -> &'static str;
+    fn content_type(&self) -> &str;
     /// The public documents this adapter follows.
-    fn public_specs(&self) -> &'static [PublicSpec];
+    fn public_specs(&self) -> &[PublicSpec];
     /// The mapping declaration in the spec format, as committed in `adapters/declarations/`.
-    fn declaration(&self) -> &'static [u8];
+    fn declaration(&self) -> &[u8];
     /// Every source field and what its missing, null, empty and sentinel values mean.
-    fn fields(&self) -> &'static [FieldRule];
+    fn fields(&self) -> &[FieldRule];
+    /// `sha256:<hex>` of the source schema the mapping was built against: the rendered field
+    /// table. Changes whenever a field rule changes.
+    fn schema_hash(&self) -> String {
+        format!("sha256:{}", sha256_hex(fields::render(self.id(), self.public_specs(), self.fields()).as_bytes()))
+    }
+    /// The mapping each envelope names.
+    fn mapping(&self) -> MappingId {
+        MappingId { id: format!("{}-to-pidgin", self.id()), version: 1 }
+    }
     /// Decode one source unit into envelope JSON values, not yet validated, one per record.
     /// A record that is bad on its own is [`Decoded::Quarantined`] and the others still
     /// decode. `Err` quarantines the whole unit: only when no record can be read safely (not

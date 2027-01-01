@@ -12,6 +12,7 @@ use common::{adapter_fixtures, context, read, registry};
 const TARGET: Target = Target {
     stale_after_s: 60,
     msl_geoid: None,
+    track_dimension: None,
     detection_dimension: None,
     detection_range_m: None,
     detection_fov_deg: None,
