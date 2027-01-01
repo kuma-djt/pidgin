@@ -4,7 +4,7 @@ CI only, like ci/tak_check.py: pymavlink (LGPL-3.0) is not a dependency of any c
 ArduPilot SITL binary (GPL-3.0) is built in CI from a pinned commit, never committed. The flight
 is fresh on every run: the feed is a real autopilot's output, not a fixture Pidgin was tested on.
 
-    fly.py --sitl ARDUCOPTER --defaults COPTER.PARM --out DIR
+    fly.py --sitl ARDUCOPTER --defaults COPTER.PARM --out DIR [--forward HOST:PORT] [--laps N]
 
 Starts the copter at a fixed home, asks for every stream at 4 Hz and GLOBAL_POSITION_INT at
 5 Hz, takes off in GUIDED
@@ -12,10 +12,15 @@ mode, flies to two waypoints, and records the raw bytes it receives. pymavlink t
 stream into frames, each written as it arrived: Pidgin reads one frame per unit, and the
 transport, not Pidgin, splits a stream. Every frame is kept, whatever its message, so Pidgin
 has to account for each one.
+
+--forward also sends each frame to a UDP port as it arrives, for a program that reads the drone
+live (mavlink2rest, ci/learn/prove.sh). --laps N then flies N times round a rectangle, for a
+flight with turns in it.
 """
 
 import argparse
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -26,6 +31,7 @@ from pymavlink.dialects.v20 import common as mavlink2
 
 HOME = (-35.363261, 149.165230, 584.0, 353.0)
 WAYPOINTS = [(-35.36226, 149.16523, 30.0), (-35.36226, 149.16723, 40.0)]
+LAP = [(-35.36326, 149.16723, 30.0), (-35.36326, 149.16523, 40.0), *WAYPOINTS]
 
 
 def wait(mav, what, test, seconds):
@@ -42,7 +48,7 @@ def command(mav, cmd, *params):
     mav.mav.command_long_send(mav.target_system, mav.target_component, cmd, 0, *params)
 
 
-def fly(mav):
+def fly(mav, waypoints):
     mav.wait_heartbeat(timeout=60)
     # Every stream at 4 Hz, as a ground station asks for them, then positions at 5 Hz.
     mav.mav.request_data_stream_send(mav.target_system, mav.target_component, mavlink2.MAV_DATA_STREAM_ALL, 4, 1)
@@ -58,7 +64,7 @@ def fly(mav):
         wait(mav, "a heartbeat", lambda m: m.get_type() == "HEARTBEAT", 10)
     command(mav, mavlink2.MAV_CMD_NAV_TAKEOFF, 0, 0, 0, 0, 0, 0, 20)
     wait(mav, "20 m", lambda m: m.get_type() == "GLOBAL_POSITION_INT" and m.relative_alt > 18_000, 60)
-    for lat, lon, alt in WAYPOINTS:
+    for lat, lon, alt in waypoints:
         mav.mav.set_position_target_global_int_send(
             0, mav.target_system, mav.target_component, mavlink2.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT,
             0b0000_1111_1111_1000, int(lat * 1e7), int(lon * 1e7), alt, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -86,6 +92,8 @@ def main():
     p.add_argument("--sitl", required=True)
     p.add_argument("--defaults", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--forward")
+    p.add_argument("--laps", type=int, default=0)
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     work = tempfile.mkdtemp()
@@ -106,7 +114,12 @@ def main():
         if mav is None:
             sys.exit("SITL: no MAVLink on tcp:5760")
         mav.setup_logfile_raw(raw_path)
-        fly(mav)
+        if a.forward:
+            host, port = a.forward.rsplit(":", 1)
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            mav.message_hooks.append(
+                lambda _, msg: msg.get_type() != "BAD_DATA" and sock.sendto(msg.get_msgbuf(), (host, int(port))))
+        fly(mav, WAYPOINTS + LAP * a.laps)
         mav.logfile_raw.close()
         mav.close()
     finally:
