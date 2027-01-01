@@ -341,18 +341,24 @@ impl MarkingTerms {
     const KEYS: &[&str] = &["classification", "marking", "releasab", "caveat", "dissem"];
 
     pub fn new(reg: &Registry) -> MarkingTerms {
-        MarkingTerms(reg.schemes.iter().flat_map(|s| s.levels.iter().chain(&s.dissem_controls)).cloned().collect())
+        let terms = reg.schemes.iter().flat_map(|s| s.levels.iter().chain(&s.dissem_controls));
+        MarkingTerms(terms.map(|t| Self::words(t)).collect())
+    }
+
+    /// The words of `s` in lower case, each with a space on both sides, whatever was between them.
+    fn words(s: &str) -> String {
+        s.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .fold(" ".into(), |a, w| a + w + " ")
     }
 
     /// The first leaf that looks like a marking.
     pub fn find<'a>(&self, leaves: &'a BTreeMap<String, &Value>) -> Option<&'a str> {
-        let word = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_');
         let named = |p: &str| Self::KEYS.iter().any(|k| p.to_ascii_lowercase().contains(k));
         let holds = |v: &Value| {
-            v.as_str().is_some_and(|s| {
-                self.0.iter().any(|t| t.eq_ignore_ascii_case(s.trim()))
-                    || s.split(|c| !word(c)).any(|w| self.0.contains(w))
-            })
+            let words = Self::words(v.as_str().unwrap_or_default());
+            self.0.iter().any(|t| words.contains(t))
         };
         leaves.iter().find(|(p, v)| named(p) || holds(v)).map(|(p, _)| p.as_str())
     }

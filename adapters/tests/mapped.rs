@@ -139,6 +139,14 @@ fn what_a_mapping_was_not_made_for_is_quarantined() {
         let reasons = decode(&m, &message).expect_err(name);
         assert_eq!(reasons[0].path, path, "{name}: {reasons:?}");
     }
+    // A level or a control, however it is written and whatever is around it.
+    let noted = |note: &str| json!({"n": 1, "note": note});
+    let m = mapping(&noted(""), json!([]), json!(["/n", "/note"]));
+    for note in ["sealed//no-press", "Sealed", "x no-press y", "GUARDED_x", "No Press", "no_press;"] {
+        let reasons = decode(&m, &noted(note)).expect_err(note);
+        assert!(reasons[0].detail.contains("looks like a marking"), "{note}: {reasons:?}");
+    }
+    decode(&m, &noted("reopened unsealed press")).expect("no term in it");
     let keyed = json!({"n": 1, "Releasability": 2});
     let reasons = decode(&mapping(&keyed, json!([]), json!(["/n"])), &keyed).expect_err("a marking");
     assert_eq!(reasons[0].path, "/Releasability");
