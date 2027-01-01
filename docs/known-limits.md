@@ -21,6 +21,18 @@ Pidgin is alpha. It is not fit for operational use: do not rely on what it shows
 - **One reader per pipe, and no replay.** A reader sees what arrives after it starts. Datagrams are dropped, and counted, when the reader falls behind, as in `pidgin-tak --listen` (above).
 - **Whole records, before release.** It prints every record whatever its marking, for use on this node only.
 
+## Feeds with no adapter (`pidgin-learn`)
+
+- **JSON only, recorded first.** One JSON object to a message. No binary formats, CSV or XML, and it does not listen to a live feed while it works: `pidgin-tak --mapping` does that once the mapping is saved.
+- **The vehicle has to move, and turn.** Position is proven by how it moves against a speed in the same message. A hover, a straight line, or a feed with a position and no speed gives no mapping.
+- **Speed and course come from north and east speeds only.** A single speed field may be airspeed, and a single angle may be where the nose points, so neither is ever marked proven, however well it fits.
+- **Altitude and most times stay unknown.** The feed does not show what an altitude is above, or that a clock counting from start-up is the time of day.
+- **It proves the fields, not the feed.** A vehicle reporting a false track, or every position off by the same amount, fits just as well.
+- **One track unless you say otherwise.** Without `--id`, a feed of several vehicles is not split.
+- **A new shape is set aside.** A message with a field added, gone or of another type, or with a word it never saw in a field that never changed, is quarantined until you run it again.
+- **TAK only.** `pidgin-zmeta`, `pidgin-ditto`, `pidgin-adapt` and `pidgin-filter` do not take a mapping.
+- **Slow when dozens of fields all drift like positions.** The simulator flight takes about two seconds and 60 ordinary fields about three, but every added field that could be a position is tried against every other.
+
 ## Ship names and flight numbers
 
 - **A ship is named once its name is heard.** AIS sends the name apart from the position, about every six minutes, so a ship shows as `ais:<MMSI>` until then. Names are kept in memory only, so a restart starts again.

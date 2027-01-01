@@ -17,6 +17,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Releasability rule engine at egress, with an evidence report of every hold | Working, `pidgin-release` ([spec](spec/v0/releasability.md)) |
 | A live feed of the full record on stdout, for a program on the same node (`pidgin-adapt --listen`) | Alpha, checked in CI on a fresh ArduPilot SITL flight ([adapters/README.md](adapters/README.md#a-live-feed-for-a-program-on-this-node)) |
 | TAK egress: every feed to CoT over TLS, checked on the official TAK Server in CI, including a fresh ArduPilot SITL drone flight on every run, sent as MAVLink and as KLV; MSL altitudes reach ATAK as height above the ellipsoid when the feed's geoid (EGM96) is declared | Working, `pidgin-tak` ([adapters/README.md](adapters/README.md#sending-to-tak)) |
+| A JSON feed Pidgin has no adapter for: work out its position, speed and course from a recording, test the answer, save it for a person to start (`pidgin-learn`, `pidgin-tak --mapping`) | Alpha, checked in CI on a fresh ArduPilot SITL flight and copies of it broken on purpose; see [docs/unseen-feed.md](docs/unseen-feed.md) |
 | Edge filter: blocks malformed messages before they cross the network and counts what it blocked and why; passed messages go on unchanged (`pidgin-filter`) | Alpha, see [docs/edge-filter.md](docs/edge-filter.md) |
 | Live MAVLink over UDP into TAK in one command (`pidgin-tak --config`) | Alpha, see the [quickstart](docs/quickstart.md) and [known limits](docs/known-limits.md) |
 | A MeshCore radio on USB serial into TAK, node names as callsigns (`pidgin-tak --listen serial:`) | Alpha, proven in CI on a pseudo-terminal, no real radio yet; see the [MeshCore quickstart](docs/meshcore-radio.md) |
@@ -26,7 +27,7 @@ Phase 1, round 2: early and not yet fit for operational use.
 | Carried over Aster (Defense Unicorns' offline-first mesh): CoT and ZMeta published on one Aster node with no peer in reach arrive byte for byte on another, checked in CI; no adapter needed | Working, see [docs/aster.md](docs/aster.md) |
 | Semantic checks, harness CLI and full evidence report | Planned |
 
-Phase 2 (a mapping compiler and cache) starts only if Phase 1 finds a taker.
+Phase 2 (a mapping compiler and cache) starts only if Phase 1 finds a taker, apart from `pidgin-learn`, which was opened early.
 
 ## How it works
 
@@ -43,6 +44,8 @@ The runtime is **deterministic**: same input, same bytes out. No model, no clock
 To put a MAVLink drone on a TAK Server, follow the [quickstart](docs/quickstart.md); it starts from a prebuilt binary, a Raspberry Pi included. For a MeshCore LoRa mesh, plug in one radio and follow the [MeshCore quickstart](docs/meshcore-radio.md).
 
 To block malformed messages at the edge before they cross the network, see [docs/edge-filter.md](docs/edge-filter.md).
+
+To read a JSON feed Pidgin has no adapter for, see [docs/unseen-feed.md](docs/unseen-feed.md).
 
 To run the harness from source you need a stable Rust toolchain.
 
@@ -64,9 +67,9 @@ spec/       versioned spec: envelope, marking registry, declaration, quarantine 
 core/       Rust workspace: pidgin-core library and the pidgin-admit and pidgin-release CLIs
 adapters/   one per public format: AIS, ADS-B, ASTERIX CAT048 and CAT062, CoT, MAVLink, KLV, MeshCore, Meshtastic, Remote ID, SAPIENT, KrakenSDR, Batear, VolAnti, and the TAK mapping
 tak/        pidgin-tak: sends to a TAK Server over TLS, from files or a live UDP feed
-examples/   ready-to-run configs (MAVLink to TAK, edge filter)
+examples/   ready-to-run configs (MAVLink to TAK, edge filter) and a worked-out mapping with its report (unseen feed)
 fixtures/   test inputs with expected outcomes and a provenance manifest
-docs/       standing rules, PR gate, quickstarts (MAVLink, MeshCore radio), edge filter, known limits, releasing
+docs/       standing rules, PR gate, quickstarts (MAVLink, MeshCore radio), edge filter, unseen feeds, known limits, releasing
 ```
 
 ## Ground rules

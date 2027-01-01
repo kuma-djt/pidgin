@@ -53,6 +53,10 @@ One JSON line per input on stdout; a summary with the lossless count on stderr. 
 
 The context may also carry `sensor_sites`: where each fixed sensor stands, for feeds that never say. It maps a record's `detection.sensor.id` to `{"lat_deg", "lon_deg", "altitude": {"value_m", "reference"}}`, WGS 84 decimal degrees, `altitude` optional and its `reference` one of `HAE`, `MSL`, `AGL`. The record says the position was `configured`. A sensor with no entry has no position; its records still go on.
 
+### A JSON feed with no adapter
+
+`pidgin_adapters::mapped` reads a JSON feed by a declaration alone: the declaration's transforms are run, not described. `pidgin_adapters::learn` writes such a declaration from a recording, and `pidgin-learn` is its program ([../docs/unseen-feed.md](../docs/unseen-feed.md)). A mapping cannot be run backwards, so it has no round trip; what the recording proved is in its evidence and its report.
+
 ### A live feed for a program on this node
 
 With `--listen` in place of the files, `pidgin-adapt` reads a live feed until stopped and prints the full record of each source unit as it arrives:
