@@ -15,7 +15,7 @@ use crate::{Adapter, Context, Decoded};
 /// What happened to one source unit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Report {
-    pub adapter: &'static str,
+    pub adapter: String,
     pub input_sha256: String,
     /// One outcome per record in source order, or one quarantine of the whole unit when no
     /// record could be read. A record that is bad on its own is quarantined alone with its own
@@ -68,7 +68,7 @@ impl Report {
 /// Run one source unit through `adapter` and back. Deterministic; never panics.
 pub fn run(adapter: &dyn Adapter, src: &[u8], ctx: &Context, reg: &Registry) -> Report {
     let mut report =
-        Report { adapter: adapter.id(), input_sha256: sha256_hex(src), outcomes: vec![], round_trip: None };
+        Report { adapter: adapter.id().to_owned(), input_sha256: sha256_hex(src), outcomes: vec![], round_trip: None };
     let values = match adapter.decode(src, ctx) {
         Ok(values) => values,
         Err(reasons) => {

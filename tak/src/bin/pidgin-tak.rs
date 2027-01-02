@@ -1,4 +1,4 @@
-//! `pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id>
+//! `pidgin-tak (--adapter <id> | --mapping <file>) --registry <file> --context <file> --partner <code> --scheme <id>
 //!  --stale-after <seconds> [--msl-geoid egm96] [--detection-dimension air|ground|sea-surface|subsurface|space] [--detection-range <metres>] [--detection-fov <degrees>] [--send <host:port> --server-name <name> --ca <pem>
 //!  --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]`
 //!
@@ -10,6 +10,10 @@
 //! with hae unknown and the MSL value in `<__pidgin>`. With `--send`, each event also goes to a TAK Server's streaming port
 //! over TLS with a client certificate, as real TAK setups require. Stdout is the same with or
 //! without `--send`, so two runs hash the same.
+//!
+//! `--mapping <file>` reads a JSON feed by a saved mapping alone, as `pidgin-learn` writes it, in
+//! place of an adapter. Its tracks are of what the mapping says the feed tracks. The context's
+//! marking must be the mapping's own, so the two cannot disagree unseen.
 //!
 //! With `--listen udp:<host:port>` it reads a live feed instead of files, until stopped. Each
 //! datagram is cut into source units (a MAVLink datagram into its frames; for any other adapter
@@ -44,6 +48,7 @@ use std::time::Duration;
 
 use pidgin_adapters::bits::hex;
 use pidgin_adapters::geoid::Geoid;
+use pidgin_adapters::mapped::Mapped;
 use pidgin_adapters::tak::{self, Dimension, Sent, Target};
 use pidgin_adapters::{Adapter, Context, by_id};
 use pidgin_core::{Egress, Registry, Tri};
@@ -55,11 +60,12 @@ use serde_json::{Value, json};
 use flags::Flags;
 use live::{Listener, units};
 
-const USAGE: &str = "usage: pidgin-tak --adapter <id> --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--detection-dimension air|ground|sea-surface|subsurface|space] [--detection-range <metres>] [--detection-fov <degrees>] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
+const USAGE: &str = "usage: pidgin-tak (--adapter <id> | --mapping <file>) --registry <file> --context <file> --partner <code> --scheme <id> --stale-after <seconds> [--msl-geoid egm96] [--detection-dimension air|ground|sea-surface|subsurface|space] [--detection-range <metres>] [--detection-fov <degrees>] [--send <host:port> --server-name <name> --ca <pem> --cert <pem> --key <pem>] (<file-or-dir>... | --listen (udp:<host:port> | serial:<port>)) [--config <file>]";
 const FLAGS: Flags =
-    Flags { usage: USAGE, names: NAMES, files: &["--registry", "--context", "--ca", "--cert", "--key"] };
+    Flags { usage: USAGE, names: NAMES, files: &["--mapping", "--registry", "--context", "--ca", "--cert", "--key"] };
 const NAMES: &[&str] = &[
     "--adapter",
+    "--mapping",
     "--registry",
     "--context",
     "--partner",
@@ -93,13 +99,21 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let (flags, paths) = FLAGS.parse(std::env::args().skip(1))?;
     let need = |name: &str| flags.get(name).map(String::as_str).ok_or_else(|| USAGE.to_owned());
-    let adapter = by_id(need("--adapter")?).ok_or(USAGE)?;
     let reg = inputs::registry(need("--registry")?)?;
     let ctx_path = need("--context")?;
     let ctx = fs::read(ctx_path)
         .map_err(|e| e.to_string())
         .and_then(|b| Context::from_json(&b))
         .map_err(|e| format!("context {ctx_path}: {e}"))?;
+    let mapping = match flags.get("--mapping") {
+        Some(path) => Some(mapping(path, &reg, &ctx)?),
+        None => None,
+    };
+    let adapter: &dyn Adapter = match (flags.get("--adapter"), &mapping) {
+        (Some(id), None) => by_id(id).ok_or(USAGE)?,
+        (None, Some(m)) => m,
+        _ => return Err(USAGE.into()),
+    };
     let egress = Egress::new(need("--partner")?, need("--scheme")?, &reg).map_err(|reasons| {
         reasons
             .iter()
@@ -131,7 +145,14 @@ fn run() -> Result<(), String> {
         ),
         None => None,
     };
-    let target = Target { stale_after_s, msl_geoid, detection_dimension, detection_range_m, detection_fov_deg };
+    let target = Target {
+        stale_after_s,
+        msl_geoid,
+        track_dimension: mapping.as_ref().and_then(Mapped::dimension),
+        detection_dimension,
+        detection_range_m,
+        detection_fov_deg,
+    };
     let mut server = match flags.get("--send") {
         Some(addr) => Some(connect(addr, need("--server-name")?, need("--ca")?, need("--cert")?, need("--key")?)?),
         None => None,
@@ -155,9 +176,24 @@ fn run() -> Result<(), String> {
     }
 }
 
+/// A saved mapping, whose marking is the one the context gives.
+fn mapping(path: &str, reg: &Registry, ctx: &Context) -> Result<Mapped, String> {
+    let bytes = fs::read(path).map_err(|e| format!("mapping {path}: {e}"))?;
+    let mapping = Mapped::from_json(&bytes, reg).map_err(|reasons| {
+        let lines = reasons.iter().map(|r| format!("mapping {path}: {} {} {}", r.code.as_str(), r.path, r.detail));
+        lines.collect::<Vec<_>>().join("\n")
+    })?;
+    if mapping.declaration().default_marking != ctx.marking {
+        return Err(format!(
+            "mapping {path}: its marking is not the context's; make the mapping again with this context"
+        ));
+    }
+    Ok(mapping)
+}
+
 /// One feed: an adapter, released toward one partner, mapped to CoT.
 struct Feed<'a> {
-    adapter: &'static dyn Adapter,
+    adapter: &'a dyn Adapter,
     reg: &'a Registry,
     egress: &'a Egress,
     target: Target,

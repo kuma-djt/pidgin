@@ -2,7 +2,7 @@
 
 The Rust validator and spec/v0/*.schema.json are two implementations of one spec. This keeps
 them from drifting: every example, every valid conformance fixture, every adapter
-declaration, every envelope in an adapter's expected report and every envelope pidgin-release
+declaration, every example mapping, every envelope in an adapter's expected report and every envelope pidgin-release
 lets out must pass the published schema.
 
 Usage: python3 ci/check_schemas.py [release-report.json ...]
@@ -66,7 +66,7 @@ def main(release_reports):
     marking_registry = validator("spec/v0/marking-registry.schema.json", registry)
 
     checks = []
-    for path in sorted(glob.glob("spec/v0/examples/declaration.*.json") + glob.glob("adapters/declarations/*.json")):
+    for path in sorted(glob.glob("spec/v0/examples/declaration.*.json") + glob.glob("examples/*/mapping.json") + glob.glob("adapters/declarations/*.json")):
         checks.append((declaration, path, load(path)))
     for path in sorted(glob.glob("spec/v0/examples/registry.*.json")):
         checks.append((marking_registry, path, load(path)))

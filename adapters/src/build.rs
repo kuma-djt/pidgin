@@ -9,7 +9,7 @@ use pidgin_core::envelope::{Detection, Hop, Identity, SourceId, Space, Time, Unc
 use pidgin_core::{Envelope, Instant, Reason, ReasonCode, Tri, sha256_hex, spec_version_for};
 use serde_json::{Value, json};
 
-use crate::{Adapter, Context, fields};
+use crate::{Adapter, Context};
 
 /// The primitives an adapter decoded from one source record.
 #[derive(Debug, Clone)]
@@ -31,12 +31,6 @@ pub struct Record {
     pub originator: Tri<String>,
     /// Source fields carried as-is, keyed by source pointer.
     pub extensions: BTreeMap<String, Value>,
-}
-
-/// `sha256:<hex>` of the adapter's rendered field table: the source schema the mapping was
-/// built against. Changes whenever a field rule changes.
-pub fn schema_hash(a: &dyn Adapter) -> String {
-    format!("sha256:{}", sha256_hex(fields::render(a.id(), a.public_specs(), a.fields()).as_bytes()))
 }
 
 /// `sha256:<hex>` of the adapter's committed declaration.
@@ -81,8 +75,8 @@ pub fn envelope(a: &dyn Adapter, ctx: &Context, raw: &[u8], index: usize, rec: R
     chain.extend(rec.derived);
     let mut v = json!({
         "spec_version": spec_version_for(!rec.detection.is_absent()),
-        "source": {"system": a.id(), "schema_hash": schema_hash(a)},
-        "mapping": {"id": format!("{}-to-pidgin", a.id()), "version": 1},
+        "source": {"system": a.id(), "schema_hash": a.schema_hash()},
+        "mapping": a.mapping(),
         "identity": identity,
         "time": time,
         "provenance": {"chain": chain},

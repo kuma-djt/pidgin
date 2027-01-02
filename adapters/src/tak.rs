@@ -54,6 +54,9 @@ pub struct Target {
     /// detection. Without it a located detection is refused: a class such as "UAV" is never
     /// read as air.
     pub detection_dimension: Option<Dimension>,
+    /// The battle dimension of a feed read by a saved mapping ([`crate::mapped`]), for its tracks'
+    /// CoT type. Every other source's is fixed, in its adapter's entry in `TRACK_TYPES`.
+    pub track_dimension: Option<Dimension>,
     /// How far the feed's sensors detect, in metres: the length of a wedge or the radius of a
     /// circle when a detection gives no range. For display only; never written as a range.
     pub detection_range_m: Option<u32>,
@@ -221,18 +224,20 @@ fn build_event(env: &Envelope, target: Target) -> Result<String, Reason> {
     if let (Tri::Present(d), "observation") = (&env.detection, env.identity.kind.as_str()) {
         return detection_event(env, d, target);
     }
+    let declared = target.track_dimension.map(|d| (format!("a-u-{}", d.code()), UNKNOWN_HOW));
     let (cot_type, how) = TRACK_TYPES
         .iter()
         .find(|(s, ..)| *s == env.source.system)
+        .map(|(_, t, h)| ((*t).to_owned(), *h))
+        .or(declared)
         .filter(|_| env.identity.kind == "track")
-        .map(|(_, t, h)| (*t, *h))
         .ok_or_else(|| {
             reason(ReasonCode::NotAllowedValue, "/identity/kind", "TAK egress carries tracks and detections only")
         })?;
     let (space, position) = target_point(env)?;
     let altitude = &space.altitude;
     let detail = track(space);
-    point_event(env, target, Point { cot_type, how, position, altitude, detail, pidgin: String::new() })
+    point_event(env, target, Point { cot_type: &cot_type, how, position, altitude, detail, pidgin: String::new() })
 }
 
 /// `<track course speed>`: a known course from true north and a known speed, or nothing.

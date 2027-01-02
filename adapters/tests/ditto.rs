@@ -16,6 +16,7 @@ fn target(time_units: TimeUnits) -> Target {
         tak: tak::Target {
             stale_after_s: 60,
             msl_geoid: None,
+            track_dimension: None,
             detection_dimension: None,
             detection_range_m: None,
             detection_fov_deg: None,

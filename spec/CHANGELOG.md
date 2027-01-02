@@ -1,5 +1,14 @@
 # Spec changelog
 
+## Mapping declarations, unreleased
+
+The envelope does not change, and every declaration valid before still is.
+
+- `source.public_spec` may be left out, for a source with no public documentation anyone knows of.
+- Optional `source.tracks`: what the source's tracks are of (`air`, `ground`, `sea-surface`, `subsurface`, `space`), said by the operator.
+- Transform `north_east_to_speed_course`: speeds towards north and east to a speed over ground, or a course from true north.
+- [Running a declaration on JSON](v0/declaration.md#running-a-declaration-on-json): what Pidgin does with a declaration it runs itself.
+
 ## 0.3.0 (2026-12-23)
 
 Additive: every 0.2.0 envelope is still valid, and readers accept both versions.

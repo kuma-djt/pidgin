@@ -16,6 +16,9 @@ use crate::registry::{Registry, serde_reason};
 
 pub const DECLARATION_VERSION: &str = "0.1.0";
 
+/// What a source may say its tracks are of.
+pub const TRACKS: &[&str] = &["air", "ground", "sea-surface", "subsurface", "space"];
+
 /// Readings as key to value, ordered for determinism.
 pub type Reading = BTreeMap<String, String>;
 
@@ -43,7 +46,12 @@ pub struct MappingId {
 pub struct SourceSpec {
     pub system: String,
     pub format: String,
-    pub public_spec: PublicSpec,
+    /// Left out when the source has no public documentation anyone knows of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_spec: Option<PublicSpec>,
+    /// What the source's tracks are of, in the operator's own word: one of [`TRACKS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracks: Option<String>,
     pub schema_hash: String,
 }
 
@@ -103,6 +111,9 @@ pub enum Transform {
     /// A target position from a sensor's position, a true bearing and a range: the WGS 84
     /// direct geodesic. Marked in the record's provenance as derived.
     RangeBearingToPosition,
+    /// Two speeds, towards north then towards east, to the speed over ground or the course from
+    /// true north, whichever the target is.
+    NorthEastToSpeedCourse,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
@@ -280,7 +291,6 @@ impl Declaration {
             ("/mapping/id", &self.mapping.id),
             ("/source/system", &self.source.system),
             ("/source/format", &self.source.format),
-            ("/source/public_spec/title", &self.source.public_spec.title),
         ] {
             if s.is_empty() {
                 r.push(ReasonCode::EmptyValue, path, "must not be empty");
@@ -289,8 +299,17 @@ impl Declaration {
         if self.mapping.version == 0 {
             r.push(ReasonCode::OutOfRange, "/mapping/version", "version starts at 1");
         }
-        if !self.source.public_spec.url.starts_with("https://") {
-            r.push(ReasonCode::BadFormat, "/source/public_spec/url", "a public spec link must start with https://");
+        if let Some(spec) = &self.source.public_spec {
+            if spec.title.is_empty() {
+                r.push(ReasonCode::EmptyValue, "/source/public_spec/title", "must not be empty");
+            }
+            if !spec.url.starts_with("https://") {
+                r.push(ReasonCode::BadFormat, "/source/public_spec/url", "a public spec link must start with https://");
+            }
+        }
+        if let Some(t) = self.source.tracks.as_deref().filter(|t| !TRACKS.contains(t)) {
+            let detail = format!("{t:?} is not one of {}", TRACKS.join(", "));
+            r.push(ReasonCode::NotAllowedValue, "/source/tracks", detail);
         }
         crate::read::sha256_ref(r, &Value::String(self.source.schema_hash.clone()), "/source/schema_hash");
         marking(r, &self.default_marking, "/default_marking", reg);
@@ -449,6 +468,13 @@ impl Field {
                 }
                 Transform::RangeBearingToPosition if self.target != "space.position" => {
                     r.push(ReasonCode::NotAllowedValue, &tp, "range_bearing_to_position computes space.position only");
+                }
+                Transform::NorthEastToSpeedCourse
+                    if !matches!(self.target.as_str(), "space.speed" | "space.course") || self.source.len() != 2 =>
+                {
+                    let detail = "north_east_to_speed_course makes space.speed or space.course from two pointers, \
+                                  the speed towards north, then towards east";
+                    r.push(ReasonCode::NotAllowedValue, &tp, detail);
                 }
                 _ => {}
             }

@@ -56,19 +56,23 @@ pub(crate) fn sin_cos(deg: f64) -> (f64, f64) {
 /// Speed (m/s) and, when moving, course (degrees from true north) for components `east` and
 /// `north` of `step` m/s each.
 pub fn speed_course(east: i64, north: i64, step: f64) -> (f64, Option<f64>) {
-    let speed = ((east * east + north * north) as f64).sqrt() * step;
-    if east == 0 && north == 0 {
-        return (speed, None);
-    }
+    (((east * east + north * north) as f64).sqrt() * step, course(east as f64, north as f64))
+}
+
+/// The bearing of (`east`, `north`) in degrees from true north; `None` for no motion.
+pub fn course(east: f64, north: f64) -> Option<f64> {
     let deg = 180.0 / std::f64::consts::PI;
-    let c = match north {
-        0 if east > 0 => 90.0,
-        0 => 270.0,
-        _ if north > 0 => atan(east as f64 / north as f64) * deg,
-        _ => atan(east as f64 / north as f64) * deg + 180.0,
+    let c = if north == 0.0 {
+        match east {
+            0.0 => return None,
+            _ if east > 0.0 => 90.0,
+            _ => 270.0,
+        }
+    } else {
+        atan(east / north) * deg + if north > 0.0 { 0.0 } else { 180.0 }
     };
     let c = if c < 0.0 { c + 360.0 } else { c };
-    (speed, Some(if c >= 360.0 { 0.0 } else { c }))
+    Some(if c >= 360.0 { 0.0 } else { c })
 }
 
 /// The (east, north) components to write for `speed` and `course`: the source's own when they

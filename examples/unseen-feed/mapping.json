@@ -1,0 +1,231 @@
+{
+  "declaration_version": "0.1.0",
+  "mapping": {
+    "id": "unseen-to-pidgin",
+    "version": 1
+  },
+  "source": {
+    "system": "unseen",
+    "format": "JSON",
+    "tracks": "air",
+    "schema_hash": "sha256:278eba367e1583467e634ab6efe4b6458f1f2d0ed50806bebbb78f901893e1f9"
+  },
+  "target": {
+    "spec_version": "0.2.0"
+  },
+  "default_marking": {
+    "level": "OPEN",
+    "rel_to": [
+      "RUR"
+    ],
+    "scheme": "RURITANIA"
+  },
+  "fields": [
+    {
+      "target": "space.position",
+      "source": [
+        "/lat",
+        "/lon"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "axis_order": "lat_lon",
+        "datum": "WGS84"
+      },
+      "transforms": [],
+      "hypotheses": [
+        {
+          "id": "swapped",
+          "reading": {
+            "angle_unit": "deg",
+            "axis_order": "lon_lat",
+            "datum": "WGS84"
+          },
+          "basis": "latitude and longitude are often the other way round",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [
+        {
+          "check": "kinematics",
+          "hypothesis": "declared",
+          "records_tested": 111,
+          "records_fit": 111,
+          "verdict": "supports",
+          "detail": "half of the movements came within 2.1% of the distance"
+        },
+        {
+          "check": "kinematics",
+          "hypothesis": "swapped",
+          "records_tested": 113,
+          "records_fit": 2,
+          "verdict": "refutes",
+          "detail": "half of the movements came within 85.9% of the distance"
+        }
+      ],
+      "status": "tested"
+    },
+    {
+      "target": "space.speed",
+      "source": [
+        "/vn",
+        "/ve"
+      ],
+      "declared": {
+        "unit": "m/s"
+      },
+      "transforms": [
+        {
+          "op": "north_east_to_speed_course"
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "kn",
+          "reading": {
+            "unit": "kn"
+          },
+          "basis": "a unit speeds are often written in",
+          "proposed_by": "rule"
+        },
+        {
+          "id": "km/h",
+          "reading": {
+            "unit": "km/h"
+          },
+          "basis": "a unit speeds are often written in",
+          "proposed_by": "rule"
+        },
+        {
+          "id": "mph",
+          "reading": {
+            "unit": "mph"
+          },
+          "basis": "a unit speeds are often written in",
+          "proposed_by": "rule"
+        }
+      ],
+      "evidence": [
+        {
+          "check": "kinematics",
+          "hypothesis": "declared",
+          "records_tested": 111,
+          "records_fit": 111,
+          "verdict": "supports",
+          "detail": "half of the movements came within 2.1% of the distance"
+        },
+        {
+          "check": "kinematics",
+          "hypothesis": "kn",
+          "records_tested": 111,
+          "records_fit": 0,
+          "verdict": "refutes",
+          "detail": "half of the movements came within 48.7% of the distance"
+        },
+        {
+          "check": "kinematics",
+          "hypothesis": "km/h",
+          "records_tested": 111,
+          "records_fit": 0,
+          "verdict": "refutes",
+          "detail": "half of the movements came within 72.3% of the distance"
+        },
+        {
+          "check": "kinematics",
+          "hypothesis": "mph",
+          "records_tested": 111,
+          "records_fit": 0,
+          "verdict": "refutes",
+          "detail": "half of the movements came within 55.4% of the distance"
+        }
+      ],
+      "status": "tested"
+    },
+    {
+      "target": "space.course",
+      "source": [
+        "/vn",
+        "/ve"
+      ],
+      "declared": {
+        "angle_unit": "deg",
+        "reference": "true"
+      },
+      "transforms": [
+        {
+          "op": "north_east_to_speed_course"
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [
+        {
+          "check": "kinematics",
+          "hypothesis": "declared",
+          "records_tested": 111,
+          "records_fit": 111,
+          "verdict": "supports",
+          "detail": "half of the movements came within 2.1% of the distance"
+        }
+      ],
+      "status": "tested"
+    },
+    {
+      "target": "space.altitude",
+      "source": [
+        "/alt"
+      ],
+      "declared": {
+        "reference": "unknown",
+        "unit": "m"
+      },
+      "transforms": [],
+      "hypotheses": [],
+      "evidence": [],
+      "status": "proposed"
+    },
+    {
+      "target": "identity.kind",
+      "source": [
+        "/mode",
+        "/msg",
+        "/unit"
+      ],
+      "declared": {},
+      "transforms": [
+        {
+          "op": "join",
+          "separator": "/"
+        },
+        {
+          "op": "lookup",
+          "table": {
+            "AUTO/STATE/7": "track"
+          }
+        }
+      ],
+      "hypotheses": [],
+      "evidence": [
+        {
+          "check": "distribution",
+          "hypothesis": "declared",
+          "records_tested": 400,
+          "records_fit": 400,
+          "verdict": "supports",
+          "detail": "the same in every message"
+        }
+      ],
+      "status": "tested"
+    }
+  ],
+  "passthrough": [
+    "/alt",
+    "/battery",
+    "/mode",
+    "/msg",
+    "/unit",
+    "/up_ms",
+    "/ve",
+    "/vn",
+    "/vu"
+  ]
+}

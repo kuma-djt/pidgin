@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use pidgin_adapters::{Adapter, Means, Target, all, build, by_id, fields, run};
+use pidgin_adapters::{Adapter, Means, Target, all, by_id, fields, run};
 use pidgin_core::envelope::SourceId;
 use pidgin_core::{Declaration, Outcome, sha256_hex};
 use serde_json::Value;
@@ -159,7 +159,7 @@ fn declarations_validate_and_cover_every_field() {
         if common::bless() {
             // Point the declaration at the current field table; rebuild and bless again after.
             let old = v["source"]["schema_hash"].as_str().expect("schema_hash");
-            let text = String::from_utf8_lossy(bytes).replace(old, &build::schema_hash(*a));
+            let text = String::from_utf8_lossy(bytes).replace(old, &a.schema_hash());
             golden(&format!("adapters/declarations/{}.json", a.id()), text.as_bytes());
             continue;
         }
@@ -167,7 +167,7 @@ fn declarations_validate_and_cover_every_field() {
         assert_eq!(v["mapping"]["id"], format!("{}-to-pidgin", a.id()));
         assert_eq!(
             v["source"]["schema_hash"].as_str(),
-            Some(build::schema_hash(*a).as_str()),
+            Some(a.schema_hash().as_str()),
             "{}: declaration schema_hash must be the hash of the rendered field table",
             a.id()
         );

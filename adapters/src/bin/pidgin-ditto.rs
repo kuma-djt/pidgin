@@ -91,6 +91,7 @@ fn run() -> Result<(), String> {
         tak: tak::Target {
             stale_after_s,
             msl_geoid,
+            track_dimension: None,
             detection_dimension: None,
             detection_range_m: None,
             detection_fov_deg: None,

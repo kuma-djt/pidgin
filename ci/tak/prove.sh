@@ -2,7 +2,7 @@
 # Prove Pidgin's output on a real TAK Server: every feed through pidgin-tak over TLS, read back
 # by another client, checked by ci/tak_check.py against outside decoders. CI only.
 #
-#   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir> <geoid dir>
+#   ci/tak/prove.sh <pidgin-tak binary> <certs dir> <work dir> <MAVLink flight dir> <geoid dir> <learn dir>
 #   ci/tak/prove.sh --dry <pidgin-tak binary> <work dir>
 #
 # --dry needs no TAK Server: the same feeds, flags and check over the committed inputs only (and a
@@ -12,7 +12,8 @@
 # The flight dir holds one MAVLink frame per file from a fresh ArduPilot SITL flight
 # (ci/mavlink/fly.py). The geoid dir holds GeographicLib's egm96-15.pgm, fetched and checked
 # against the committed copy; GeoidEval reads it to check every hae made from an MSL altitude.
-# Runs from the repo root. The TAK Server must be listening on 127.0.0.1:8089 (ci/tak/serve.sh).
+# The learn dir is the work dir of ci/learn/prove.sh: a flight as another program's JSON, and the
+# mapping pidgin-learn made of it. Runs from the repo root. The TAK Server must be listening on 127.0.0.1:8089 (ci/tak/serve.sh).
 set -euo pipefail
 dry= gpl= radar= flight= klv_flight=
 if [ "$1" = --dry ]; then
@@ -28,6 +29,7 @@ geoid=$(realpath "$5")
 if [ -z "$dry" ]; then
   certs=$(realpath "$2")
   flight=$(realpath "$4")
+  learn=$(realpath "$6")
 
   # The CroatiaControlLtd/asterix CAT062 sample is GPL-2.0: fetched here, pinned by hash, never
   # committed. One ASTERIX data block per file, as the adapter reads them (CAT, LEN; Part 1).
@@ -251,3 +253,32 @@ if units != radio["packets"] or skipped != radio["skipped"]:
 PY
 
 check "mavlink=$work/live-mavlink.jsonl" "meshcore=$work/live-meshcore.jsonl"
+
+# A feed Pidgin has no adapter for, live: every fourth position of the learn dir's flight, as the
+# JSON mavlink2rest made of it, one message to a datagram, read by the mapping pidgin-learn saved.
+# ci/learn/check.py holds what TAK relayed to pymavlink's reading of the flight.
+listen unseen
+"$bin" --mapping "$learn/check/0/saved/mapping.json" --registry $reg --context fixtures/adapters/context.json \
+  --partner RUR --scheme RURITANIA --stale-after 60 \
+  --send 127.0.0.1:8089 --server-name takserver --ca "$certs/ca.pem" --cert "$certs/sender.pem" \
+  --key "$certs/sender.nopass.key" --listen udp:127.0.0.1:14552 > "$work/unseen.jsonl" 2> "$work/unseen.log" &
+pid=$!
+for _ in $(seq 30); do grep -q listening "$work/unseen.log" && break; sleep 1; done
+messages=$(python3 - "$learn/check/0/messages" <<'PY'
+import glob, socket, sys, time
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+messages = sorted(glob.glob(f"{sys.argv[1]}/*.json"))[::4]
+for name in messages:
+    sock.sendto(open(name, "rb").read(), ("127.0.0.1", 14552))
+    time.sleep(0.01)
+print(len(messages))
+PY
+)
+for _ in $(seq 60); do [ "$(grep -c . "$work/unseen.jsonl")" -ge "$messages" ] && break; sleep 1; done
+sent=$(grep -o '"result":"sent"' "$work/unseen.jsonl" | wc -l)
+for _ in $(seq 60); do grep -qx "confirmed $sent events" "$work/unseen.log" && break; sleep 1; done
+settle unseen "$work/unseen.jsonl"
+kill $pid
+echo "unseen feed: $messages messages in, $(grep -c . "$work/unseen.jsonl") units out, $sent sent"
+[ "$(grep -c . "$work/unseen.jsonl")" -eq "$messages" ]
+python3 ci/learn/check.py readback --flight "$learn/frames" --sent "$work/unseen.jsonl" --readback "$work/readback-unseen.xml"

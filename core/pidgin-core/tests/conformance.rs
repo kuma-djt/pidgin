@@ -178,6 +178,44 @@ fn declaration_rejects_bad_structure() {
     assert_eq!(declaration_codes(|v| v["default_marking"]["scheme"] = "ATLANTIS".into()), ["marking_scheme_unknown"]);
 }
 
+/// A feed with no public documentation has no link to give, and the operator says what it tracks.
+#[test]
+fn a_source_may_have_no_public_spec_and_say_what_it_tracks() {
+    let source = |key: &str, value: Option<Value>| {
+        declaration_codes(|v| {
+            let source = v["source"].as_object_mut().unwrap();
+            source.remove(key);
+            source.extend(value.map(|value| (key.to_owned(), value)));
+        })
+    };
+    assert_eq!(source("public_spec", None), Vec::<String>::new());
+    assert_eq!(source("public_spec", Some(serde_json::json!({"title": "", "url": "https://x"}))), ["empty_value"]);
+    assert_eq!(source("tracks", Some("air".into())), Vec::<String>::new());
+    assert_eq!(source("tracks", Some("drone".into())), ["not_allowed_value"]);
+}
+
+#[test]
+fn north_and_east_speeds_make_speed_or_course_only() {
+    let field = |target: &str, sources: Value, declared: Value| {
+        declaration_codes(|v| {
+            let fields = v["fields"].as_array_mut().unwrap();
+            fields.retain(|f| f["target"] != target);
+            fields.push(serde_json::json!({
+                "target": target, "source": sources, "declared": declared,
+                "transforms": [{"op": "north_east_to_speed_course"}],
+                "hypotheses": [], "evidence": [], "status": "proposed"
+            }));
+        })
+    };
+    let (ne, mps) = (serde_json::json!(["/vn", "/ve"]), serde_json::json!({"unit": "m/s"}));
+    let course = serde_json::json!({"angle_unit": "deg", "reference": "true"});
+    assert_eq!(field("space.speed", ne.clone(), mps.clone()), Vec::<String>::new());
+    assert_eq!(field("space.course", ne.clone(), course), Vec::<String>::new());
+    assert_eq!(field("space.speed", serde_json::json!(["/vn"]), mps), ["not_allowed_value"]);
+    let altitude = serde_json::json!({"unit": "m", "reference": "HAE"});
+    assert_eq!(field("space.altitude", ne, altitude), ["not_allowed_value"]);
+}
+
 #[test]
 fn approval_needs_supporting_evidence() {
     // Remove the only evidence from the approved speed field.
